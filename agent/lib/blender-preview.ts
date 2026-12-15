@@ -3,7 +3,7 @@ import path from "node:path";
 import { toolOutput, toolOutputPart } from "eve/tools";
 import { runBlenderJob, type BlenderGeometryReport, type BlenderPaintView } from "./blender-job.ts";
 
-import { getPack } from "../../src/main/store.ts";
+import { getPack, matchingTiles } from "../../src/main/store.ts";
 import { inspectGlbComplexity } from "../../src/shared/glb-complexity.ts";
 import { effectiveTriangleBudget } from "../../src/shared/triangle-budget.ts";
 import { glbCutouts } from "./glb-cutouts.ts";
@@ -340,6 +340,9 @@ async function previewRevision(options: SavedRevision): Promise<{
       name,
       options.model,
       places,
+      acceptance?.edges && options.packId && options.modelId
+        ? matchingTiles(getPack(options.packId), options.modelId)
+        : undefined,
     );
     const next = checksNext(checks, places);
     return { ...checks, ...(next && { next }) };

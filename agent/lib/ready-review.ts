@@ -4,6 +4,7 @@ import {
   commitReviews,
   type Superseded,
   getPack,
+  matchingTiles,
   readAsset,
   readAssetBytes,
   readModelBytes,
@@ -1190,6 +1191,8 @@ async function checkModel(
       effectiveTriangleBudget(pack, model),
       model.name,
       bytes,
+      undefined,
+      matchingTiles(pack, model.id),
     );
   } catch (cause) {
     abortSignal?.throwIfAborted();

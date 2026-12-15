@@ -61,7 +61,12 @@ import {
   writeProjectBackup,
   type ArchiveRun,
 } from "./project-archives.ts";
-import { environmentSchema, terrainSchema, waterSchema } from "../shared/scene-environment.ts";
+import {
+  environmentSchema,
+  groundSurfaceHeightAt,
+  terrainSchema,
+  waterSchema,
+} from "../shared/scene-environment.ts";
 import { glbClips } from "../shared/glb-clips.ts";
 import { parseGlb } from "../shared/glb.ts";
 import { humanoidIssues } from "../shared/humanoid.ts";
@@ -94,6 +99,7 @@ import {
   type StorePiece,
   type StoreRelease,
 } from "../shared/store-pack.ts";
+import { glbEdges, type Tile } from "../shared/glb-edges.ts";
 import { addGlbCollision } from "./glb-collision.ts";
 import { mergeGlbParts, restoreGlbRig } from "./glb-parts.ts";
 import { orderTextureSets } from "./glb-texture-sets.ts";
@@ -3012,10 +3018,11 @@ export async function checkPack(packId: string): Promise<PackCheckReport> {
         continue;
       }
       try {
-        const setting = pack.models.find((model) => model.id === piece.modelId)?.collision;
+        const model = pack.models.find((item) => item.id === piece.modelId);
         const { bytes, collision } = addGlbCollision(
           mergeGlbParts(orderTextureSets(fs.readFileSync(file)), releaseSlug(piece.name)),
-          setting,
+          model?.collision,
+          !!model?.acceptance?.edges,
         );
         if (collision) piece.collision = collision;
         const copy = path.join(shipped, `${index}.glb`);
@@ -3092,10 +3099,11 @@ function collides(packId: string, model: PackModel): Collides | null {
   const revision = selectedRevision(model);
   if (!revision) return null;
   const file = fileInPack(packId, revision.path);
-  const key = `${file}\0${fileStamp(file)}\0${model.collision ?? ""}`;
+  const tile = !!model.acceptance?.edges;
+  const key = `${file}\0${fileStamp(file)}\0${model.collision ?? ""}\0${tile}`;
   let found = collisionCache.get(key);
   if (!found) {
-    const { collision, without } = addGlbCollision(fs.readFileSync(file), model.collision);
+    const { collision, without } = addGlbCollision(fs.readFileSync(file), model.collision, tile);
     found = { ...(collision ? { collision } : {}), ...(without ? { without } : {}) };
     collisionCache.set(key, found);
     if (collisionCache.size > maxCachedComplexity)
@@ -3202,7 +3210,56 @@ export function modelSpots(pack: Pack): Spots {
   };
 }
 export function sceneFit(pack: Pack, scene: PlaygroundScene, spots = modelSpots(pack)) {
-  return checkFit(scene.objects, spots, new Map(pack.models.map((m) => [m.id, m.name])));
+  const used = new Set(scene.objects.map((o) => o.modelId));
+  const tiles = new Map<string, Tile>();
+  const errors: string[] = [];
+  for (const model of pack.models) {
+    if (!model.acceptance?.edges || !used.has(model.id)) continue;
+    try {
+      const tile = fileTile(pack, model);
+      if (tile) tiles.set(model.id, tile);
+    } catch {
+      errors.push("Cannot read tile edges on " + model.name + ".");
+    }
+  }
+  const fit = checkFit(
+    scene.objects,
+    spots,
+    new Map(pack.models.map((m) => [m.id, m.name])),
+    tiles,
+    (x, z) => groundSurfaceHeightAt(scene.terrain, x, z),
+  );
+  return { count: fit.count + errors.length, issues: [...fit.issues, ...errors].slice(0, 12) };
+}
+const tileCache = new Map<string, Tile>();
+function fileTile(pack: Pack, model: PackModel) {
+  const revision = selectedRevision(model);
+  if (!revision || !model.acceptance?.edges) return;
+  const file = fileInPack(pack.id, revision.path);
+  const { grid, edges } = model.acceptance;
+  const key = JSON.stringify([file, fileStamp(file), grid, edges]);
+  let tile = tileCache.get(key);
+  if (!tile) {
+    tile = glbEdges(fs.readFileSync(file), model.acceptance);
+    delete tile.grid;
+    tileCache.set(key, tile);
+    if (tileCache.size > maxCachedComplexity) tileCache.delete(tileCache.keys().next().value!);
+  }
+  return tile;
+}
+export function* matchingTiles(pack: Pack, id: string) {
+  const names = new Set(
+    Object.values(pack.models.find((m) => m.id === id)?.acceptance?.edges ?? {}),
+  );
+  for (const model of pack.models) {
+    if (
+      model.id === id ||
+      !Object.values(model.acceptance?.edges ?? {}).some((label) => names.has(label))
+    )
+      continue;
+    const tile = fileTile(pack, model);
+    if (tile) yield { name: model.name, tile };
+  }
 }
 const spotCache = new Map<string, Spot[]>();
 export function fileSpots(packId: string, relative: string) {

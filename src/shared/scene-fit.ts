@@ -1,3 +1,5 @@
+import { checkGround } from "./ground.ts";
+import type { Tile } from "./glb-edges.ts";
 import { Euler, Quaternion, Vector3 } from "three";
 import type { Spot } from "./glb-spots.ts";
 import type { PlaygroundScene, SceneObject, SceneAttachment } from "./pack.ts";
@@ -139,13 +141,20 @@ export function occupied(objects: SceneObject[], except?: string) {
 const distance = (d: number) =>
   d < 0.01 ? +(d * 1000).toFixed(2) + " mm" : +(d * 100).toFixed(2) + " cm";
 const degrees = (r: number) => +((r * 180) / Math.PI).toFixed(2) + "°";
-export function checkFit(objects: SceneObject[], spots: Spots, names: Map<string, string>) {
+export function checkFit(
+  objects: SceneObject[],
+  spots: Spots,
+  names: Map<string, string>,
+  tiles?: Map<string, Tile>,
+  floor?: (x: number, z: number) => number,
+) {
   const issues: string[] = [];
   let count = 0;
   const warn = (message: string) => {
     count++;
     if (issues.length < 12) issues.push(message.slice(0, 320));
   };
+  if (tiles) checkGround(objects, tiles, names, warn, floor);
   const byId = new Map(objects.map((o) => [o.id, o]));
   const labels = new Map<string, string>();
   const number = new Map<string, number>();

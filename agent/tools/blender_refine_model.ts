@@ -95,7 +95,7 @@ export default defineTool({
       .boolean()
       .default(true)
       .describe(
-        "Return a perspective image of the saved exported GLB for review. Disable only when deliberately deferring visual review.",
+        "Return a perspective image of the exported GLB. Disable only to put off looking at it.",
       ),
     world: z.boolean().nullish().describe("Also show it in the pack's world. Follows preview."),
     edits: z

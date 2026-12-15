@@ -206,6 +206,27 @@ function boundsOf(positions: ArrayLike<number>): Bounds {
 const sizeOf = ({ min, max }: Bounds) =>
   [max[0] - min[0], max[1] - min[1], max[2] - min[2]] as Point;
 
+/** A shallow slope can fit inside one voxel of the fill test. Check its actual planes. */
+function tileShape({ positions, triangles }: Mesh, bounds: Bounds): "box" | "trimesh" {
+  if (sizeOf(bounds)[1] < FLAT) return "box";
+  const faces = new Set<number>();
+  for (let i = 0; i < triangles.length; i += 3) {
+    let onFace = false;
+    for (let side = 0; side < 6; side++) {
+      const axis = side % 3;
+      const limit = (side < 3 ? bounds.min : bounds.max)[axis]!;
+      const onPlane = (j: number) => Math.abs(positions[3 * triangles[j]! + axis]! - limit) < 1e-5;
+      if (onPlane(i) && onPlane(i + 1) && onPlane(i + 2)) {
+        faces.add(side);
+        onFace = true;
+        break;
+      }
+    }
+    if (!onFace) return "trimesh";
+  }
+  return faces.size === 6 ? "box" : "trimesh";
+}
+
 /** Six axes, so a hull keeps the piece's bounds, then a Fibonacci sphere. */
 function hullDirections(): number[][] {
   const directions = [
@@ -608,7 +629,11 @@ function placement(parent: number[], at: Point): { translation?: Point; matrix?:
  *   the piece: a static one that did would push away the CharacterBody3D a game moves
  *   the piece with.
  */
-export function addGlbCollision(bytes: Uint8Array, setting?: ModelCollision): GlbCollisionResult {
+export function addGlbCollision(
+  bytes: Uint8Array,
+  setting?: ModelCollision,
+  tile = false,
+): GlbCollisionResult {
   if (setting === "none") return { bytes, without: "has collision turned off" };
   const { document: raw, binary } = parseGlb(bytes);
   const document = raw as CollisionGlb;
@@ -632,18 +657,21 @@ export function addGlbCollision(bytes: Uint8Array, setting?: ModelCollision): Gl
   const addShape = (mesh: Mesh, moving: boolean, skinned = false) => {
     const bounds = boundsOf(mesh.positions);
     const hull =
-      setting === "box" || (setting === "trimesh" && !moving) || (skinned && !setting)
+      tile || setting === "box" || (setting === "trimesh" && !moving) || (skinned && !setting)
         ? undefined
         : convexHull(mesh, bounds);
     const capsule = skinned && !setting ? fitCapsule(mesh, bounds) : undefined;
-    let shape: CollisionShape | MovingShape = capsule
-      ? "capsule"
-      : setting === "trimesh"
-        ? "trimesh"
-        : setting === "box" || (setting === "convex" && !hull) || (skinned && !setting)
-          ? "box"
-          : (setting ??
-            chooseCollisionShape(measureFill(mesh, bounds, hull), sizeOf(bounds), Boolean(hull)));
+    // A ramp needs its original triangles. Even a reduced mesh can lose seam vertices.
+    let shape: CollisionShape | MovingShape = tile
+      ? tileShape(mesh, bounds)
+      : capsule
+        ? "capsule"
+        : setting === "trimesh"
+          ? "trimesh"
+          : setting === "box" || (setting === "convex" && !hull) || (skinned && !setting)
+            ? "box"
+            : (setting ??
+              chooseCollisionShape(measureFill(mesh, bounds, hull), sizeOf(bounds), Boolean(hull)));
     if (moving && shape === "trimesh") shape = hull ? "convex" : "box";
     const centre = bounds.min.map((low, axis) => (low + bounds.max[axis]!) / 2) as Point;
     const info: { points?: number; triangles?: number } = {};
@@ -656,11 +684,16 @@ export function addGlbCollision(bytes: Uint8Array, setting?: ModelCollision): Gl
     }
     if (shape === "box") {
       const size = sizeOf(bounds).map((side) => Math.max(side, THINNEST_BOX));
+      if (tile) centre[1] = bounds.max[1] - size[1]! / 2;
       shapes.push({ type: "box", box: { size } });
       return { shape, info, at: centre };
     }
     const triangles =
-      shape === "trimesh" ? reduceTriangles(mesh, bounds, TRIMESH_TRIANGLES) : hull!;
+      shape === "trimesh"
+        ? tile
+          ? mesh
+          : reduceTriangles(mesh, bounds, TRIMESH_TRIANGLES)
+        : hull!;
     const added = appendMesh(document, output, triangles);
     output = added.binary;
     shapes.push({ type: shape, [shape]: { mesh: added.mesh } });

@@ -121,7 +121,14 @@ export function resolveNames(input: Record<string, unknown>): Record<string, unk
     if (Array.isArray(value)) return value.map((item) => resolve(item, field));
     if (!value || typeof value !== "object") return value;
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, resolve(item, fields[key])]),
+      Object.entries(value).map(([key, item]) => [
+        key,
+        key === "legend" && item && typeof item === "object" && !Array.isArray(item)
+          ? Object.fromEntries(
+              Object.entries(item).map(([symbol, value]) => [symbol, resolve(value, "model")]),
+            )
+          : resolve(item, fields[key]),
+      ]),
     );
   };
   // Beside the operation's own fields, `model` is a provider's, such as Tripo's.

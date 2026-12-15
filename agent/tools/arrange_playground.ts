@@ -1,5 +1,7 @@
 import { carryPieces, occupied, seat } from "../../src/shared/scene-fit.ts";
 import { attachmentSchema } from "../../src/shared/scene-shots.ts";
+import { mapCells } from "../../src/shared/ground.ts";
+import { tileSize } from "../../src/shared/glb-edges.ts";
 import { modelSpots, sceneFit } from "../../src/main/store.ts";
 import { sceneLightSchema, sceneLightsSchema } from "../../src/shared/scene-lights.ts";
 import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
@@ -146,10 +148,12 @@ export const arrangementSchema = z
         z
           .object({
             ...arrayLayoutFields,
-            shape: z.enum(["row", "grid", "circle", "chain", "spots"]),
+            shape: z.enum(["row", "grid", "circle", "chain", "spots", "map"]),
+            legend: z.record(z.string(), uuid()).optional(),
+            rows: z.array(z.string()).optional(),
             count: arrayLayoutFields.count
               .optional()
-              .describe("Run repetitions for chain, otherwise total. Omit for spots."),
+              .describe("Run repetitions for chain, otherwise total."),
             run: z
               .array(
                 z.object({
@@ -174,7 +178,7 @@ export const arrangementSchema = z
               ),
             position: vector
               .optional()
-              .describe("First origin for chain, centre for row/grid/circle. Omit for spots."),
+              .describe("First origin for map or chain, centre for row/grid/circle."),
             rotation: vector.optional().describe("modelId only."),
             scale: z.number().finite().positive().optional().describe("modelId only."),
             colors,
@@ -185,6 +189,37 @@ export const arrangementSchema = z
               .describe('A new group for the array, named, or true for "Barrel row".'),
           })
           .superRefine((a, ctx) => {
+            if (a.shape === "map") {
+              if (
+                !a.position ||
+                !a.legend ||
+                !a.rows ||
+                a.modelId ||
+                a.objectIds ||
+                a.count ||
+                a.run ||
+                a.rotation ||
+                a.scale ||
+                a.jitter ||
+                a.spacing ||
+                a.axis ||
+                a.columns ||
+                a.radius ||
+                a.facing
+              )
+                ctx.addIssue({
+                  code: "custom",
+                  message:
+                    "map needs position, legend and rows, without count. Turns belong in the rows and spacing comes from the tiles.",
+                });
+              if (Object.keys(a.legend ?? {}).some((key) => !/^[^\s.]*[^\s.0-9]$/.test(key)))
+                ctx.addIssue({
+                  code: "custom",
+                  message:
+                    "A legend symbol has no spaces or dots and doesn't end with a digit, which is the turn.",
+                });
+              return;
+            }
             if (a.shape === "spots") {
               if (!a.modelId || !a.onto || !a.spot || a.objectIds || a.run || a.count !== undefined)
                 ctx.addIssue({
@@ -206,6 +241,7 @@ export const arrangementSchema = z
           })
           .refine(
             (array) =>
+              array.shape === "map" ||
               array.shape === "chain" ||
               (array.modelId === undefined) !== (array.objectIds === undefined),
             "An array needs exactly one of modelId (new objects) or objectIds (copies).",
@@ -226,7 +262,7 @@ export const arrangementSchema = z
       .max(50)
       .optional()
       .describe(
-        `chain repeats run count times joining spot to with. spots puts modelId on every free spot (trailing * matches a prefix) of model onto. Or rows, grids and circles. World axes; spacing is between origins. After additions; at most ${maxCreatedObjects} new objects per call.`,
+        `chain repeats run count times joining spot to with. spots fills every free spot of model onto; a trailing * matches a prefix. World axes. After additions; at most ${maxCreatedObjects} new objects per call.`,
       ),
     align: z
       .array(
@@ -256,10 +292,7 @@ export const arrangementSchema = z
       .optional()
       .describe("Space objects evenly along an axis in their order, after align."),
     removals: z.array(uuid()).min(1).optional(),
-    clear: z
-      .literal(true)
-      .optional()
-      .describe("Remove every object first, to lay the scene out anew."),
+    clear: z.literal(true).optional().describe("Remove every object first."),
     groups: z
       .array(
         z
@@ -360,7 +393,7 @@ export const arrangementSchema = z
 
 export default defineTool({
   description:
-    "To fill every named mount across copies, use one spots array, no count or position. For individual mounts use attach {to: object ID, spot, with?} instead of position, or a spots array {shape: 'spots', modelId, onto: parent model ID, spot}. Change a playground scene in one atomic batch: add models, arrays, transform, visibility and colour updates, duplicates, removals, groups, align, distribute and the environment. Y-up; rotations are XYZ Euler radians; scale multiplies the GLB's native size and positions place its origin, so ground objects from their bounds. colors recolours one copy by playground_context modelColors slot (a material, or a palette colour name): a hex or {color, shadow?, highlight?}, a palette entry's tones to match it. It merges; a null slot resets it, colors:null all. Show one model in several colours as copies with their own colors, never as model variants. Groups (scene.groups, objects' groupId) are named sets the user sees as one row in the Objects list; move, turn, scale or hide one with a groups entry. Changes are saved, not rendered: SEE them with playground_context. Omitted sceneId uses the first scene.",
+    "For ground tiles use one array {shape:'map',position:[0,0,0],legend:{g:grassModelId,b:bankModelId},rows:['g b1 .']}. Rows go +Z, columns +X, digit 0–3 turns about Y, dot skips. To fill every named mount across copies, use one array {shape:'spots',modelId,onto:parentModelId,spot}, no count or position. For individual mounts use attach {to:objectId,spot,with?} instead of position. Change a playground scene in one atomic batch: objects, arrays, transforms, visibility, colours, groups, lights and the environment. Y-up; rotations are XYZ Euler radians; scale multiplies the GLB's native size and positions place its origin, so ground objects from their bounds. colors recolours one copy by playground_context modelColors slot (a material, or a palette colour name): a hex or {color, shadow?, highlight?}, a palette entry's tones to match it. It merges; a null slot resets it, colors:null all. Show one model in several colours as copies with their own colors, never as model variants. Groups (scene.groups, objects' groupId) are named sets the user sees as one row in the Objects list; move, turn, scale or hide one with a groups entry. Changes are saved, not rendered: SEE them with playground_context. No sceneId uses the first scene.",
   inputSchema: arrangementSchema,
   execute(input) {
     writablePack(input.packId);
@@ -460,13 +493,15 @@ function arrangeScene(
     (input.arrays ?? []).reduce(
       (sum, array) =>
         sum +
-        (array.shape === "spots"
-          ? 0
-          : array.shape === "chain"
-            ? array.count! * array.run!.reduce((n, r) => n + r.count, 0)
-            : array.objectIds
-              ? (array.count! - 1) * array.objectIds.length
-              : array.count!),
+        (array.shape === "map"
+          ? mapCells(array.rows!, array.legend!).length
+          : array.shape === "spots"
+            ? 0
+            : array.shape === "chain"
+              ? array.count! * array.run!.reduce((n, r) => n + r.count, 0)
+              : array.objectIds
+                ? (array.count! - 1) * array.objectIds.length
+                : array.count!),
       0,
     );
   if (creating > maxCreatedObjects)
@@ -578,7 +613,7 @@ function arrangeScene(
     let remaining = maxCreatedObjects - creating;
     const available = new Set(pack.models.filter((m) => selectedRevision(m)).map((m) => m.id));
     for (const array of input.arrays ?? []) {
-      if (array.shape === "chain" || array.shape === "spots") {
+      if (array.shape === "map" || array.shape === "chain" || array.shape === "spots") {
         let previous: SceneObject | undefined;
         const ids: string[] = [];
         const add = (modelId: string, parent?: SceneObject, spot = array.spot!) => {
@@ -606,8 +641,30 @@ function arrangeScene(
           createdObjectIds.push(object.id);
           ids.push(object.id);
           previous = object;
+          return object;
         };
-        if (array.shape === "chain") {
+        if (array.shape === "map") {
+          const models = new Map(pack.models.map((m) => [m.id, m]));
+          const [x, y, z] = array.position!;
+          let size: number | undefined;
+          for (const cell of mapCells(array.rows!, array.legend!)) {
+            const acceptance = models.get(cell.id)?.acceptance;
+            if (!acceptance?.edges)
+              throw new Error(
+                "Map tiles need acceptance.edges at row " +
+                  (cell.row + 1) +
+                  ", column " +
+                  (cell.column + 1) +
+                  ".",
+              );
+            size ??= tileSize(acceptance);
+            if (size !== tileSize(acceptance))
+              throw new Error("Use the same cell size throughout a map.");
+            const object = add(cell.id);
+            object.position = [x + size * cell.column, y, z + size * cell.row];
+            object.rotation = [0, (cell.turn * Math.PI) / 2, 0];
+          }
+        } else if (array.shape === "chain") {
           for (let i = 0; i < array.count!; i++)
             for (const step of array.run!)
               for (let j = 0; j < step.count; j++) add(step.modelId, previous);

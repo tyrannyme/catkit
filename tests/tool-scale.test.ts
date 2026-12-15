@@ -3,6 +3,7 @@ import { runInvocation } from "../src/engine/context.ts";
 import { previewSchema, type PreviewRequest } from "../src/shared/effects.ts";
 import saveEffectsTool from "../agent/tools/save_effects.ts";
 import readEffectsTool from "../agent/tools/read_effects.ts";
+import { bank, ramp } from "./ground-fixture.ts";
 import { writeGlb } from "../src/shared/glb.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,6 +22,8 @@ import prepareRelease from "../agent/tools/prepare_release.ts";
 import { z } from "zod";
 import {
   addModels,
+  updateModelReviews,
+  sceneFit,
   addReference,
   addRevision,
   createPack,
@@ -327,6 +330,34 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
     `Chain and mounts in ${getPack(pack.id).scenes[0]!.objects.length} objects: ${Math.round(performance.now() - started)} ms`,
   );
   sizes["arrange_playground reseat"] = await arrange({ reseat: true });
+  const ground = addModels(pack.id, [{ name: "Bank" }])[0]!;
+  updateModelReviews(pack.id, ground.id, { acceptance: bank });
+  addRevision(pack.id, ground.id, Buffer.from(ramp()), "sample", "Bank");
+  const mapStart = performance.now();
+  sizes["arrange_playground 1,000 tiles"] = await arrange({
+    arrays: [
+      {
+        shape: "map",
+        position: [0, 0, 0],
+        legend: { b: ground.id },
+        rows: Array.from({ length: 25 }, (_, i) =>
+          Array(40)
+            .fill(i % 2 ? "b2" : "b")
+            .join(" "),
+        ),
+      },
+    ],
+  });
+  const current = getPack(pack.id);
+  const fit = sceneFit(current, current.scenes[0]!);
+  assert.equal(fit.count, 0, fit.issues.join());
+  t.diagnostic(
+    "Map and fit check in " +
+      current.scenes[0]!.objects.length +
+      " objects: " +
+      Math.round(performance.now() - mapStart) +
+      " ms",
+  );
   // A plain view's report beside its image, on a model of 315 meshes; Blender isn't
   // needed to shape it.
   const meshes = Array.from({ length: 315 }, (_, index) => ({

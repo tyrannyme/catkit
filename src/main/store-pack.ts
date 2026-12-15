@@ -5,6 +5,7 @@ import { glbSpots } from "../shared/glb-spots.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import type { Pack } from "../shared/pack.ts";
+import { tileGrid } from "../shared/glb-edges.ts";
 import { addGlbCollision } from "./glb-collision.ts";
 import { mergeGlbParts } from "./glb-parts.ts";
 import { orderTextureSets } from "./glb-texture-sets.ts";
@@ -135,11 +136,14 @@ export function storePackFiles(
         errors.push(`${piece.name} has no ${STORE_FILE_LABELS[file.kind]}.`);
         continue;
       }
-      const setting = pack.models.find((model) => model.id === piece.modelId)?.collision;
+      const model = pack.models.find((item) => item.id === piece.modelId);
+      const setting = model?.collision;
+      const tile = !!model?.acceptance?.edges;
       const shipped = () =>
         addGlbCollision(
           mergeGlbParts(orderTextureSets(fs.readFileSync(source)), releaseSlug(piece.name)),
           setting,
+          tile,
         );
       let bytes: Uint8Array = new Uint8Array();
       if (file.kind === "glb")
@@ -169,6 +173,8 @@ export function storePackFiles(
         piece.triangles = inspectGlbComplexity(bytes).triangles;
         const { spots } = glbSpots(bytes);
         if (spots.length) piece.spots = spots;
+        const grid = tile && tileGrid(bytes, model!.acceptance!);
+        if (grid) piece.tile = grid;
         const clips = glbClips(bytes);
         if (clips.length) piece.clips = clips;
         const expressions = glbExpressions(bytes);

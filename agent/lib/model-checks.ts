@@ -1,3 +1,4 @@
+import { glbEdges, compareEdges, type Tile } from "../../src/shared/glb-edges.ts";
 import { glbSpots } from "../../src/shared/glb-spots.ts";
 import { isCardMaterial } from "../../src/shared/glb-complexity.ts";
 import { createHash } from "node:crypto";
@@ -196,6 +197,8 @@ export function evaluateChecks(
   glb?: Uint8Array,
   /** Filled with the places the errors and notes name, errors first. */
   places: Finding[] = [],
+  /** The pack's other tiles with an edge of the same name, which this one's edges must match. */
+  peers: Iterable<{ name: string; tile: Tile }> = [],
 ): ModelChecks {
   if (facts.error) return unavailableChecks(`Measuring failed: ${facts.error}`);
   const errors: string[] = [];
@@ -539,6 +542,30 @@ export function evaluateChecks(
     else passed.push("size");
   }
 
+  if (acceptance.edges && glb) {
+    try {
+      const tile = glbEdges(glb, acceptance);
+      const problems = [...tile.errors],
+        seams: string[] = [];
+      const own = Object.values(tile.edges).filter((e) => e.name);
+      const compare = (other: string, otherTile: Tile) => {
+        for (const a of own)
+          for (const b of Object.values(otherTile.edges)) {
+            if (a.name !== b.name || (tile === otherTile && a.side >= b.side)) continue;
+            const result = compareEdges(a, b, tile.size, other);
+            if (result.error) problems.push(result.error);
+            else if (result.notes) seams.push(...result.notes);
+          }
+      };
+      compare("this tile", tile);
+      for (const peer of peers) compare(peer.name, peer.tile);
+      limited([...new Set(problems)], errors, (n) => n + " more border errors.");
+      limited([...new Set(seams)], notes, (n) => n + " more seam notes.");
+      if (!problems.length) passed.push("tile edges");
+    } catch (cause) {
+      errors.push(cause instanceof Error ? cause.message : "Could not check tile edges.");
+    }
+  }
   const mounts: string[] = [];
   if (glb) {
     try {

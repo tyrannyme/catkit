@@ -56,6 +56,8 @@ export const acceptanceSchema = z.object({
       yMin: optional(partName),
       yMax: optional(partName),
     }),
+  ).describe(
+    "Ground tiles: names the sides; those of one name must match across the pack. Needs equal grid.x and grid.y. The pivot is the cell centre at level 0.",
   ),
   grid: optional(
     z.object({
@@ -64,7 +66,7 @@ export const acceptanceSchema = z.object({
       z: optional(z.number().positive().max(100)),
     }),
   ).describe(
-    "Modular kit pieces only: the kit's cell size in meters along each axis that must tile, the same on every piece. A wall 2 m long and 3 m tall on a 2 m by 3 m grid is x 2, z 3, leaving its thickness out. The checks and pack check then require the piece to span a whole number of cells on those axes, so pieces meet without gaps. Pair it with a pivot on the corner the kit shares. Parts overhanging the cell break it, so leave that axis out if they must.",
+    "Kit pieces and ground tiles: the cell size in meters along each axis that must tile, the same on every piece. A wall 2 m long and 3 m tall is x 2, z 3, leaving its thickness out. The checks then require a whole number of cells on those axes; leave out an axis that parts overhang. Pivot a kit piece on the corner the kit shares.",
   ),
   skeleton: optional(z.enum(STANDARD_SKELETONS)).describe(
     "humanoid: a character rigged with catkit_add_humanoid on CatKit's standard humanoid skeleton. The checks then require its bone names, hierarchy and T-pose rest, and the pack check plays its clips on the pack's other humanoids.",
@@ -77,7 +79,7 @@ export const acceptanceSchema = z.object({
       reason: z.string().trim().min(1).max(200),
     }),
   ).describe(
-    "Only for a model meant to turn or mount somewhere other than its bottom centre: which point of its bounds sits on the origin along each axis, on Blender's axes, with why. A door hinged on its left edge is x min; a wall lamp with its back on the wall is y max, z any; a lantern hung from its top is z max; a wall kit piece pivoting on its corner is x min, y min. any leaves an axis unchecked. The checks and pack check then hold the model to this instead of the bottom centre.",
+    "Only for a model meant to turn or mount elsewhere than its bottom centre: which point of its bounds sits on the origin along each axis, on Blender's axes, with why. A door hinged on its left edge is x min; a lamp with its back on a wall is y max, z any; a lantern hung from its top is z max; a wall kit piece on its corner is x min, y min. any leaves an axis unchecked. The checks then use this instead of the bottom centre.",
   ),
 });
 
@@ -167,16 +169,18 @@ export function cleanAcceptance(input: z.infer<typeof acceptanceSchema>): Accept
     ...(Object.keys(sides).length ? { edges: sides } : {}),
     ...(Object.keys(dimensions).length ? { size: dimensions } : {}),
     ...(Object.keys(cells).length ? { grid: cells } : {}),
-    ...(pivot
-      ? {
-          pivot: {
-            x: pivot.x ?? "center",
-            y: pivot.y ?? "center",
-            z: pivot.z ?? "min",
-            reason: pivot.reason,
-          },
-        }
-      : {}),
+    ...(Object.keys(sides).length
+      ? { pivot: { x: "center", y: "center", z: "any", reason: "Tile centre at level zero" } }
+      : pivot
+        ? {
+            pivot: {
+              x: pivot.x ?? "center",
+              y: pivot.y ?? "center",
+              z: pivot.z ?? "min",
+              reason: pivot.reason,
+            },
+          }
+        : {}),
   };
 }
 

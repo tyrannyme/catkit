@@ -354,7 +354,8 @@ export const toolOperations: Operation[] = [
       mustTouch: "Pairs of parts.",
       separateParts: "Parts meant to float.",
       voxelSize: "Voxel models: metres per voxel.",
-      grid: "Kit pieces: the cell size on each axis that must tile.",
+      edges: "Ground tiles: sides of one name must match.",
+      grid: "Kit pieces, ground tiles: the cell size on each axis that must tile.",
       skeleton: "For a character rigged with catkit_add_humanoid.",
       pivot: "Only when the origin isn't the bottom centre: the point of the bounds it sits on.",
     },
@@ -657,16 +658,28 @@ export const toolOperations: Operation[] = [
     name: "arrange_playground",
     summary: "Place, move, group and light models in a scene, with terrain and water",
     description:
-      'Change a scene in one batch. Y up, in metres, rotations in radians; a position places the model\'s origin, the ground is Y=0 and fronts face +Z. colors recolours one copy by its slots, which playground_context { include: ["modelColors"] } lists; null resets one. clear empties the scene first, keeping its light and ground. postprocessing has bloom and grading. Saves without drawing: capture_playground shows it.',
+      'Change a scene in one batch. Y up, in metres, rotations in radians; a position places the model\'s origin, the ground is Y=0 and fronts face +Z. colors recolours one copy by its slots, which playground_context { include: ["modelColors"] } lists; null resets one. clear empties the scene first, keeping its light and ground. arrays has rows, kits and ground maps, postprocessing bloom and grading. Saves without drawing: capture_playground shows it.',
     kind: "write",
     listed: true,
     listedFields: ["packId", "sceneId", "clear", "additions", "updates", "removals", "lighting"],
     cli: { path: "scene arrange", positional: ["sceneId"] },
+    fields: {
+      legend:
+        "map: each symbol's ground tile. In rows a digit after it is quarter turns, a dot an empty cell.",
+    },
     examples: {
       additions: [{ modelId: "Crate", position: [1.5, 0, 0], rotation: [0, 0.4, 0] }],
       updates: [{ objectId, position: [2, 0, 1], colors: { Wood: "#909090" } }],
       duplicates: [{ objectId, position: [3, 0, 0] }],
-      arrays: [{ shape: "row", modelId: "Fence", count: 6, spacing: 2, position: [0, 0, -4] }],
+      arrays: [
+        { shape: "row", modelId: "Fence", count: 6, spacing: 2, position: [0, 0, -4] },
+        {
+          shape: "map",
+          position: [0, 0, 0],
+          legend: { g: "Grass", b: "Bank" },
+          rows: ["b b1 .", "g g g"],
+        },
+      ],
       align: [{ objectIds: [objectId, otherObjectId], axis: "y", to: "min" }],
       distribute: [{ objectIds: [objectId, otherObjectId], axis: "x", gap: 0.5 }],
       groups: [{ name: "Stall", objectIds: [objectId, otherObjectId] }],
