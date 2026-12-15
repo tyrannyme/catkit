@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { gifPalette, recordGif, recordVideo } from "./clip-video.ts";
 import { createClipPlayer, type ClipChange, type ClipTimeline } from "./viewport-clips.ts";
 import type { SceneObject } from "../shared/pack.ts";
 import type { PlaygroundCamera } from "../shared/playground-agent.ts";
@@ -11,7 +12,7 @@ import {
 
 /** A clip played further than this from its own speed looks wrong, and the film says so. */
 const speedTolerance = 0.1;
-/** Seconds over which a loop's particles fade into the ones that came before its start. */
+/** Seconds over which a loop's particles and effects fade into the ones that came before its start. */
 const fadeSeconds = 0.5;
 /** A GIF holds whole hundredths of a second for each frame, and browsers slow down below 2. */
 const gifRate = 20;
@@ -224,26 +225,34 @@ export function createFilm({
   const matrix = new THREE.Matrix4();
   const tangent = new THREE.Vector3();
   const still = new THREE.Vector3();
-  /** Shows the film at a time. Its last moment is where each motion ends, not where a loop restarts. */
+  /**
+   * Shows the film at a time. Its last moment is where each motion ends, not where a loop restarts.
+   * Before the film's start everything comes the way it goes on, for the trails it has by then.
+   */
   const poseAt = (seconds: number): THREE.Camera => {
     const at = THREE.MathUtils.clamp(seconds, 0, film.seconds);
+    const early = Math.min(seconds, 0);
     for (const { root, rest, path, clip, seat } of movers) {
       if (path) {
         const part = at / film.seconds;
         path.curve.getPointAt(part, root.position);
-        if (path.turn) {
-          path.curve.getTangentAt(part, tangent);
+        path.curve.getTangentAt(part, tangent);
+        if (early)
+          root.position.addScaledVector(tangent, (early / film.seconds) * path.curve.getLength());
+        if (path.turn)
           root.quaternion.setFromRotationMatrix(
             matrix.lookAt(tangent, still, THREE.Object3D.DEFAULT_UP),
           );
-        }
       }
       if (clip) {
-        const played = at * clip.rate;
         const looping = clip.player.loops(clip.name);
+        const ahead = early * clip.rate;
+        const played = looping
+          ? at * clip.rate + ahead + Math.ceil(-ahead / clip.duration) * clip.duration
+          : at * clip.rate;
         const within = played % clip.duration;
         // A cycle that has just ended shows its end, so that a loop's seam is seen there too.
-        const ended = within < 1e-6 && played > 0;
+        const ended = within < 1e-6 && at > 0;
         clip.player.pose(clip.name, looping ? (ended ? clip.duration : within) : played);
       }
       if (seat) {
@@ -339,18 +348,18 @@ export function createFilm({
 export type Film = ReturnType<typeof createFilm>;
 
 /**
- * The frames of a film: how many, and for a loop with particles how many are drawn before its
- * start for the last ones to fade into.
+ * The frames of a film: how many, and for a loop whose particles or effects don't join by
+ * themselves how many are drawn before its start for the last ones to fade into.
  */
 export function filmFrames(
   film: Pick<ShotFilm, "seconds" | "fps" | "loop">,
   format: FilmRequest["format"],
-  particles: boolean,
+  fades: boolean,
 ) {
   const fps = format === "gif" ? Math.min(film.fps, gifRate) : film.fps;
   const count = Math.max(1, Math.round(film.seconds * fps));
   const lead =
-    film.loop && particles && format !== "sheet"
+    film.loop && fades && format !== "sheet"
       ? Math.min(Math.round(fadeSeconds * fps), Math.floor(count / 2))
       : 0;
   const shown = Array.from({ length: sheetFrames }, (_, index) =>
@@ -394,6 +403,41 @@ function picture(width: number, height: number, read = false) {
   return { canvas, context };
 }
 
+/** What a film's effects need: seconds to run before it, and each frame's time as it comes. */
+export interface FilmEffects {
+  warm: number;
+  /** `again` when a loop has just gone back to its start. */
+  play(seconds: number, again: boolean): void;
+}
+
+/**
+ * Takes a film's effects through its frames. They depend on all that came before, so `reach` poses
+ * the scene and plays them for every frame up to the wanted one, from `ahead` frames before the
+ * film; an earlier frame than the last starts them again.
+ */
+export function filmRun(
+  film: Pick<Film, "shot" | "poseAt">,
+  effects: FilmEffects | undefined,
+  { fps, count, ahead }: { fps: number; count: number; ahead: number },
+) {
+  const loop = film.shot.film.loop === true;
+  /** A frame's time in the film. Those before a loop's start are the ones at its end. */
+  const timeOf = (index: number) => (loop ? ((index % count) + count) % count : index) / fps;
+  let played = -Infinity;
+  return {
+    timeOf,
+    reach(index: number) {
+      if (!effects) return;
+      if (index < played) played = -Infinity;
+      while (played < index) {
+        played = Math.max(played + 1, -ahead);
+        film.poseAt(timeOf(played));
+        effects.play(played / fps, loop && played % count === 0);
+      }
+    },
+  };
+}
+
 /**
  * Draws a film frame by frame and encodes each as it comes, so a long one takes no more memory
  * than a short one. `draw` renders the scene as it is posed onto a canvas, with its particles at
@@ -402,36 +446,41 @@ function picture(width: number, height: number, read = false) {
 export async function shootFilm({
   film,
   format,
-  particles,
+  fades,
+  effects,
   draw,
   signal,
   onFrame,
 }: {
   film: Film;
   format: FilmRequest["format"];
-  particles: boolean;
+  fades: boolean;
+  effects?: FilmEffects | undefined;
   draw(clock: number, onto: CanvasRenderingContext2D): Promise<void>;
   signal?: AbortSignal | undefined;
   onFrame?: ((done: number, total: number) => void) | undefined;
 }): Promise<FilmResult & { file?: Blob }> {
   const { width, height, film: motion } = film.shot;
-  const { fps, count, lead, shown } = filmFrames(motion, format, particles);
+  const { fps, count, lead, shown } = filmFrames(motion, format, fades);
+  // One frame more than the effects need, so that even their first tick knows how fast it moves.
+  const ahead = Math.max(lead, effects ? Math.ceil(effects.warm * fps) + 1 : 0);
   const { canvas, context } = picture(width, height, format === "gif");
-  const show = async (seconds: number, clock: number) => {
+  const { timeOf, reach } = filmRun(film, effects, { fps, count, ahead });
+  const show = async (index: number, seconds = timeOf(index)) => {
     signal?.throwIfAborted();
+    reach(index);
     film.poseAt(seconds);
-    await draw(clock, context);
+    await draw((index + ahead) / fps, context);
   };
 
   let palette: number[][] | undefined;
-  const { recordGif, recordVideo, gifPalette } = await import("./clip-video.ts");
   if (format === "gif") {
     // One palette for the whole film, so its colours don't flicker.
     const scale = Math.min(1, 320 / width);
     const small = picture(Math.ceil(width * scale), Math.ceil(height * scale) * shown.length, true);
     const rows = small.canvas.height / shown.length;
     for (const [row, index] of shown.entries()) {
-      await show(index / fps, (index + lead) / fps);
+      await show(index);
       small.context.drawImage(canvas, 0, row * rows, small.canvas.width, rows);
     }
     palette = gifPalette(
@@ -441,7 +490,7 @@ export async function shootFilm({
 
   const before: ImageBitmap[] = [];
   for (let index = 0; index < lead; index += 1) {
-    await show((count - lead + index) / fps, index / fps);
+    await show(index - lead);
     before.push(await createImageBitmap(canvas));
   }
   let seam: FilmResult["seam"];
@@ -451,10 +500,11 @@ export async function shootFilm({
       read.drawImage(canvas, 0, 0);
       return read.getImageData(0, 0, width, height).data;
     };
-    await show(motion.seconds, lead / fps);
-    const end = pixels();
-    await show(0, lead / fps);
-    const changed = Number(changedPixels(end, pixels(), width).toFixed(4));
+    // The effects play up to the start, and stay as they are there for the end.
+    await show(0);
+    const start = pixels();
+    await show(0, motion.seconds);
+    const changed = Number(changedPixels(pixels(), start, width).toFixed(4));
     const causes = changed > seamTolerance ? film.jumps() : [];
     seam = {
       changed,
@@ -482,7 +532,7 @@ export async function shootFilm({
   };
   let done = 0;
   const frame = async (index: number) => {
-    await show(index / fps, (index + lead) / fps);
+    await show(index);
     const faded = index - (count - lead);
     if (faded > 0) {
       context.globalAlpha = faded / lead;

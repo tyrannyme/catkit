@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { PreviewRequest, PreviewResult } from "../shared/effects.ts";
+import { effectSpan, type PreviewRequest, type PreviewResult } from "../shared/effects.ts";
 import { playEffect } from "../shared/effect-player.ts";
 import { recordVideo } from "./clip-video.ts";
 import { effectDrawing } from "./effect-drawing.ts";
@@ -29,19 +29,7 @@ export async function previewEffect(
   const { table, effect, light, seed, size, amount, tint, speed } = req;
   const row = table.effects[effect]!,
     loop = row.loop ?? 0;
-  const spans = new Map<string, number>();
-  function span(name: string): number {
-    if (spans.has(name)) return spans.get(name)!;
-    const k = table.kinds[name]!;
-    const n =
-      k.life[1] + Math.max(k.becomes ? span(k.becomes) : 0, k.leaves ? span(k.leaves.kind) : 0);
-    spans.set(name, n);
-    return n;
-  }
-  const tail = Math.max(...row.emit.map((e) => span(e.kind)));
-  const end = Math.max(
-    ...row.emit.map((e) => (e.at ?? 0) + Math.max(1, e.for ?? 0) + span(e.kind)),
-  );
+  const { tail, end } = effectSpan(table, effect);
   const period = loop || Math.max(30, end);
   const warm = loop ? Math.ceil(tail / loop) * loop : 0;
   const stop = warm + period;

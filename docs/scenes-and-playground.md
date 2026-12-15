@@ -66,6 +66,14 @@ scene itself stays still. Agents describe it with `set_playground_camera` `shot.
   whole turn swings out and back. The last half second of any particles fades into the half second
   before the start.
 
+[Effects](effects.md) in the scene play in the film too. Looping ones are in full swing from the first
+frame, and one that plays once starts with the film, once in each pass of a loop. An effect on a spot
+of something that moves gets its place and speed on the way, so a trail follows the path's curve. A
+loop's effects join at the seam by themselves when the film takes a whole number of their loops: for
+effects that loop every 1.5 and 2 seconds, a film of 6 or 12 seconds. Otherwise their last half second
+fades into the start like the particles', and a note names a length that needs no fade. Films of the
+same scene and shot have the same frames each time.
+
 Agents can't watch video, so they get eight frames on one sheet. They also get `seam`: the share of
 pixels that change where a loop starts again, and what jumps, such as a path that stays open. An edge
 that only shimmers by a pixel doesn't count, nor does an object that jumps out of sight.
@@ -74,7 +82,8 @@ that only shimmers by a pixel doesn't count, nor does an object that jumps out o
 folder, always out of sight, and a conversation's link to the file shows it in its folder. A GIF has at
 most 20 frames a second and 255 colours, and is several times larger than a WebM: film it at half the
 size. In the camera menu the shot shows its seconds, and **Play its film** plays it in the viewport on
-the timeline that clips have. **Export WebM** there saves it where you choose, and turning the
+the timeline that clips have; particles and effects keep their own time there, and run as they will in
+the film only once it is exported. **Export WebM** there saves it where you choose, and turning the
 camera pauses it so you can look around.
 
 On a GPU a 4-second film at 1280 × 720 takes about 3 seconds, and about 4 in a scene of 500 objects.

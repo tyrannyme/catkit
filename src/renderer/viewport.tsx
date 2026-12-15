@@ -67,6 +67,7 @@ import {
   createFilm,
   createFilmPreview,
   filmCamera,
+  filmFrames,
   shootFilm,
   type Film,
   type FilmPreview,
@@ -1669,12 +1670,16 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           const { position, target } = shot.camera;
           const distance = new THREE.Vector3(...position).distanceTo(new THREE.Vector3(...target));
           const shadows = environment.shadeAround(Math.min(distance * 3, 60));
+          const { fps, count } = filmFrames(shot.film, format, false);
+          const filmed = effects.film({ seconds: count / fps, loop: shot.film.loop === true });
+          for (const note of filmed?.notes ?? []) film.notes.add(note);
           try {
             return await withViewportSizeAsync(renderer, navigation, shot.width, shot.height, () =>
               shootFilm({
                 film,
                 format,
-                particles: particles.moving(),
+                fades: particles.moving() || filmed?.joins === false,
+                effects: filmed ? { warm: filmed.warm, play: effects.play } : undefined,
                 signal,
                 onFrame,
                 async draw(clock, onto) {
@@ -1693,6 +1698,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             reader.dispose();
             shadows.restore();
             filmClock = null;
+            effects.film(null);
             showHelpers();
             film.restore();
             navigation.setCamera(own, false);

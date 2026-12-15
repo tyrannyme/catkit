@@ -199,3 +199,28 @@ export function effectRows(table: EffectSet, name: string): EffectSet {
     kinds: Object.fromEntries([...names].map((k) => [k, table.kinds[k]!])),
   };
 }
+
+/**
+ * How many ticks an effect takes: until its last births in a pass, at most for a particle and those
+ * that come from it to be gone (`tail`), and until everything of one pass is gone.
+ */
+export function effectSpan({ kinds, effects }: EffectSet, name: string) {
+  const known = new Map<string, number>();
+  const span = (kind: string): number => {
+    const found = known.get(kind);
+    if (found !== undefined) return found;
+    const { life, becomes, leaves } = kinds[kind]!;
+    const ticks = life[1] + Math.max(becomes ? span(becomes) : 0, leaves ? span(leaves.kind) : 0);
+    known.set(kind, ticks);
+    return ticks;
+  };
+  const rows = effects[name]!.emit.map((e) => ({
+    births: (e.at ?? 0) + Math.max(1, e.for ?? 0),
+    span: span(e.kind),
+  }));
+  return {
+    births: Math.max(...rows.map((row) => row.births)),
+    tail: Math.max(...rows.map((row) => row.span)),
+    end: Math.max(...rows.map((row) => row.births + row.span)),
+  };
+}

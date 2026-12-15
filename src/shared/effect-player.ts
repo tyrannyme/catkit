@@ -9,6 +9,8 @@ export interface Mount {
   wind?: Vector3;
   amount?: number;
   tint?: string;
+  /** It is here without having moved here, so ribbons break and no births spread on the way. */
+  jumped?: boolean;
 }
 export interface Particle {
   name: string;
@@ -100,6 +102,7 @@ export function playEffect(
       wind = zero,
       amount = 1000,
       tint = "FFFFFF",
+      jumped = false,
     }: Mount = {}) {
       const next: Particle[] = [];
       const up = new Vector3(0, 1, 0).applyQuaternion(rotation.clone().invert());
@@ -196,6 +199,7 @@ export function playEffect(
             if (options.repeatSamples) state.birth = 0;
             if (!continuousStrip(e, loop)) state.strip = 0;
           }
+          if (jumped) state.strip = 0;
           if (!amount) {
             state.strip = 0;
             return;
