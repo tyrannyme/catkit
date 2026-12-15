@@ -85,22 +85,28 @@ def read_commands(client, commands):
     job runs, however long that takes.
     """
     pending = bytearray()
+    started = ended = False
     with client:
         try:
             while chunk := client.recv(65536):
                 pending.extend(chunk)
-                if not pending.lstrip().startswith(b"{") and pending.strip():
-                    return
+                if not started and (start := pending.lstrip()[:1]):
+                    if start != b"{":
+                        return
+                    started = True
                 if len(pending) > LIMIT:
                     raise ValueError("Blender command exceeds 8 MB")
                 # A JSON object ends with a brace; don't parse a large job on every read.
-                if not pending.rstrip().endswith(b"}"):
+                if text := chunk.rstrip():
+                    ended = text.endswith(b"}")
+                if not ended:
                     continue
                 try:
                     command = json.loads(pending.decode("utf-8"))
                 except (json.JSONDecodeError, UnicodeDecodeError):
                     continue
                 pending.clear()
+                started = ended = False
                 if TOKEN and command.get("token") != TOKEN:
                     return
                 job = Job(command, client)
