@@ -78,7 +78,7 @@ test("the listed tools stay under 10,000 tokens and are enough to make a pack", 
   const { description, inputSchema } = tools.find(({ name }) => name === "arrange_playground")!;
   for (const field of ["water", "lights", "postprocessing", "arrays"])
     assert.ok(JSON.stringify(inputSchema.properties![field]).length < 20, field);
-  assert.match(description!, /find_tools \{ query: "arrange_playground\.duplicates" \}/);
+  assert.match(description!, /find_tools \{ query: "arrange_playground\.reseat" \}/);
   // JSON like this is about 4 characters a token; 3 leaves room for other tokenizers.
   const tokens = JSON.stringify(tools).length / 3;
   assert.ok(tokens < 10_000, `about ${Math.round(tokens)} tokens`);
