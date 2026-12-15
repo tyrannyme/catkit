@@ -59,11 +59,21 @@ For loops use tick modulo loop for scheduling only. Require at < loop and at + f
 
 ## Starting and ticking
 
-Start at tick 0. At start and each tick supply the mount pose (origin and orientation) **and** its world velocity in mm/s, even at tick 0. Never infer velocity from poses. Defaults are identity pose, zero velocity and wind (mm/s), white tint and amount 1000 (0–1000). At start only, mix a play number (default 0) into the seed and set size (0–10000 ‰, default 1000). Multiply offset, area, speed, rise and radii by size/1000 once. External motion, time and angles stay unchanged.
+Start at tick 0. At start and each tick supply the mount pose (origin and orientation) **and** its world velocity in mm/s, even at tick 0. Never infer velocity from poses. Defaults are identity pose, zero velocity and wind (mm/s), white tint and amount 1000 (0–1000). At start only, mix a play number (default 0) into the seed and set size (0–100000 ‰, default 1000). Multiply offset, area, speed, rise and radii by size/1000 once. External motion, time and angles stay unchanged.
 
 1. Move all previously living particles. Add rise/60 to vertical velocity, multiply velocity by (1 − drag/1000), then add (velocity + wind × kind.wind/1000)/60 to position. Wind never accumulates. For local particles transform world up into the current mount frame before applying rise. Transform local positions and velocities by the current pose for drawing. World speed for a local streak or conversion includes the supplied mount velocity.
 2. Increment age. At age = life remove the particle after this last move and spawn becomes there with its own world velocity (exclude wind drift). Otherwise check leaves. Both children are world particles at the parent's current world position. Multiply the inherited radius variation factor by the child's own. Each birth takes the current tint and keeps it. Process age-zero leaves recursively, including on emitter births. No newborn moves or ages this tick.
 3. Unless stopped, at each scheduled time add count × amount to that emitter's initially zero credit. Emit once per 1000 and retain the remainder. Thus a single count-1 burst at amount 999 emits nothing. Stop disables emitters only. Children continue until all particles die.
+
+   A fast mount moves several metres in a tick, so the births of one tick spread along its path instead of bunching at its end. When n births come from an emitter on a tick, birth i, counting from 0, starts behind its usual place by
+
+   mount velocity / 60 × every × (n − 1 − i) / n × (1000 − inherit) / 1000
+
+   - The last birth is always at the mount, so nothing changes for n = 1, ribbons included, or for a mount at rest.
+   - n is the number of births on that tick after `amount` is applied, not `count`.
+   - A birth that inherits all the velocity moves along with the mount, so it isn't placed behind it.
+   - Only world emitters with `for` above 0 spread. Local emitters and bursts don't. For separate puffs from a moving mount, use bursts.
+   - There is no spread where a ribbon from the same emitter would be broken, or births would land behind the place the mount started from. That is an emitter's first scheduled tick after the start, after a tick with amount 0 and after each loop boundary, unless `at` is 0 and `for` equals `loop`. A scheduled tick counts even when its credit gives no birth.
 4. Draw the result. Repeat at 60 Hz.
 
 Sample offset plus a uniform point in the area box and a velocity uniformly distributed in direction over the cone's solid angle (uniform azimuth and cosine), times sampled speed. Both turn with the mount at birth. Sample life, speed, each area coordinate and variation independently and uniformly over inclusive integer ranges. Randomness must repeat for identical inputs within a player. Derive samples from the mixed seed, emitter index and actual birth number starting at zero, and for children from parent randomness and parent age. Skipped births consume no numbers. Generators may differ between players.
@@ -78,7 +88,9 @@ Use t = age/life, starting at zero. Death endpoints are approached but never dra
 - **streak** is unlit and extends back from the center by world velocity × stretch/60, including wind drift. The tail may darken.
 - **ribbon** joins successive living knots of one emitter as a continuous unlit strip, using each knot's width and color. Each leaves parent gets its own strip. Break on stop or zero amount. Break at every loop boundary unless `at` is 0 and `for` equals `loop`. Ordinary intervals and fractional skips keep the connection. The newest knot is the end, even when the mount has moved on.
 
-Players may shrink or drop particles near the eye and decide what to do beyond their own capacity.
+Near the eye a particle can fill the picture, and sparks turn into flat planks. Players limit the width on screen by shrinking a particle for drawing only, and let the game set the limits. CatKit's players limit twice the radius, at the particle's distance from the eye, to these shares of the picture's height: 25 ‰ for streaks, 200 ‰ for ribbons and 500 ‰ for balls, glows and shards. Each knot of a ribbon and each end of a streak has its own limit. Length doesn't change.
+
+Players may drop particles near the eye and decide what to do beyond their own capacity.
 
 ## Test traces
 
@@ -93,3 +105,16 @@ Play pulse above at defaults, stopping before tick 2. All X and Z centers are ze
 | 4 | 0 | 0 | 0 | 0 | empty |
 
 Without stopping, dot births through tick 11 fall on 0,2,4,6,8,10. With amount 500 they fall on 2,6,10. With size 2000 double the Y bounds. For a motion check replace dot's children with rise 3600, drag 500 and wind 500, set inherit to 500, mount velocity [120,0,0] and wind [0,0,120]. The dot center on tick 1 is [0.5,5.5,1].
+
+For births along the path, give pulse only dots without children, set every to 1 and count to 5, and play it at amount 500. The mount moves 150 mm along X each tick: on tick t it is at [150 × t,0,0] with velocity [9000,0,0]. These are the X centers of the newborn dots, in order of birth. Each other column changes one field.
+
+| Tick | As above | every 2 | inherit 1000 | for 3 |
+| --- | --- | --- | --- | --- |
+| 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+| 1 | 50, 100, 150 | none | 150, 150, 150 | 50, 100, 150 |
+| 2 | 225, 300 | 100, 200, 300 | 300, 300 | 225, 300 |
+| 3 | 350, 400, 450 | none | 450, 450, 450 | none |
+| 4 | 525, 600 | 450, 600 | 600, 600 | 600, 600, 600 |
+| 5 | 650, 700, 750 | none | 750, 750, 750 | 675, 750 |
+
+Tick 0 is the start, so nothing spreads. With for 3, tick 4 starts a new pass of the loop and nothing spreads there either.

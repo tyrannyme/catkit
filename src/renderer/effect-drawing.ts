@@ -1,8 +1,15 @@
 import * as T from "three";
 import type { Particle } from "../shared/effect-player.ts";
 
+/**
+ * How wide a particle near the eye may get on screen, in thousandths of the picture's height.
+ * Sparks turn into planks first. A trail has to keep up with the glow at its head, and a cloud
+ * falls apart into dots when its balls (`body`, with glows and shards) shrink too soon.
+ */
+export const screenWidths = { streak: 25, ribbon: 200, body: 500 };
+
 /** Keep draw objects across frames. The simulation works in mm, Three scenes in metres. */
-export function effectDrawing(world: T.Scene) {
+export function effectDrawing(world: T.Scene, widest = screenWidths) {
   const sphere = new T.IcosahedronGeometry(1, 2);
   // A fading sphere represents a volume. Shorter paths at its rim contribute
   // less opacity, so overlapping puffs don't outline one another.
@@ -58,6 +65,12 @@ export function effectDrawing(world: T.Scene) {
       const used = { ball: 0, shard: 0, glow: 0, ribbon: 0, streak: 0 };
       const strips = new Map<number, { point: Particle; side: T.Vector3 }>();
       const eye = camera.getWorldPosition(new T.Vector3()).multiplyScalar(1000);
+      const [lens, ortho] = [
+        camera.projectionMatrix.elements[5]!,
+        "isOrthographicCamera" in camera,
+      ];
+      const narrow = (radius: number, at: T.Vector3, limit: number) =>
+        Math.min(radius, ((limit / 1000) * (ortho ? 1000 : eye.distanceTo(at))) / lens);
       const color = (p: Particle) => {
         const c = new T.Color(p.color);
         return sky === undefined ? c : c.lerp(new T.Color(sky), 1 - p.opacity);
@@ -112,11 +125,17 @@ export function effectDrawing(world: T.Scene) {
           const tail = prior?.point ?? p;
           const old = prior?.side.lengthSq() ? prior.side : side;
           if (prior) strips.set(p.strip, { point: p, side });
+          const widths = [
+            narrow(p.radius, p.center, widest[shape]),
+            narrow(tail.radius, end, widest[shape]),
+          ];
           const pos = mesh.geometry.getAttribute("position"),
             colors = mesh.geometry.getAttribute("color");
           for (let j = 0; j < 4; j++) {
             const knot = j < 2 ? p : tail;
-            const v = (j < 2 ? side : old).clone().multiplyScalar((j % 2 ? 1 : -1) * knot.radius);
+            const v = (j < 2 ? side : old)
+              .clone()
+              .multiplyScalar((j % 2 ? 1 : -1) * widths[j >> 1]!);
             if (j >= 2) v.add(delta);
             pos.setXYZ(j, v.x / 1000, v.y / 1000, v.z / 1000);
             const c = color(knot);
@@ -124,7 +143,7 @@ export function effectDrawing(world: T.Scene) {
           }
           pos.needsUpdate = colors.needsUpdate = true;
         } else {
-          mesh.scale.setScalar(p.radius * 0.001);
+          mesh.scale.setScalar(narrow(p.radius, p.center, widest.body) * 0.001);
           mesh.material.color.copy(color(p));
           if (sky !== undefined && mesh.material instanceof T.MeshLambertMaterial) {
             mesh.material.color.setHex(p.color).multiplyScalar(p.opacity);

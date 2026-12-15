@@ -26,7 +26,7 @@ export async function previewEffect(
   req: PreviewRequest,
   signal: AbortSignal,
 ): Promise<{ video: Blob; result: PreviewResult }> {
-  const { table, effect, light, seed, size, amount, tint } = req;
+  const { table, effect, light, seed, size, amount, tint, speed } = req;
   const row = table.effects[effect]!,
     loop = row.loop ?? 0;
   const spans = new Map<string, number>();
@@ -45,9 +45,18 @@ export async function previewEffect(
   const period = loop || Math.max(30, end);
   const warm = loop ? Math.ceil(tail / loop) * loop : 0;
   const stop = warm + period;
-  const distance = req.distance ?? distances[effect] ?? 5;
+  const distance = req.distance ?? ((distances[effect] ?? 5) * Math.max(size, 1)) / 1000;
   const wind = new T.Vector3(...req.wind);
+  const flown = (tick: number) => ((speed ?? 0) * tick) / 60;
   const mount = (tick: number) => {
+    if (speed)
+      return {
+        amount,
+        tint,
+        wind,
+        position: new T.Vector3(0, 0, flown(tick) * 1000),
+        velocity: new T.Vector3(0, 0, speed * 1000),
+      };
     const a = (2 * Math.PI * (tick % period)) / period,
       r = req.mount === "moving" ? Math.min(distance * 420, period * 22) : 0;
     const w = (2 * Math.PI * 60) / period;
@@ -101,12 +110,16 @@ export async function previewEffect(
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.NoToneMapping;
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera((2 * Math.atan(9 / 16) * 180) / Math.PI, 16 / 9, 0.01, 1000);
-  camera.position.set(
-    0,
-    effect === "torch" || effect === "steam" ? 0.38 : distance * 0.09,
-    distance,
-  );
+    camera = new T.PerspectiveCamera(
+      (2 * Math.atan(9 / 16) * 180) / Math.PI,
+      16 / 9,
+      0.01,
+      Math.max(1000, distance * 4),
+    );
+  const height = effect === "torch" || effect === "steam" ? distance * 0.2 : distance * 0.09;
+  camera.position.set(0, height, distance);
+  // Beside a mount that flies to the right, with room behind it for a trail.
+  if (speed) camera.rotation.y = -Math.PI / 2;
   const sun = new T.DirectionalLight(0xffffff, 2.1);
   sun.position.set(-2, 4, 3);
   scene.add(sun, new T.AmbientLight(0xffffff, 1.05));
@@ -115,7 +128,8 @@ export async function previewEffect(
     view = canvas(640, 360);
   const sky = light ? 0xe3eaf0 : 0x172035;
   let coverage = 0;
-  const draw = async (player: ReturnType<typeof make>, check = false) => {
+  const draw = async (player: ReturnType<typeof make>, tick: number, check = false) => {
+    if (speed) camera.position.set(-distance, height, flown(tick) - distance * 0.6);
     drawing.draw(player.particles, camera, req.skyFade ? sky : undefined, req.plain);
     renderer.render(scene, camera);
     view.clearRect(0, 0, 640, 360);
@@ -143,7 +157,7 @@ export async function previewEffect(
       if (t === stop) still.stop();
       still.step(mount(t));
       if (ticks.includes(t)) {
-        await draw(still, true);
+        await draw(still, t, true);
         ticks.forEach((tick, i) => {
           if (tick === t) strip.drawImage(view.canvas, 320 * i, 0, 320, 180);
         });
@@ -159,7 +173,7 @@ export async function previewEffect(
       signal,
       draw(t) {
         player.step(mount(t));
-        return draw(player, true);
+        return draw(player, t, true);
       },
     });
     return {

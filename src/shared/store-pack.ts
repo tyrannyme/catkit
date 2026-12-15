@@ -615,7 +615,8 @@ with +Y up and +Z forward. Old trail points stay in the world.
 Toggle Playing off to stop emission and on to fire again. Set Size
 and Amount in the Inspector (1000 is 100%). Changing Size restarts playback.
 In GDScript, use fx.start(), fx.stop(), fx.size = 1500 or fx.amount = 500.
-For inherited motion, supply fx.velocity in world millimetres per second.
+Keep fx.velocity at the parent's velocity, in world millimetres per second,
+so births spread along its path. fx.tint colors the effects that take a tint.
 
 `
     : ""

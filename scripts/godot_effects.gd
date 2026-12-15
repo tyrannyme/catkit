@@ -19,18 +19,26 @@ var _size := 1000
 		else:
 			stop()
 ## Size in thousandths. Changing size starts a fresh burst.
-@export_range(0, 10000) var size := 1000:
+@export_range(0, 100000) var size := 1000:
 	get: return _size
 	set(value):
-		_size = clampi(value, 0, 10000)
+		_size = clampi(value, 0, 100000)
 		if is_node_ready() and playing:
 			start()
 ## Emission in thousandths. Affects new particles only.
 @export_range(0, 1000) var amount := 1000
 @export var tint := Color.WHITE
 @export var wind := Vector3.ZERO
+## How fast the mount moves. Births spread along the path this gives, and can inherit it.
 @export var velocity := Vector3.ZERO
 @export var play_number := 0
+## Near the eye, streaks get no wider than this many thousandths of the picture's height.
+## 0 is no limit.
+@export_range(0, 1000) var streak_width_limit := 25
+## The same for ribbons.
+@export_range(0, 1000) var ribbon_width_limit := 200
+## The same for glows, balls and shards.
+@export_range(0, 1000) var body_width_limit := 500
 
 var particles: Array = []
 var _sources: Array = []
@@ -42,6 +50,9 @@ var _seed := 0
 var _sphere_shader := Shader.new()
 var _time := 0.0
 var _factor := 1.0
+# Where the mount is on this tick, and where it was drawn last.
+var _mount := Transform3D.IDENTITY
+var _seen := Transform3D.IDENTITY
 var _pool: Array[MeshInstance3D] = []
 var _ball := SphereMesh.new()
 var _lines := ImmediateMesh.new()
@@ -96,7 +107,7 @@ func _instance(mesh, unlit) -> MeshInstance3D:
 
 func start(number := play_number, size_per_mille := size):
 	_enabled = true
-	_size = clampi(size_per_mille, 0, 10000)
+	_size = clampi(size_per_mille, 0, 100000)
 	play_number = number
 	if not is_inside_tree() or table == null or not table.data.effects.has(effect):
 		return
@@ -107,6 +118,7 @@ func start(number := play_number, size_per_mille := size):
 	_time = 0
 	_strip = 0
 	_running = true
+	_seen = global_transform
 	particles.clear()
 	_sources.clear()
 	for emitter in _row.emit:
@@ -120,10 +132,14 @@ func stop():
 	_running = false
 
 func _process(delta):
-	_time += delta * 60.0
+	# Ticks fall between frames, so each gets the mount's place at its own moment.
+	var ticks: float = delta * 60.0
+	var before := _seen
+	_seen = global_transform
+	_time += ticks
 	while _time >= 1.0:
 		_time -= 1.0
-		advance()
+		advance(before.interpolate_with(_seen, clampf(1.0 - _time / ticks, 0, 1)))
 	_draw()
 	if not _running and particles.is_empty():
 		set_process(false)
@@ -145,8 +161,8 @@ func _pose(p):
 	p.center = p.pos
 	p.motion = p.vel
 	if p.local:
-		var axes := global_basis.orthonormalized()
-		p.center = axes * p.pos + global_position * 1000
+		var axes := _mount.basis.orthonormalized()
+		p.center = axes * p.pos + _mount.origin * 1000
 		p.motion = axes * p.vel + velocity
 	else:
 		p.motion += wind * (p.k.get("wind", 0) / 1000.0)
@@ -172,8 +188,9 @@ func _birth(kind, key, point, speed, local, factor, strip):
 	_pose(p)
 	_keep(p)
 
-func advance():
-	var axes := global_basis.orthonormalized()
+func advance(mount := global_transform):
+	_mount = mount
+	var axes := mount.basis.orthonormalized()
 	var previous := particles
 	particles = []
 	for p in previous:
@@ -203,22 +220,29 @@ func advance():
 				s.strip = 0
 			if t < at + maxi(1, duration):
 				finished = false
-			if t < at or t >= at + maxi(1, duration) or (t - at) % int(e.get("every", 1)):
+			var every := int(e.get("every", 1))
+			if not amount or t < at or t >= at + maxi(1, duration) or (t - at) % every:
 				continue
+			# Births of one tick spread back over the mount's path since the last scheduled
+			# tick, so a fast mount leaves a line instead of a clump a tick.
+			var path := Vector3.ZERO
+			if s.strip and duration and e.get("space", "world") != "local":
+				path = velocity * (every / 60.0 * (1.0 - e.get("inherit", 0) / 1000.0))
+			if not s.strip:
+				_strip += 1
+				s.strip = _strip
 			s.credit += amount * int(e.get("count", 1))
-			while s.credit >= 1000:
-				s.credit -= 1000
-				if not s.strip:
-					_strip += 1
-					s.strip = _strip
+			var births: int = s.credit / 1000
+			s.credit %= 1000
+			for left in range(births - 1, -1, -1):
 				var key := _mix(_mix(_seed, i), s.serial)
 				s.serial += 1
-				_emit(e, key, axes, s.strip)
+				_emit(e, key, axes, s.strip, path * left / births)
 		if finished and not period:
 			_running = false
 	_tick += 1
 
-func _emit(e, key, axes, strip):
+func _emit(e, key, axes, strip, back):
 	var point := _vector(e.get("offset", [0, 0, 0]))
 	if e.has("area"):
 		for j in 3:
@@ -234,12 +258,20 @@ func _emit(e, key, axes, strip):
 	speed *= _sample(key, 7, limits[0], limits[1])
 	var local = e.get("space", "world") == "local"
 	if not local:
-		point = axes * point + global_position * 1000
+		point = axes * point + _mount.origin * 1000 - back
 		speed = axes * speed + velocity * (e.get("inherit", 0) / 1000.0)
 	_birth(e.kind, key, point, speed, local, _factor, strip)
 
 func _color(value, birth_tint) -> Color:
 	return birth_tint if value == "tint" else Color.html(value)
+
+# The radius in metres that stays within a width on screen.
+func _narrow(radius: float, point: Vector3, limit: int, camera: Camera3D) -> float:
+	if not limit or camera == null:
+		return radius
+	var lens := camera.get_camera_projection()
+	var deep := 1.0 if camera.projection == Camera3D.PROJECTION_ORTHOGONAL else camera.global_position.distance_to(point)
+	return minf(radius, limit / 1000.0 * deep / lens.y.y)
 
 func _draw():
 	var camera := get_viewport().get_camera_3d()
@@ -259,6 +291,12 @@ func _draw():
 			"late": u = t * t
 		var radius: float = lerpf(k.radius[0], k.radius[1], u) * p.factor * 0.001
 		var point: Vector3 = p.center * 0.001
+		var wide := radius
+		var limit := body_width_limit
+		match k.shape:
+			"streak": limit = streak_width_limit
+			"ribbon": limit = ribbon_width_limit
+		radius = _narrow(radius, point, limit, camera)
 		var f: float = t * (k.colors.size() - 1)
 		var i := floori(f)
 		var color := _color(k.colors[i], p.tint).lerp(_color(k.colors[i+1], p.tint), f-i)
@@ -297,7 +335,7 @@ func _draw():
 					strips[p.strip] = {"point":point, "edge":edge if prior else Vector3.ZERO, "radius":radius, "color":color}
 					if not prior:
 						continue
-				var last: Vector3 = prior.edge if prior and not prior.edge.is_zero_approx() else side * (prior.radius if prior else radius)
+				var last: Vector3 = prior.edge if prior and not prior.edge.is_zero_approx() else side * (prior.radius if prior else _narrow(wide, tail, limit, camera))
 				if not lines:
 					_lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 					lines = true

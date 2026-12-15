@@ -3,7 +3,7 @@ import { test } from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { effectSetSchema, effectRows, effectText } from "../src/shared/effects.ts";
+import { effectSetSchema, effectRows, effectSize, effectText } from "../src/shared/effects.ts";
 import {
   createPack,
   readEffects,
@@ -14,14 +14,15 @@ import {
   recordEffectReview,
 } from "../src/main/store.ts";
 import { playEffect } from "../src/shared/effect-player.ts";
-import { Vector3, Quaternion } from "three";
+import { Vector3, Quaternion, PerspectiveCamera, Scene, type Mesh } from "three";
+import { effectDrawing, screenWidths } from "../src/renderer/effect-drawing.ts";
+import { starterMount, starterTable } from "../src/shared/starter-effects.ts";
 import arrange, { arrangementSchema } from "../agent/tools/arrange_playground.ts";
 import starter from "../guide/examples/starter.fx.json" with { type: "json" };
 import { writeGlb } from "../src/shared/glb.ts";
 
-const sample = effectSetSchema.parse(
-  JSON.parse(fs.readFileSync("docs/effects.md", "utf8").split("```json")[1]!.split("```")[0]!),
-);
+const page = fs.readFileSync("docs/effects.md", "utf8");
+const sample = effectSetSchema.parse(JSON.parse(page.split("```json")[1]!.split("```")[0]!));
 test("effect tables reject broken schedules, references and cycles", () => {
   const dot = sample.kinds.dot!;
   for (const change of [
@@ -104,9 +105,123 @@ test("published center bounds, birth ticks, credit and stopping", () => {
   assert.deepEqual(r.step({ wind: new Vector3(0, 0, 120) })[0]!.center.toArray(), [0.5, 5.5, 1]);
 });
 
+test("births of one tick spread along a moving mount's path, as the page's table says", () => {
+  const rows = page
+    .split("| Tick | As above |")[1]!
+    .split("\n")
+    .slice(2, 8)
+    .map((line) => line.split("|").slice(2, -1));
+  const births = (change: object) => {
+    const table = structuredClone(sample);
+    delete table.kinds.dot!.leaves;
+    delete table.kinds.dot!.becomes;
+    Object.assign(table.effects.pulse!.emit[0]!, { every: 1, count: 5, ...change });
+    const player = playEffect(effectSetSchema.parse(table), "pulse");
+    return rows.map((_, tick) =>
+      player
+        .step({
+          amount: 500,
+          position: new Vector3(tick * 150, 0, 0),
+          velocity: new Vector3(9000, 0, 0),
+        })
+        .filter((p) => !p.age)
+        .map((p) => +p.center.x.toFixed(6)),
+    );
+  };
+  for (const [column, change] of [{}, { every: 2 }, { inherit: 1000 }, { for: 3 }].entries())
+    assert.deepEqual(
+      births(change).map((found) => found.join(", ") || "none"),
+      rows.map((row) => row[column]!.trim()),
+      JSON.stringify(change),
+    );
+  // Local births ride the mount, and a burst starts at one place.
+  const still = [
+    [0, 0],
+    [150, 150, 150],
+    [300, 300],
+    [450, 450, 450],
+    [600, 600],
+  ];
+  assert.deepEqual(births({ space: "local" }).slice(0, 5), still);
+  assert.deepEqual(births({ for: 0 }), [[0, 0], [], [], [], [600, 600, 600], []]);
+});
+
+test("births start again at the mount after the amount was 0", () => {
+  const table = structuredClone(sample);
+  delete table.kinds.dot!.leaves;
+  Object.assign(table.effects.pulse!.emit[0]!, { every: 1, count: 2 });
+  const player = playEffect(table, "pulse");
+  const spans = [1000, 1000, 0, 1000, 1000].map((amount, tick) => {
+    const x = player
+      .step({ amount, position: new Vector3(tick * 100), velocity: new Vector3(6000) })
+      .filter((p) => !p.age && p.name === "dot")
+      .map((p) => Math.round(p.center.x));
+    return x.map((at) => at - tick * 100);
+  });
+  assert.deepEqual(spans, [[0, 0], [-50, 0], [], [0, 0], [-50, 0]]);
+});
+
+test("particles near the eye stay within a share of the picture's height", () => {
+  const table = structuredClone(sample);
+  for (const shape of ["streak", "ribbon", "ball"] as const)
+    table.kinds[shape] = { shape, colors: ["FFFFFF", "FFFFFF"], life: [9, 9], radius: [900, 900] };
+  table.effects.near = {
+    emit: ["streak", "ribbon", "ball"].map((kind) => ({ kind, for: 9, speed: [600, 600] })),
+  };
+  const player = playEffect(table, "near");
+  player.step();
+  player.step({ position: new Vector3(500, 0, 0) });
+  const camera = new PerspectiveCamera(60, 2, 0.1, 100);
+  const tallest = (distance: number, limits?: typeof screenWidths) => {
+    const world = new Scene();
+    camera.position.set(0, 0, distance);
+    camera.updateMatrixWorld();
+    effectDrawing(world, limits).draw(player.particles, camera);
+    const found: Record<string, number> = {};
+    for (const mesh of world.children as Mesh[]) {
+      const { shape } = mesh.userData as { shape: string };
+      const points = mesh.geometry.getAttribute("position");
+      const corner = (i: number) => new Vector3().fromBufferAttribute(points, i);
+      const width = shape === "ball" ? mesh.scale.x * 2 : corner(0).distanceTo(corner(1));
+      const away = mesh.position.distanceTo(camera.position);
+      const share = width / (2 * away * Math.tan(Math.PI / 6));
+      const key = shape === "ball" ? "body" : shape;
+      found[key] = Math.max(found[key] ?? 0, +(share * 1000).toFixed(1));
+    }
+    return found;
+  };
+  assert.deepEqual(tallest(1), screenWidths);
+  assert.deepEqual(tallest(1, { streak: 100, ribbon: 100, body: 100 }), {
+    streak: 100,
+    ribbon: 100,
+    body: 100,
+  });
+  // Far away nothing is cut: 1.8 m wide at 80 m is 19 thousandths.
+  assert.equal(tallest(80).body, 19.5);
+});
+
+test("a starter's mount names the sizes that suit what it is on, as a share for the studio", () => {
+  for (const name of Object.keys(starter.effects)) {
+    const note = starterMount(starterTable, name)!;
+    const sizes = /Size (\d+) suits a person, (\d+) a vehicle and (\d+) something 100 m/.exec(note);
+    assert.ok(sizes, name);
+    const [person, vehicle, large] = sizes.slice(1).map((size) => effectSize.parse(Number(size)));
+    assert.ok(person! < vehicle! && vehicle! < large!, note);
+    assert.ok(starterMount(starterTable, name, true)!.includes(`Size ${person! / 10}% suits`));
+  }
+});
+
+test("the energy bolt takes its color from tint", () => {
+  const lit = (tint?: string) =>
+    playEffect(starterTable, "energy_bolt")
+      .step(tint ? { tint } : {})
+      .find((p) => p.local)!.color;
+  assert.deepEqual([lit(), lit("FF4A3C")], [0xffffff, 0xff4a3c]);
+});
+
 test("size is bounded and only full-loop ribbons stay joined", () => {
-  for (const size of [-1, 10001, 1.5]) assert.throws(() => playEffect(sample, "pulse", { size }));
-  for (const size of [0, 10000])
+  for (const size of [-1, 100001, 1.5]) assert.throws(() => playEffect(sample, "pulse", { size }));
+  for (const size of [0, 100000])
     assert.equal(playEffect(sample, "pulse", { size }).step()[0]!.radius, size / 100);
   for (const [at, duration] of [
     [0, 60],

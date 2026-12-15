@@ -118,7 +118,9 @@ export function effectText(table: EffectSet) {
   );
 }
 
-export const effectSize = int(10000).default(1000);
+/** 100 times the size an effect is written at: something 100 m long has a hit of its own. */
+export const largestEffect = 100_000;
+export const effectSize = int(largestEffect).default(1000);
 export function continuousStrip(e: Emitter, loop: number) {
   return (e.at ?? 0) === 0 && e.for === loop;
 }
@@ -149,12 +151,18 @@ export const previewSchema = z.object({
     .max(8)
     .refine((names) => new Set(names).size === names.length, "List each effect once"),
   mount: z.enum(["still", "moving"]).default("still"),
+  speed: z
+    .number()
+    .min(1)
+    .max(10000)
+    .optional()
+    .describe("Fly the mount straight at this many m/s instead, seen from beside it."),
   wind: vector3().default([0, 0, 0]),
   seed: int(65535).default(0),
   amount: fraction.default(1000),
   size: effectSize,
   tint: rgb.default("FFFFFF"),
-  distance: z.number().positive().optional(),
+  distance: z.number().positive().optional().describe("From the camera, in metres."),
   skyFade: z.boolean().default(false),
   plain: z
     .boolean()

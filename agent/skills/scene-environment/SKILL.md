@@ -167,4 +167,4 @@ scene looks right. Never claim visual review before the image arrives.
 
 ## Portable particle effects
 
-For smoke, sparks, fire or trails that ship with a pack, use save_effects and preview_effects. Kinds give shape, colors, life and radius. Effects list emitters. Keep a moving head local and its ribbon in world space. Preview with mount moving for trails, and check light and dark at the intended distance. Place the saved effect with arrange_playground effects, at a position in metres or attached to a named socket.
+For smoke, sparks, fire or trails that ship with a pack, use save_effects and preview_effects. Kinds give shape, colors, life and radius. Effects list emitters. Keep a moving head local and its ribbon in world space. Preview with mount moving for trails, or speed in m/s for a fast mount, and check light and dark at the intended distance. Read a starter's mount line with read_effects for the size that suits a person, a vehicle or something 100 m long. Place the saved effect with arrange_playground effects, at a position in metres or attached to a named socket.

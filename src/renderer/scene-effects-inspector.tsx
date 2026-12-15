@@ -13,7 +13,7 @@ import { ScrubNumberField, XyzField } from "@/components/ui/number-field.tsx";
 import { starterMount, starterTable } from "../shared/starter-effects.ts";
 import { InspectorSection } from "./inspector-fields.tsx";
 import type { Pack, PlaygroundScene } from "../shared/pack.ts";
-import { effectSetSchema, type SceneEffect } from "../shared/effects.ts";
+import { effectSetSchema, largestEffect, type SceneEffect } from "../shared/effects.ts";
 
 function MountNote({
   packId,
@@ -35,7 +35,11 @@ function MountNote({
       .then((bytes) => {
         if (active)
           setNote(
-            starterMount(effectSetSchema.parse(JSON.parse(new TextDecoder().decode(bytes))), name),
+            starterMount(
+              effectSetSchema.parse(JSON.parse(new TextDecoder().decode(bytes))),
+              name,
+              true,
+            ),
           );
       })
       .catch(() => {
@@ -190,7 +194,7 @@ export function SceneEffectsInspector({
                     axis="⇲"
                     unit="%"
                     min={0}
-                    max={field === "size" ? 1000 : 100}
+                    max={field === "size" ? largestEffect / 10 : 100}
                     step={1}
                     value={(current[field] ?? 1000) / 10}
                     onCommit={(v) => patch({ [field]: Math.round(v * 10) })}

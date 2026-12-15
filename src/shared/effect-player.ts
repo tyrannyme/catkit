@@ -202,10 +202,19 @@ export function playEffect(
           }
           const age = time - at;
           if (age < 0 || age >= Math.max(1, duration) || age % (e.every ?? 1)) return;
+          const local = e.space === "local";
+          // Births of one tick spread back over the mount's path since the last scheduled tick,
+          // so a fast mount leaves a line instead of a clump a tick. A particle that inherits
+          // velocity would have moved along meanwhile.
+          const path =
+            state.strip && duration && !local
+              ? ((e.every ?? 1) / 60) * (1 - (e.inherit ?? 0) / 1000)
+              : 0;
           state.strip ||= ++strip;
           state.credit += (e.count ?? 1) * amount;
-          while (state.credit >= 1000) {
-            state.credit -= 1000;
+          const births = Math.floor(state.credit / 1000);
+          state.credit %= 1000;
+          for (let left = births - 1; left >= 0; left--) {
             const key = mix(mix(seed, i), state.birth++);
             const point = new Vector3(...(e.offset ?? [0, 0, 0]));
             e.area?.forEach((half, j) =>
@@ -220,9 +229,11 @@ export function playEffect(
             const speed = new Vector3(sin * Math.cos(az), cos, sin * Math.sin(az))
               .applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir))
               .multiplyScalar(size * (e.speed ? sample(key, 7, ...e.speed) : 0));
-            const local = e.space === "local";
             if (!local) {
-              point.applyQuaternion(rotation).add(position);
+              point
+                .applyQuaternion(rotation)
+                .add(position)
+                .addScaledVector(velocity, (-path * left) / births);
               speed.applyQuaternion(rotation).addScaledVector(velocity, (e.inherit ?? 0) / 1000);
             }
             birth(e.kind, key, point, speed, local, size, state.strip);

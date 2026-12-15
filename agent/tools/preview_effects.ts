@@ -9,7 +9,7 @@ import { effectRows, effectText, previewSchema } from "../../src/shared/effects.
 export default defineTool({
   deferred: true,
   description:
-    "Play saved effects on dark and light at 640×360. Return frame strips, video paths, counts, coverage and warnings. Use a moving mount for trails.",
+    "Play saved effects on dark and light at 640×360. Return frame strips, video paths, counts, coverage and warnings. Use a moving mount for trails, or speed for a fast one.",
   inputSchema: previewSchema,
   async execute({ packId, set, effects, ...options }) {
     writablePack(packId);

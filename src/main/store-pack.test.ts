@@ -888,7 +888,7 @@ test("release effects keep table bytes, share a script and run in Godot", async 
     t.diagnostic("Godot unavailable");
     return;
   }
-  // Compare living counts and the oldest particle's world position after each tick.
+  // Compare living counts and the oldest, newest and average world position after each tick.
   // The mount moves 5 cm per tick, leaving a stationary ribbon behind its local head.
   const table = effectSetSchema.parse(starter);
   const traces = Object.fromEntries(
@@ -901,7 +901,10 @@ test("release effects keep table bytes, share a script and run in Godot", async 
             position: new Vector3(tick * 50, 0, 0),
             velocity: new Vector3(3000, 0, 0),
           });
-          return [frame.length, ...(frame[0]?.center.toArray() ?? [])];
+          const sum = frame.reduce((all, p) => all.add(p.center), new Vector3());
+          const mean = sum.divideScalar(frame.length || 1);
+          const ends = [frame[0], frame.at(-1)].map((p) => p?.center.toArray());
+          return [frame.length, ...ends, mean.toArray()];
         }),
       ];
     }),
@@ -937,9 +940,14 @@ func check():
             var sample = traces[fx.effect][tick]
             assert(fx.particles.size() == sample[0], fx.effect + str(tick))
             if sample[0]:
-                assert(fx.particles[0].center.distance_to(Vector3(sample[1],sample[2],sample[3])) < 0.1, fx.effect + str(tick))
-            if tick == 10 and fx.effect in ["homing_trail","energy_bolt"]:
-                assert(fx.particles.any(func(p): return p.local and abs(p.center.x-500) < 0.01))
+                var sum := Vector3.ZERO
+                for p in fx.particles:
+                    sum += p.center
+                var found := [fx.particles[0].center, fx.particles[-1].center, sum / fx.particles.size()]
+                for i in 3:
+                    assert(found[i].distance_to(fx._vector(sample[i + 1])) < 0.1, fx.effect + str(tick))
+            if tick == 5 and fx.effect in ["homing_trail","energy_bolt"]:
+                assert(fx.particles.any(func(p): return p.local and abs(p.center.x-250) < 0.01))
                 assert(fx.particles.any(func(p): return p.k.shape=="ribbon" and abs(p.center.x) < 0.01))
         fx._draw()
         fx.playing = false
@@ -955,9 +963,27 @@ func check():
         fx.stop()
         fx.start()
         assert(fx.playing and fx.size == 1500 and not fx.particles.is_empty())
+        fx.size = 100000
+        assert(fx._factor == 100)
         fx.free()
+    uneven_frames(load("res://${prefix}effects/starter/energy_bolt.tscn"))
     print("Eight effects played")
     quit()
+# Frames and ticks don't line up, but the trail of a steady mount has even steps all the same.
+func uneven_frames(scene):
+    var mount := Node3D.new()
+    root.add_child(mount)
+    var fx = scene.instantiate()
+    fx.velocity = Vector3(600000,0,0)
+    mount.add_child(fx)
+    for delta in [0.02, 0.005, 0.034, 0.05, 0.008, 0.016, 0.03]:
+        mount.position.x += 600 * delta
+        fx._process(delta)
+        var knots = fx.particles.filter(func(p): return p.k.shape=="ribbon").map(func(p): return p.center.x)
+        for i in range(1, knots.size()):
+            assert(absf(knots[i]-knots[i-1]-10000) < 1, str(knots))
+    assert(fx._tick == 10, str(fx._tick))
+    fx.free()
 `,
     );
     for (const args of [["--import"], ["--script", "check.gd", "--quit-after", "20"]]) {
