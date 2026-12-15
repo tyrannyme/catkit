@@ -197,6 +197,7 @@ test("a release's GLBs carry collision, and the revisions stay as they were", as
     pieces.find((piece) => piece.name === "Market Cart")!.collision,
   );
   assert.ok(entry.collision.shape);
+  assert.equal(entry.triangles, original.triangles);
   const listed = manifest.files.find(
     (file: { path: string }) => file.path === "GLB/market-cart.glb",
   );

@@ -497,7 +497,12 @@ test("many builds in one call succeed or fail alone, with numbered previews", as
   });
   assert.match(edited.next, /build_models \{ module: "shared" \}/);
   assert.equal((await ok("workspace_status", { packId })).outdatedModules[0].models, 2);
-  assert.equal((await ok("build_models", { packId, module: "shared" })).built, 2);
+  const one = await ok("build_models", { packId, module: "shared", only: ["Prop 2"] });
+  assert.deepEqual(
+    one.models.map(({ name }: { name: string }) => name),
+    ["Prop 2"],
+  );
+  assert.equal((await ok("build_models", { packId, module: "shared" })).built, 1);
   assert.match(
     ((await call("build_models", { packId, module: "sharde" })) as any).error.message,
     /No module/,

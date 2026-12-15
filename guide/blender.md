@@ -23,6 +23,7 @@ Use `catkit_spot("lamp", at=(0, 0, 2))` for a mount. See [named spots](kits.md#n
 `pack_module` saves Python that model scripts import by name. It sees the same names as a script.
 Changing a module rebuilds nothing. Every model built with it then counts as outdated, also one
 that uses no line you changed, and `build_models { module: "market_parts" }` rebuilds them all.
+With `only: ["Cart"]` it rebuilds only those, and the others stay outdated.
 Keep parts that change apart, in modules of their own, so that a change touches few models.
 
 ```python

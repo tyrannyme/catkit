@@ -11,7 +11,7 @@ import { orderTextureSets } from "./glb-texture-sets.ts";
 import { licenseTexts } from "./license-texts.ts";
 import { knownLicense, knownLicenses } from "../shared/licenses.ts";
 import { glbClips, glbExpressions } from "../shared/glb-clips.ts";
-import type { GlbDocument } from "../shared/glb-complexity.ts";
+import { inspectGlbComplexity, type GlbDocument } from "../shared/glb-complexity.ts";
 import { parseGlb } from "../shared/glb.ts";
 import { hasHumanoidSkeleton } from "../shared/humanoid.ts";
 import { inspectGlbTextures } from "../shared/glb-textures.ts";
@@ -166,6 +166,7 @@ export function storePackFiles(
       });
       if (file.kind !== "glb") continue;
       try {
+        piece.triangles = inspectGlbComplexity(bytes).triangles;
         const { spots } = glbSpots(bytes);
         if (spots.length) piece.spots = spots;
         const clips = glbClips(bytes);

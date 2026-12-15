@@ -58,12 +58,16 @@ const callTool: Tool = tool(
   ["name", "input"],
 );
 
-const asTool = ({ name, description, inputSchema, annotations }: OperationInfo): Tool => ({
-  name,
-  description,
-  inputSchema: inputSchema as Tool["inputSchema"],
-  annotations,
-});
+function asTool({ name, description, inputSchema, annotations }: OperationInfo): Tool {
+  // Not read-only is what clients assume, so only the others say anything.
+  const { readOnlyHint, ...hints } = annotations;
+  return {
+    name,
+    description,
+    inputSchema: inputSchema as Tool["inputSchema"],
+    annotations: { ...(readOnlyHint && { readOnlyHint }), ...hints },
+  };
+}
 
 /** A big tool as the list shows it: its main fields, and no more than the type of the others. */
 function brief(operation: OperationInfo): Tool {

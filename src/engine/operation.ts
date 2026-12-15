@@ -216,7 +216,7 @@ export const usesBlender = ({ kind }: Runnable): boolean =>
 
 const waitField: JsonSchema = {
   type: "integer",
-  description: "Seconds to wait, 0-45 (default 45), before a jobId comes back instead.",
+  description: "Up to 45 s (the default), then a jobId comes back instead.",
 };
 const timeoutField: JsonSchema = {
   type: "integer",

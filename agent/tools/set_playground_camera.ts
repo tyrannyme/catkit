@@ -55,9 +55,7 @@ export const cameraInputSchema = playgroundCameraSchema
     sceneId: uuid().optional(),
     focusObjectId: uuid()
       .optional()
-      .describe(
-        "Focus depth of field on this scene object's loaded bounds after positioning the camera. Enables cinematic focus and returns the focused preview.",
-      ),
+      .describe("Focus depth of field on this object, which turns it on."),
   })
   .superRefine((input, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });

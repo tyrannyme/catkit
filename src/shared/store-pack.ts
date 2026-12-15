@@ -42,6 +42,8 @@ export interface StorePiece {
   provenance?: ModelProvenance;
   files: StoreFile[];
   spots?: import("./glb-spots.ts").Spot[];
+  /** Read from the GLB when the ZIP is built: what it draws, without its collision. */
+  triangles?: number;
   /** Read from the GLB when the ZIP is built; animated pieces only. */
   clips?: GlbClip[];
   /** Read from the GLB when the ZIP is built; the morph targets of expressive pieces only. */

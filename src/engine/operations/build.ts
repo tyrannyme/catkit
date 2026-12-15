@@ -35,7 +35,7 @@ interface Build {
 }
 
 /** Models whose selected version was built with an older version of the module. */
-function outdatedModels(packId: string, module: string): Build[] {
+function outdatedModels(packId: string, module: string, only?: string[]): Build[] {
   const pack = getPack(packId);
   const modules = pack.modules ?? [];
   if (!modules.some(({ name }) => name === module))
@@ -46,7 +46,7 @@ function outdatedModels(packId: string, module: string): Build[] {
       { candidates: nearest(module, modules, ({ name }) => name).map(({ name }) => ({ name })) },
     );
   return moduleImporters(pack, module)
-    .filter(({ outdated }) => outdated)
+    .filter(({ outdated, modelId }) => outdated && (!only || only.includes(modelId)))
     .map(({ modelId, name }) => ({
       modelId,
       name,
@@ -186,7 +186,7 @@ export const buildOperations = [
     name: "build_models",
     summary: "Build many models in one call, or rebuild what a changed module affects",
     description:
-      "Build many models in one call: models with each one's code, or module to rebuild every model made with an older version of it. Each succeeds or fails alone. Returns a short line per model and numbered preview sheets. A model that has versions is rebuilt from an empty scene.",
+      "Build many models in one call: models with each one's code, or module to rebuild every model made with an older version of it, or only some of them. Each succeeds or fails alone. Returns a short line per model and numbered preview sheets. A model that has versions is rebuilt from an empty scene.",
     kind: "blender",
     listed: true,
     cli: { path: "model build-many" },
@@ -216,6 +216,11 @@ export const buildOperations = [
         .optional()
         .describe("Planned models with their whole scripts, usually a few lines calling a module."),
       module: z.string().optional().describe("Instead of models: the changed module's name."),
+      only: z
+        .array(z.string().uuid())
+        .min(1)
+        .optional()
+        .describe("With module: rebuild just these models."),
       preview: z.boolean().default(true).describe("Render each model."),
       world: z
         .boolean()
@@ -225,22 +230,25 @@ export const buildOperations = [
     targets: (input): Target[] =>
       input.models
         ? (input.models as { model: string }[]).map(({ model: id }) => ({ kind: "model", id }))
-        : outdatedModels(input.packId as string, String(input.module)).map(({ modelId: id }) => ({
-            kind: "model",
-            id,
-          })),
-    async run({ packId, models, module, ...pictures }, run) {
+        : outdatedModels(
+            input.packId as string,
+            String(input.module),
+            input.only as string[] | undefined,
+          ).map(({ modelId: id }) => ({ kind: "model", id })),
+    async run({ packId, models, module, only, ...pictures }, run) {
       if (!models === !module) throw new CatkitError("bad_input", "Send one of models or module.");
+      if (only && !module)
+        throw new CatkitError("bad_input", "only goes with module, to rebuild some of its models.");
       if (pictures.world) requireWorld(packId);
       if (module) {
-        const builds = outdatedModels(packId, module);
+        const builds = outdatedModels(packId, module, only);
         if (builds.length) return buildAll(packId, builds, pictures, run);
         return {
           data: {
             built: 0,
             failed: 0,
             models: [],
-            note: `Nothing to rebuild: no selected version was made with an older ${module}.`,
+            note: `Nothing to rebuild: ${only ? "none of these" : "no"} selected version${only ? "s" : ""} was made with an older ${module}.`,
           },
         };
       }

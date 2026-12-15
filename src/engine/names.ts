@@ -26,6 +26,7 @@ const fields: Record<string, keyof typeof collections> = {
   onto: "model",
   modelId: "model",
   modelIds: "model",
+  only: "model",
   sceneId: "scene",
   showcaseSceneId: "scene",
   paletteId: "palette",
