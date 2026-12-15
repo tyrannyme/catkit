@@ -33,6 +33,7 @@ All four top-level fields are required. Names match `^[a-z][a-z0-9_]{0,63}$`. Av
 | drag | 0–1000, default 0. Fraction of own velocity lost each tick. |
 | wind | 0–1000, default 0. Fraction of world wind added to motion. |
 | stretch | 1–30, default 3. Streak length in ticks of current world motion. |
+| motion | What a streak follows: world (default) is its world motion, own leaves out the mount's velocity. Use own for sparks of a hit on something fast. Other shapes ignore it. |
 | becomes | Optional name of a non-ribbon kind born on death, keeping velocity. |
 | leaves | Optional object with required kind and every (1–600). Give birth at rest at ages 0, every, twice every and so on below life. |
 
@@ -83,12 +84,12 @@ Sample offset plus a uniform point in the area box and a velocity uniformly dist
 Use t = age/life, starting at zero. Death endpoints are approached but never drawn. Interpolate consecutive evenly spaced colors linearly in sRGB bytes. Interpolate radius using t for linear, 1 − (1 − t)² for early or t² for late. Opacity is 1 for zero fade, otherwise min(1, (1 − t) × 1000/fade). Blend over what is behind. Players without blending may mix toward sky or fog instead.
 
 - **ball** is a lit sphere. The fully lit part shows the given color. A fading ball may soften toward its rim.
-- **glow** is unlit with the given center color and an optionally darker rim.
+- **glow** is unlit with the given center color. A player may darken the rim a little, to no less than 90% of the color in sRGB: white that gets darker turns grey against a bright sky.
 - **shard** is a tumbling lit flat triangle.
-- **streak** is unlit and extends back from the center by world velocity × stretch/60, including wind drift. The tail may darken.
+- **streak** is unlit and extends back from the center by world velocity × stretch/60, including wind drift. The tail may darken as little as a glow's rim. With motion own, first take away what is left of the mount's velocity: for a world particle the part it inherited, reduced by drag each tick like the rest, and for a local one the mount's velocity now. A particle born through becomes keeps its parent's part.
 - **ribbon** joins successive living knots of one emitter as a continuous unlit strip, using each knot's width and color. Each leaves parent gets its own strip. Break on stop or zero amount. Break at every loop boundary unless `at` is 0 and `for` equals `loop`. Ordinary intervals and fractional skips keep the connection. The newest knot is the end, even when the mount has moved on.
 
-Near the eye a particle can fill the picture, and sparks turn into flat planks. Players limit the width on screen by shrinking a particle for drawing only, and let the game set the limits. CatKit's players limit twice the radius, at the particle's distance from the eye, to these shares of the picture's height: 25 ‰ for streaks, 200 ‰ for ribbons and 500 ‰ for balls, glows and shards. Each knot of a ribbon and each end of a streak has its own limit. Length doesn't change.
+Near the eye a particle can fill the picture, and sparks turn into flat planks. Players limit the width on screen by shrinking a particle for drawing only, and let the game set the limits. CatKit's players limit twice the radius, at the particle's distance from the eye, to these shares of the picture's height: 25 ‰ for streaks, 70 ‰ for ribbons and 500 ‰ for balls, glows and shards. Each knot of a ribbon and each end of a streak has its own limit. Length doesn't change. A fast game whose bolts pass close to the eye looks better with far less, such as 8, 14 and 400 ‰.
 
 Players may drop particles near the eye and decide what to do beyond their own capacity.
 
@@ -105,6 +106,8 @@ Play pulse above at defaults, stopping before tick 2. All X and Z centers are ze
 | 4 | 0 | 0 | 0 | 0 | empty |
 
 Without stopping, dot births through tick 11 fall on 0,2,4,6,8,10. With amount 500 they fall on 2,6,10. With size 2000 double the Y bounds. For a motion check replace dot's children with rise 3600, drag 500 and wind 500, set inherit to 500, mount velocity [120,0,0] and wind [0,0,120]. The dot center on tick 1 is [0.5,5.5,1].
+
+For streaks, make dot a streak with drag 500, motion own and no children. Emit it once, without for or loop, with speed [600,600] and inherit 1000, from a mount with velocity [120,0,0]. On tick 1 the center is at [1,5,0], and the streak follows [0,300,0]. With motion world it follows [60,300,0].
 
 For births along the path, give pulse only dots without children, set every to 1 and count to 5, and play it at amount 500. The mount moves 150 mm along X each tick: on tick t it is at [150 × t,0,0] with velocity [9000,0,0]. These are the X centers of the newborn dots, in order of birth. Each other column changes one field.
 

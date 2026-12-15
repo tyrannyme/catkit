@@ -58,6 +58,8 @@ So for any tool, route, window state or job you add or change:
 - Every model call resends every non-deferred tool's description and schema. Mark a tool
   `deferred: true` when conversations rarely need it; the agent finds it with `eve__search`.
   Keep the schemas of the tools that stay listed short. `pnpm eval:context` prints the sizes.
+  The search shows a tool's description whole but cuts each field's at 120 characters, so what
+  an agent must know to call a deferred tool goes in its description.
 - A conversation that compacts within 10 model calls of starting or of its last
   compaction stops with a "Chain compaction" error (`agent/lib/compaction-guard.ts`).
   That error is a bug report: find what flooded the context and fix it.

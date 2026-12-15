@@ -23,6 +23,7 @@ export const kindSchema = z.strictObject({
   drag: fraction.optional(),
   wind: fraction.optional(),
   stretch: int(30, 1).optional(),
+  motion: z.enum(["world", "own"]).optional(),
   becomes: effectName.optional(),
   leaves: z.strictObject({ kind: effectName, every }).optional(),
 });

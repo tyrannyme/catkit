@@ -24,7 +24,10 @@ export interface Particle {
   position: Vector3;
   velocity: Vector3;
   center: Vector3;
+  /** What a streak follows. */
   motion: Vector3;
+  /** What is left of the velocity it got from the mount, for a kind that streaks by its own. */
+  carried: Vector3;
   radius: number;
   color: number;
   opacity: number;
@@ -111,8 +114,13 @@ export function playEffect(
         p.motion.copy(p.velocity);
         if (p.local) {
           p.center.applyQuaternion(rotation).add(position);
-          p.motion.applyQuaternion(rotation).add(velocity);
-        } else p.motion.addScaledVector(wind, (p.kind.wind ?? 0) / 1000);
+          p.motion.applyQuaternion(rotation);
+          p.carried.copy(velocity);
+          if (p.kind.motion !== "own") p.motion.add(velocity);
+        } else {
+          if (p.kind.motion === "own") p.motion.sub(p.carried);
+          p.motion.addScaledVector(wind, (p.kind.wind ?? 0) / 1000);
+        }
         shade(p);
       }
       function leaves(p: Particle) {
@@ -122,6 +130,7 @@ export function playEffect(
             row.kind,
             mix(p.seed, p.age),
             p.center.clone(),
+            new Vector3(),
             new Vector3(),
             false,
             p.scale,
@@ -133,6 +142,7 @@ export function playEffect(
         seed: number,
         point: Vector3,
         speed: Vector3,
+        carried: Vector3,
         local: boolean,
         scale: number,
         stripId: number,
@@ -153,6 +163,7 @@ export function playEffect(
           tint,
           position: point,
           velocity: speed,
+          carried,
           local,
           center: new Vector3(),
           motion: new Vector3(),
@@ -172,6 +183,7 @@ export function playEffect(
         if (p.local) p.velocity.addScaledVector(up, rise);
         else p.velocity.y += rise;
         p.velocity.multiplyScalar(1 - (k.drag ?? 0) / 1000);
+        p.carried.multiplyScalar(1 - (k.drag ?? 0) / 1000);
         p.position.addScaledVector(p.velocity, 1 / 60);
         if (!p.local) p.position.addScaledVector(wind, (k.wind ?? 0) / 60000);
         p.age++;
@@ -180,8 +192,18 @@ export function playEffect(
             if (p.local) {
               p.position.applyQuaternion(rotation).add(position);
               p.velocity.applyQuaternion(rotation).add(velocity);
+              p.carried.copy(velocity);
             }
-            birth(k.becomes, mix(p.seed, p.age), p.position, p.velocity, false, p.scale, 0);
+            birth(
+              k.becomes,
+              mix(p.seed, p.age),
+              p.position,
+              p.velocity,
+              p.carried,
+              false,
+              p.scale,
+              0,
+            );
           }
         } else if (next.length < limit) {
           pose(p);
@@ -233,14 +255,15 @@ export function playEffect(
             const speed = new Vector3(sin * Math.cos(az), cos, sin * Math.sin(az))
               .applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir))
               .multiplyScalar(size * (e.speed ? sample(key, 7, ...e.speed) : 0));
+            const carried = velocity.clone().multiplyScalar((e.inherit ?? 0) / 1000);
             if (!local) {
               point
                 .applyQuaternion(rotation)
                 .add(position)
                 .addScaledVector(velocity, (-path * left) / births);
-              speed.applyQuaternion(rotation).addScaledVector(velocity, (e.inherit ?? 0) / 1000);
+              speed.applyQuaternion(rotation).add(carried);
             }
-            birth(e.kind, key, point, speed, local, size, state.strip);
+            birth(e.kind, key, point, speed, carried, local, size, state.strip);
           }
         });
       tick++;

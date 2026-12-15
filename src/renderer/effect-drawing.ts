@@ -3,10 +3,10 @@ import type { Particle } from "../shared/effect-player.ts";
 
 /**
  * How wide a particle near the eye may get on screen, in thousandths of the picture's height.
- * Sparks turn into planks first. A trail has to keep up with the glow at its head, and a cloud
- * falls apart into dots when its balls (`body`, with glows and shards) shrink too soon.
+ * Sparks turn into planks first, and a trail passing the eye into a bar. A cloud falls apart into
+ * dots when its balls (`body`, with glows and shards) shrink too soon.
  */
-export const screenWidths = { streak: 25, ribbon: 200, body: 500 };
+export const screenWidths = { streak: 25, ribbon: 70, body: 500 };
 
 /** Keep draw objects across frames. The simulation works in mm, Three scenes in metres. */
 export function effectDrawing(world: T.Scene, widest = screenWidths) {
@@ -23,7 +23,8 @@ export function effectDrawing(world: T.Scene, widest = screenWidths) {
   const normals = glow.getAttribute("position");
   const ramp = new T.BufferAttribute(new Float32Array(normals.count * 3), 3);
   for (let i = 0; i < normals.count; i++) {
-    const value = 0.59 + 0.41 * Math.max(0, normals.getZ(i));
+    // Any darker and a white glow turns grey against a bright sky.
+    const value = 0.8 + 0.2 * Math.max(0, normals.getZ(i));
     ramp.setXYZ(i, value, value, value);
   }
   glow.setAttribute("color", ramp);

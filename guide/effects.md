@@ -11,7 +11,7 @@ catkit review start --set mist --effects steam
 
 Use `read_effects` for sets, pass set for rows and effect for emitters. Each page holds 20 rows. Increase offset for more. `save_effects` replaces only the named rows. Remove rows with `remove: {effects:["steam"]}` or restore an earlier version with restore. A set cannot remove an effect a scene uses.
 
-Kinds require shape (lit ball, tumbling shard, unlit glow, streak or ribbon), 2–4 colors (hex or tint), life [min,max] and radius [start,end]. Optional grow is linear, early or late. vary adjusts radius, fade controls the last fraction that thins, rise accelerates up, drag cuts velocity each tick and wind adds drift. stretch sets streak length in ticks. becomes names a successor. leaves gives a kind and every interval for new births along the way.
+Kinds require shape (lit ball, tumbling shard, unlit glow, streak or ribbon), 2–4 colors (hex or tint), life [min,max] and radius [start,end]. Optional grow is linear, early or late. vary adjusts radius, fade controls the last fraction that thins, rise accelerates up, drag cuts velocity each tick and wind adds drift. stretch sets streak length in ticks. A streak points along its motion in the world, so sparks that inherit a fast mount's velocity all point the same way. Give them motion own and they burst outward around it. becomes names a successor. leaves gives a kind and every interval for new births along the way.
 
 An effect has an emit array, optional loop ticks and seed. Each emitter needs kind. Set at, for, every and count for timing. Omit for to burst once. Set offset, area (box half-sizes), dir, spread (degrees), speed [min,max] and inherit (mount velocity fraction). Use space local for a head that rides its mount. Keep ribbon knots in world space. Emit through the entire loop for a connected strip.
 
@@ -37,4 +37,4 @@ Copy the whole `effects/` folder anywhere in your project. Drag a set’s `.tscn
 
 Toggle Playing off to stop emission and on to fire again, or call `fx.stop()` and `fx.start()`. Set Size and Amount in the Inspector or use `fx.size = 1500` for 150% size and `fx.amount = 500` for half the emission. Size restarts a playing effect. Amount affects new births only.
 
-Near the camera, particles shrink to a share of the picture's height in thousandths. Change `streak_width_limit` (25), `ribbon_width_limit` (200) and `body_width_limit` (500, for balls, glows and shards), or set 0 for no limit.
+Near the camera, particles shrink to a share of the picture's height in thousandths. Change `streak_width_limit` (25), `ribbon_width_limit` (70) and `body_width_limit` (500, for balls, glows and shards), or set 0 for no limit.

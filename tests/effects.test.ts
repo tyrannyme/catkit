@@ -105,6 +105,35 @@ test("published center bounds, birth ticks, credit and stopping", () => {
   assert.deepEqual(r.step({ wind: new Vector3(0, 0, 120) })[0]!.center.toArray(), [0.5, 5.5, 1]);
 });
 
+test("streaks follow their own motion, or the world's, as the page says", () => {
+  const streak = (motion: "own" | "world", change: object = {}) => {
+    const table = structuredClone(sample);
+    const dot = table.kinds.dot!;
+    delete dot.becomes;
+    delete dot.leaves;
+    Object.assign(dot, { shape: "streak", drag: 500, motion });
+    table.effects.pulse = {
+      emit: [{ kind: "dot", speed: [600, 600], inherit: 1000, ...change }],
+    };
+    const player = playEffect(effectSetSchema.parse(table), "pulse");
+    const velocity = new Vector3(120, 0, 0);
+    player.step({ velocity });
+    const [p] = player.step({ velocity });
+    return [p!.center.toArray(), p!.motion.toArray()].map((v) => v.map((x) => +x.toFixed(6)));
+  };
+  assert.deepEqual(streak("own"), [
+    [1, 5, 0],
+    [0, 300, 0],
+  ]);
+  assert.deepEqual(streak("world"), [
+    [1, 5, 0],
+    [60, 300, 0],
+  ]);
+  // A local one rides the mount, whose velocity now is what own leaves out.
+  assert.deepEqual(streak("own", { space: "local" })[1], [0, 300, 0]);
+  assert.deepEqual(streak("world", { space: "local" })[1], [120, 300, 0]);
+});
+
 test("births of one tick spread along a moving mount's path, as the page's table says", () => {
   const rows = page
     .split("| Tick | As above |")[1]!

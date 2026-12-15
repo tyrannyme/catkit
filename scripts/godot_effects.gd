@@ -36,7 +36,7 @@ var _size := 1000
 ## 0 is no limit.
 @export_range(0, 1000) var streak_width_limit := 25
 ## The same for ribbons.
-@export_range(0, 1000) var ribbon_width_limit := 200
+@export_range(0, 1000) var ribbon_width_limit := 70
 ## The same for glows, balls and shards.
 @export_range(0, 1000) var body_width_limit := 500
 
@@ -69,7 +69,7 @@ uniform bool soft;
 void fragment() {
 	float facing = max(dot(NORMAL, VIEW), 0.0);
 	ALBEDO = glow ? vec3(0.0) : paint.rgb;
-	EMISSION = glow ? paint.rgb * (0.59 + 0.41 * facing) : vec3(0.0);
+	EMISSION = glow ? paint.rgb * (0.8 + 0.2 * facing) : vec3(0.0);
 	ALPHA = paint.a * (soft ? facing * facing * facing : 1.0);
 }
 """
@@ -163,8 +163,13 @@ func _pose(p):
 	if p.local:
 		var axes := _mount.basis.orthonormalized()
 		p.center = axes * p.pos + _mount.origin * 1000
-		p.motion = axes * p.vel + velocity
+		p.carried = velocity
+		p.motion = axes * p.vel
+		if p.k.get("motion") != "own":
+			p.motion += velocity
 	else:
+		if p.k.get("motion") == "own":
+			p.motion -= p.carried
 		p.motion += wind * (p.k.get("wind", 0) / 1000.0)
 
 func _keep(p):
@@ -173,9 +178,9 @@ func _keep(p):
 	particles.append(p)
 	var leaves = p.k.get("leaves")
 	if leaves and p.age % int(leaves.every) == 0:
-		_birth(leaves.kind, _mix(p.key, p.age), p.center, Vector3.ZERO, false, p.factor, p.child_strip)
+		_birth(leaves.kind, _mix(p.key, p.age), p.center, Vector3.ZERO, Vector3.ZERO, false, p.factor, p.child_strip)
 
-func _birth(kind, key, point, speed, local, factor, strip):
+func _birth(kind, key, point, speed, carried, local, factor, strip):
 	if particles.size() >= 4096:
 		return
 	var k = table.data.kinds[kind]
@@ -183,7 +188,7 @@ func _birth(kind, key, point, speed, local, factor, strip):
 	_strip += 1
 	var p := {"k": k, "age": 0, "life": _sample(key, 0, k.life[0], k.life[1]),
 		"factor": factor * (1.0 + _sample(key, 1, -vary, vary) / 1000.0),
-		"pos": point, "vel": speed, "local": local, "strip": strip, "child_strip": _strip,
+		"pos": point, "vel": speed, "carried": carried, "local": local, "strip": strip, "child_strip": _strip,
 		"key": key, "tint": tint}
 	_pose(p)
 	_keep(p)
@@ -198,6 +203,7 @@ func advance(mount := global_transform):
 		var up := axes.inverse() * Vector3.UP if p.local else Vector3.UP
 		p.vel += up * (k.get("rise", 0) * _factor / 60.0)
 		p.vel *= 1.0 - k.get("drag", 0) / 1000.0
+		p.carried *= 1.0 - k.get("drag", 0) / 1000.0
 		p.pos += p.vel / 60.0
 		if not p.local:
 			p.pos += wind * (k.get("wind", 0) / 60000.0)
@@ -206,7 +212,7 @@ func advance(mount := global_transform):
 		if p.age < p.life:
 			_keep(p)
 		elif k.has("becomes"):
-			_birth(k.becomes, _mix(p.key, p.age), p.center, p.motion if p.local else p.vel, false, p.factor, 0)
+			_birth(k.becomes, _mix(p.key, p.age), p.center, axes * p.vel + velocity if p.local else p.vel, p.carried, false, p.factor, 0)
 	if _running:
 		var period := int(_row.get("loop", 0))
 		var t := _tick % period if period else _tick
@@ -257,10 +263,11 @@ func _emit(e, key, axes, strip, back):
 	var limits = e.get("speed", [0, 0])
 	speed *= _sample(key, 7, limits[0], limits[1])
 	var local = e.get("space", "world") == "local"
+	var carried: Vector3 = velocity * (e.get("inherit", 0) / 1000.0)
 	if not local:
 		point = axes * point + _mount.origin * 1000 - back
-		speed = axes * speed + velocity * (e.get("inherit", 0) / 1000.0)
-	_birth(e.kind, key, point, speed, local, _factor, strip)
+		speed = axes * speed + carried
+	_birth(e.kind, key, point, speed, carried, local, _factor, strip)
 
 func _color(value, birth_tint) -> Color:
 	return birth_tint if value == "tint" else Color.html(value)
