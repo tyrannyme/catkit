@@ -262,14 +262,14 @@ const captureScene = savesPicture(
     name: "capture_playground",
     summary: "Render a scene to a picture, or film a shot, saved in the pack and to a file",
     description:
-      "Render a scene from its camera, with traced light, and save the PNG in the pack. shot looks through a saved shot instead, and format webm or gif films one that has a film. to also writes the file where you say.",
+      "Render a scene from its camera, with traced light, and save the PNG in the pack. shot looks through a saved shot; format webm or gif films it. to also writes the file there.",
     kind: "render",
     listed: true,
     cli: { path: "scene capture", positional: ["sceneId"] },
     shape: viewShown,
   }),
   (input) => [sceneName(input), input.shot].filter(Boolean).join(" "),
-  "Also write the picture or film here: a folder, or a file with the format's ending.",
+  "Also write it here: a folder, or a file with the format's ending.",
 );
 
 const blenderCode =
@@ -446,7 +446,7 @@ export const toolOperations: Operation[] = [
       name: "blender_inspect_model",
       summary: "Render a model from one view, or as a review or close-up sheet",
       description:
-        "Render a model's selected GLB. review is a sheet of five views; contacts are close-ups where parts meet; wireframe shows where the triangles go; portrait is a character's head; world is the pack's world, at the game's size.",
+        "Render a model's selected GLB. review is a sheet of five views; contacts are close-ups where parts meet; wireframe shows where the triangles go; portrait is a character's head; world is the pack's world.",
       kind: "blender",
       listed: true,
       cli: { path: "model inspect", positional: ["modelId"] },
@@ -749,7 +749,7 @@ export const toolOperations: Operation[] = [
     name: "set_playground_camera",
     summary: "Frame a scene with its camera, or save a named shot of it",
     description:
-      "Place a scene's camera, saved with it: frameAll or frameObjectIds puts objects in view, with view for a side; or give position and target, Y up, in metres. fov is vertical degrees. shot saves a named view beside that camera instead, and its film what moves in it. Returns a quick picture, or eight frames of the film.",
+      "Place a scene's camera, saved with it: frameAll or frameObjectIds puts objects in view, with view for a side; or give position and target, Y up, in metres. fov is vertical degrees. shot saves a named view instead, and its film what moves in it. Returns a quick picture, or eight frames.",
     kind: "render",
     listed: true,
     annotations: { destructiveHint: true },

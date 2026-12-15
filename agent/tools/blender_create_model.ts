@@ -12,7 +12,7 @@ import { currentThreadId, writablePack } from "../lib/pack-access.ts";
 
 export default defineTool({
   description:
-    "Create the first GLB for a planned model with no revisions using Blender Python; never call it for a model that already has revisions, even to restart it: use blender_refine_model (code with rebuild: true replaces the whole script). Runs in an empty temporary scene with meter units; build with bpy in catkit_scene. For a snap mount use catkit_spot('lamp', at=(0,0,2)), exported as socket_lamp. Save a new in-progress revision and return evaluated geometry, materials, UVs, and dimensions for review. Leave other scenes and existing bpy.data alone. Returns a compact geometry summary and exported-GLB preview by default; a pack with a world also returns the model in it, at the game's size. The script is saved whole: change the model afterwards with blender_refine_model edits to it rather than resending it. For a set, kit or family of variants, put the shared construction in a pack module (pack_module) and keep each model's script a few lines that import it.",
+    "Create the first GLB for a planned model with no revisions using Blender Python; never call it for a model that already has revisions, even to restart it: use blender_refine_model (code with rebuild: true replaces the whole script). Runs in an empty temporary scene with meter units; build with bpy in catkit_scene. For a snap mount use catkit_spot('lamp', at=(0,0,2)), exported as socket_lamp. Save a new in-progress revision and return evaluated geometry, materials, UVs, and dimensions for review. Leave other scenes and existing bpy.data alone. Returns a compact geometry summary and exported-GLB preview by default, and a second picture in the pack's world if it has one. The script is saved whole: change the model afterwards with blender_refine_model edits to it rather than resending it. For a set, kit or family of variants, put the shared construction in a pack module (pack_module) and keep each model's script a few lines that import it.",
   inputSchema: z.object({
     packId: z.string().uuid(),
     modelId: z.string().uuid(),
@@ -38,12 +38,7 @@ export default defineTool({
       .describe(
         "Return a perspective image of the saved exported GLB for review. Disable only when deliberately deferring visual review.",
       ),
-    world: z
-      .boolean()
-      .nullish()
-      .describe(
-        "Also draw it in the pack's world, if the pack has one. Follows preview unless set.",
-      ),
+    world: z.boolean().nullish().describe("Also show it in the pack's world. Follows preview."),
     code: z
       .string()
       .min(1)

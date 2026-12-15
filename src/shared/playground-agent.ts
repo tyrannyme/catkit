@@ -1,11 +1,12 @@
 import { z } from "zod";
 import type { PlaygroundScene } from "./pack.ts";
+import { uuid, vector3 } from "./schema-json.ts";
 
 export const playgroundTimeoutMs = 25_000;
 /** How long a request may wait for the viewport while other conversations use it. */
 export const playgroundQueueMs = 4 * 60_000;
 export const playgroundMaxResponseBytes = 42 * 1024 * 1024;
-const vector = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+const vector = vector3();
 export const playgroundCameraSchema = z
   .object({
     type: z.literal("camera"),
@@ -14,7 +15,7 @@ export const playgroundCameraSchema = z
     projection: z.enum(["perspective", "orthographic"]).optional(),
     fov: z.number().min(5).max(120).optional(),
     viewHeight: z.number().positive().max(10_000).optional(),
-    frameObjectIds: z.array(z.string().uuid()).min(1).max(1000).optional(),
+    frameObjectIds: z.array(uuid()).min(1).max(1000).optional(),
     frameAll: z.boolean().optional(),
     view: z.enum(["front", "back", "right", "left", "top", "bottom"]).optional(),
   })

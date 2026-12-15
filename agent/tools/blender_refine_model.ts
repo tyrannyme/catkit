@@ -71,7 +71,7 @@ function editJob(
 
 export default defineTool({
   description:
-    "Change a model that already has revisions (never blender_create_model for it) in an isolated Blender scene and save a new in-progress revision with editable Blender source, an exported GLB and a preview; the selected revision stays available for branching. Send exactly one of edits or code. edits (the default) are exact replacements in the selected revision's saved script, the last sourceScripts entry in pack_context model details: send only the lines that change, including added parts; edits: [] reruns it unchanged to pick up changed pack modules. The patched script reruns where the original ran (an empty scene for base \"empty\", the parent's saved scene for base \"parent\") and is saved whole. code runs new Python on the selected revision's saved scene, whose catkit_scene holds its editable objects, modifiers, material nodes and images (GLB-only revisions are imported): use it for a new build stage on top of the saved scene or for a revision without an editable script. A saved scene with voxels (an imported .vox or catkit_voxels) also gets its MagicaVoxel file as the path catkit_source_vox. code with rebuild: true runs from an empty scene as the model's new complete script; use it only when most of the script changes. Scripts import pack modules (see pack_module) at their current versions; the revision records the versions used. paletteId and referenceIds default to the ones the selected revision was built with. Edit catkit_scene only, without manipulating other scenes or existing bpy.data. Returns a geometry summary, anything the code prints (geometry.printed), and a GLB preview by default; a pack with a world also returns the model in it, at the game's size. To read object names, dimensions or vertex data first, use pack_context model details or blender_query_model rather than saving a revision or raising an exception to print them.",
+    "Change a model that already has revisions (never blender_create_model for it) in an isolated Blender scene and save a new in-progress revision with editable Blender source, an exported GLB and a preview; the selected revision stays available for branching. Send exactly one of edits or code. edits (the default) are exact replacements in the selected revision's saved script, the last sourceScripts entry in pack_context model details: send only the lines that change, including added parts; edits: [] reruns it unchanged to pick up changed pack modules. The patched script reruns where the original ran (an empty scene for base \"empty\", the parent's saved scene for base \"parent\") and is saved whole. code runs new Python on the selected revision's saved scene, whose catkit_scene holds its editable objects, modifiers, material nodes and images (GLB-only revisions are imported): use it for a new build stage on top of the saved scene or for a revision without an editable script. A saved scene with voxels (an imported .vox or catkit_voxels) also gets its MagicaVoxel file as the path catkit_source_vox. code with rebuild: true runs from an empty scene as the model's new complete script; use it only when most of the script changes. Scripts import pack modules (see pack_module) at their current versions; the revision records the versions used. paletteId and referenceIds default to the ones the selected revision was built with. Edit catkit_scene only, without manipulating other scenes or existing bpy.data. Returns a geometry summary, anything the code prints (geometry.printed), and a GLB preview by default, and a second picture in the pack's world if it has one. To read object names, dimensions or vertex data first, use pack_context model details or blender_query_model rather than saving a revision or raising an exception to print them.",
   inputSchema: z.object({
     packId: z.string().uuid(),
     modelId: z.string().uuid(),
@@ -97,12 +97,7 @@ export default defineTool({
       .describe(
         "Return a perspective image of the saved exported GLB for review. Disable only when deliberately deferring visual review.",
       ),
-    world: z
-      .boolean()
-      .nullish()
-      .describe(
-        "Also draw it in the pack's world, if the pack has one. Follows preview unless set.",
-      ),
+    world: z.boolean().nullish().describe("Also show it in the pack's world. Follows preview."),
     edits: z
       .array(scriptEditSchema)
       .max(40)

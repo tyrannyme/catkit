@@ -19,7 +19,10 @@ together shows sizes, colours and styles that don't match.
   through that one. `guide { topic: "blender" }` says how a shot becomes the view every build is shown in.
 - `film` in a shot makes it a short film, for a store page or a post:
   `set_playground_camera { shot: {"name":"Turn","width":1280,"height":720,"film":{"seconds":4,"loop":true,"orbit":360}} }`.
-  `objects` in it play clips and move along paths. You get eight frames to judge, and for a loop the
+  Instead of `orbit`, `cameraKeys: [{"at":0,"position":[…],"target":[…]},…]` move the camera, at seconds
+  into the film. `objects: [{"objectId":"…","clip":"fly","path":[[-9,3,0],[9,3,0]],"turn":true}]` play a
+  clip, move one object along a path, or both: `closed` joins the path's ends, `turn` points the
+  model's front along it, and `modelId` plays the clip on every copy. You get eight frames to judge, and for a loop the
   `seam`: how much of the picture jumps where it starts again, and why. Then
   `capture_playground { shot: "Turn", format: "webm" }` saves the file in the pack and says where.
 - `manage_playground_scene` makes more scenes, or copies one.

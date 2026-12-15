@@ -20,6 +20,7 @@ import {
   playgroundView,
   quickLook,
 } from "../lib/playground.ts";
+import { sentAs, uuid, vector3 } from "../../src/shared/schema-json.ts";
 import { cameraFocusDistance } from "../../src/shared/camera-focus.ts";
 import { writablePack } from "../lib/pack-access.ts";
 
@@ -29,33 +30,30 @@ const shotInputSchema = z
     name: z.string().trim().min(1).max(80),
     width: side.optional(),
     height: side.optional(),
-    worldAt: z
-      .tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+    worldAt: vector3()
       .optional()
       .describe(
-        "Also make this shot the pack's world, which every build is then shown in. A model the scene doesn't hold stands at this Y-up point for its picture.",
+        "Show every later build in this shot too; a model the scene lacks stands at this Y-up point.",
       ),
-    film: filmSchema
-      .nullable()
-      .optional()
-      .describe(
-        "What moves while the shot is filmed; the scene itself stays still. Returns eight frames of it as the preview. Null removes it.",
-      ),
+    // Few conversations film anything, so the fields are only named here; the skill explains them.
+    film: sentAs(filmSchema.nullable(), {
+      type: ["object", "null"],
+      description:
+        "A video of the shot; the scene itself stays still. { seconds, fps, loop, orbit: degrees or cameraKeys: [{ at, position, target, fov }], objects: [{ objectId or modelId, clip, path: [[x, y, z], …], closed, turn }] }. See the stage-demo-scene skill. Returns eight frames; null removes it.",
+    }).optional(),
     remove: z.boolean().optional(),
   })
   .describe(
-    "Save the camera as this named shot, at this picture size in pixels, instead of as the scene's own camera; a shot of that name is changed. New ones start from the scene's camera and are 1280 by 720 unless given. Use it for the view and resolution a game shows.",
+    "Save the camera as this named shot (new or changed) at this size in pixels, not as the scene's own camera: for a game's view and resolution, or a film. Default 1280 by 720.",
   );
 
 export const cameraInputSchema = playgroundCameraSchema
   .omit({ type: true })
   .extend({
     shot: shotInputSchema.optional(),
-    packId: z.string().uuid(),
-    sceneId: z.string().uuid().optional(),
-    focusObjectId: z
-      .string()
-      .uuid()
+    packId: uuid(),
+    sceneId: uuid().optional(),
+    focusObjectId: uuid()
       .optional()
       .describe(
         "Focus depth of field on this scene object's loaded bounds after positioning the camera. Enables cinematic focus and returns the focused preview.",
@@ -189,7 +187,7 @@ async function saveShot(
 
 export default defineTool({
   description:
-    "Position and aim the playground camera, choose perspective/orthographic projection, or frame visible objects using actual loaded bounds. Hidden objects cannot be framed or focused. focusObjectId enables depth of field focused on that instance after the move; adjust lens opening/blur via arrange_playground postprocessing. Re-focus after changing the camera distance. Standard Y-up views: front from +Z, back -Z, right +X, left -X, top +Y, bottom -Y. fov is vertical degrees; viewHeight is orthographic world height. Changes are applied live and saved. shot saves a named camera with its picture size instead, such as the view a game shows, and leaves the scene's own camera and the person's view alone; shot.film makes it a short film, which capture_playground then saves as WebM or GIF. Returns the resulting clean preview as vision input together with camera and scene bounds; review this image directly, and use playground_context for per-object bounds. capture_playground saves a deliverable. Omitted sceneId uses the first scene.",
+    "Position and aim the playground camera, choose perspective/orthographic projection, or frame visible objects using actual loaded bounds. Hidden objects cannot be framed or focused. focusObjectId enables depth of field focused on that instance after the move; adjust lens opening/blur via arrange_playground postprocessing. Re-focus after changing the camera distance. Standard Y-up views: front from +Z, back -Z, right +X, left -X, top +Y, bottom -Y. fov is vertical degrees; viewHeight is orthographic world height. Changes are applied live and saved. shot saves a named view instead, and its film what capture_playground saves as WebM or GIF. Returns the resulting clean preview as vision input together with camera and scene bounds; review this image directly, and use playground_context for per-object bounds. capture_playground saves a deliverable. Omitted sceneId uses the first scene.",
   inputSchema: cameraInputSchema,
   async execute({ packId, sceneId, focusObjectId, shot, ...camera }, ctx) {
     writablePack(packId);

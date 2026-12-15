@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { PlaygroundScene } from "./pack.ts";
 import type { PlaygroundCamera } from "./playground-agent.ts";
+import { sentAs, vector3 } from "./schema-json.ts";
 
 const name = z.string().trim().min(1);
-const vector = z.tuple([z.number(), z.number(), z.number()]);
+const vector = vector3(z.number());
 const lens = z.number().positive().lt(180);
 export const attachmentSchema = z.object({ to: name, spot: name, with: name.optional() });
 export const worldSchema = z.object({ sceneId: name, shotId: name, at: vector });
@@ -19,18 +20,16 @@ export const packFilmSchema = z.object({
 const motion = z
   .object({
     objectId: name.optional(),
-    modelId: name.optional().describe("Every copy of this model, instead of objectId."),
-    clip: name.optional().describe("One of the model's animation clips, played all through."),
+    modelId: name.optional().describe("Every copy of it, instead of objectId."),
+    clip: name.optional().describe("One of the model's clips."),
     path: z
       .array(vector)
       .min(2)
       .max(200)
       .optional()
-      .describe(
-        "Scene points (Y up) one object moves through at an even speed, on a smooth curve.",
-      ),
+      .describe("Y-up points objectId moves through, on a smooth curve."),
     closed: z.boolean().optional().describe("Join the path's ends."),
-    turn: z.boolean().optional().describe("Point the model's front along the path."),
+    turn: z.boolean().optional().describe("Face along the path."),
   })
   .refine(
     (m) => !!m.objectId !== !!m.modelId && !!(m.clip || m.path),
@@ -41,23 +40,21 @@ const motion = z
 export const filmSchema = z
   .object({
     seconds,
-    fps: z
-      .union([z.literal(10), z.literal(20), z.literal(30), z.literal(60)])
-      .default(30)
-      .describe("A GIF is drawn at 20 at most."),
-    loop: z.boolean().optional().describe("The end runs into the start."),
+    fps: sentAs(z.union([z.literal(10), z.literal(20), z.literal(30), z.literal(60)]).default(30), {
+      enum: [10, 20, 30, 60],
+      default: 30,
+    }),
+    loop: z.boolean().optional(),
     orbit: z
       .number()
       .min(-3600)
       .max(3600)
       .optional()
-      .describe(
-        "Degrees the camera turns around its target. A loop takes whole turns, or swings out this far and back.",
-      ),
+      .describe("Degrees around the target; less than a whole turn swings back in a loop."),
     cameraKeys: z
       .array(
         z.object({
-          at: z.number().nonnegative().describe("Seconds into the film."),
+          at: z.number().nonnegative().describe("Seconds."),
           position: vector,
           target: vector,
           fov: lens.optional(),
@@ -66,7 +63,7 @@ export const filmSchema = z
       .min(2)
       .max(100)
       .optional()
-      .describe("Where the camera moves, instead of orbit."),
+      .describe("Camera moves, instead of orbit."),
     objects: z.array(motion).max(200).optional(),
   })
   .refine((f) => f.orbit === undefined || !f.cameraKeys, "Choose orbit or camera keys.")

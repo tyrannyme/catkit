@@ -165,7 +165,20 @@ the shot also becomes the pack's world, in which every build is then shown.
 ## Film a shot
 
 For a clip, video or GIF give the shot a `film`: what moves lives there, so leave the scene and its
-own camera alone. Move the camera with `orbit` or `cameraKeys`, and objects with a clip or a `path`.
+own camera alone. An example, of which only `seconds` is needed:
+
+`film: { seconds: 4, fps: 30, loop: true, orbit: 360, objects: [{ objectId: "<id>", clip: "fly", path: [[-9, 3, 0], [9, 3, 0]], turn: true }] }`
+
+- `seconds` is at most 30, `fps` 10, 20, 30 (the default) or 60, and a GIF is drawn at 20 at most.
+- The camera moves by `orbit`, degrees around its target, or by `cameraKeys`,
+  `[{ at: <seconds>, position, target, fov }]`. In a loop an orbit that isn't whole turns swings out
+  and back.
+- An entry of `objects` plays a `clip` of one `objectId`, or of every copy of a `modelId`. An object
+  can also follow a `path` of Y-up points at an even speed, on a smooth curve; `closed` joins its
+  ends and `turn` points the model's front along it. Pieces attached to it come along.
+- The scene's effects play by themselves. They join in a loop when the film takes a whole number of
+  their loops, and fade into the start otherwise.
+
 The eight frames that come back are the film: check in them that the subject fills a good part of
 every frame, stays inside it and faces the way it moves. For `loop: true` everything must end as it
 started: a path that is `closed`, or that begins and ends out of the picture, whole turns of
