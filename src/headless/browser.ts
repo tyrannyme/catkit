@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
+import { lowerPriority } from "../main/low-priority.ts";
 import { removeTemporary, temporaryFolder } from "../main/temporary.ts";
 import { connectPipe } from "./cdp.ts";
 
@@ -78,6 +79,7 @@ export async function launchBrowser(
     stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
     windowsHide: true,
   });
+  lowerPriority(child);
   let log = "";
   child.stderr!.on("data", (data: Buffer) => (log = (log + data).slice(-4000)));
   const closed = new Promise<void>((resolve) => {

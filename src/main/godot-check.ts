@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CatkitError } from "../shared/errors.ts";
 import { GODOT_VERSION, type GodotMeasurement, type GodotShared } from "../shared/pack-check.ts";
+import { lowerPriority } from "./low-priority.ts";
 import { temporaryFolder } from "./temporary.ts";
 
 const godot = () => process.env.CATKIT_GODOT || "godot";
@@ -20,6 +21,7 @@ function run(
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    lowerPriority(child);
     let stdout = "";
     let log = "";
     child.stdout.on("data", (chunk: Buffer) => {

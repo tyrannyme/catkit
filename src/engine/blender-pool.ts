@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { BlenderTimeoutError, mayStillRun, sendCommand } from "../../agent/lib/blender.ts";
 import { blenderScript, findBlender } from "../main/blender.ts";
+import { lowerPriority } from "../main/low-priority.ts";
 import { CatkitError } from "../shared/errors.ts";
 import type { BlenderConnection } from "./context.ts";
 import type { BlenderState } from "./protocol.ts";
@@ -97,6 +98,7 @@ async function startWorker(program: BlenderProgram, signal?: AbortSignal): Promi
       : [...before, ...blenderArguments],
     { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: { ...process.env, ...variables } },
   );
+  lowerPriority(child);
   let log = "";
   const listening = new Promise<number>((resolve) => {
     const read = (chunk: Buffer) => {

@@ -7,6 +7,7 @@ import { requireWholeGlb } from "./glb-check.ts";
 import { blenderCommand, blenderScript, blenderStartError } from "./blender.ts";
 import { temporaryFolder } from "./temporary.ts";
 import { writeWhole } from "./whole-file.ts";
+import { lowerPriority } from "./low-priority.ts";
 
 /** Textures Blender could not find, and the clips written to an FBX. */
 export interface ConvertResult {
@@ -49,6 +50,7 @@ export function convertModel(
         ...(signal && { signal, killSignal: "SIGKILL" }),
       },
     );
+    lowerPriority(child);
     let log = "";
     const keep = (chunk: Buffer) => {
       log = (log + chunk.toString()).slice(-16_000);
