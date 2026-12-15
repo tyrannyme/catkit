@@ -37,6 +37,7 @@ import { createViewportPostprocessing } from "./viewport-postprocessing.ts";
 import { createViewportPathTracing } from "./viewport-path-tracing.ts";
 import { createViewportLiveTracing, liveTraceEnabled } from "./viewport-live-tracing.ts";
 import { installRenderBench } from "./viewport-render-bench.ts";
+import { viewportEffects } from "./viewport-effects.ts";
 import { createViewportParticles } from "./viewport-particles.ts";
 import { createLevelSelector } from "./viewport-mesh-optimizer.ts";
 import { createViewportRenderScheduler } from "./viewport-render-scheduler.ts";
@@ -486,6 +487,11 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
       const localLights = createViewportLights(world);
 
       const placed = new Map<string, Asset>();
+      const effects = viewportEffects(
+        world,
+        (id) => placed.get(id)?.root,
+        () => invalidate(),
+      );
       const pending = new Map<string, string>();
       // A scene that opens from empty holds its objects here, then reveals them together.
       const staged = new Map<string, Asset>();
@@ -969,6 +975,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         updateHdri(state);
         postprocessing.update(state.mode === "playground" ? state.scene.postprocessing : undefined);
         particles.update(state.scene, state.mode);
+        effects.update(state.pack, state.mode === "playground" ? state.scene.effects : []);
         localLights.update(state.scene, state.mode);
         if (state.mode === "model") {
           setSelection([]);
@@ -1252,7 +1259,13 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         levels,
         instancing,
         assetRoots,
-        particles,
+        particles: {
+          moving: () => particles.moving() || effects.moving(),
+          tick: (time, height) => {
+            particles.tick(time, height);
+            effects.tick(time, camera);
+          },
+        },
         environment,
         gizmo: () => (editor.controls.object ? editor.helper : null),
         reduceMotion: () => reduceMotion.matches,
@@ -1371,7 +1384,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         environmentBounds: environment.bounds,
         animateCamera: animateAgentCamera,
         selected: () => selectedIds,
-        pending: () => pending.size > 0 || hdriLoading,
+        pending: () => pending.size > 0 || hdriLoading || effects.pending(),
         // Agent captures wait for the path tracer, so they show the traced image.
         animating: () => motions.size > 0 || (viewportVisible() && tracing.settling()),
         readiness: () => ({
@@ -2027,6 +2040,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         environment.dispose();
         hdris.dispose();
         particles.dispose();
+        effects.dispose();
         localLights.dispose();
         postprocessing.dispose();
         tracing.dispose();

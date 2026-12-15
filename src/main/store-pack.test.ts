@@ -1,3 +1,6 @@
+import { Vector3 } from "three";
+import { playEffect } from "../shared/effect-player.ts";
+import { effectSetSchema } from "../shared/effects.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -5,6 +8,14 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import crypto from "node:crypto";
+import { selectedRevision } from "../shared/pack.ts";
+import { parseGlb, writeGlb } from "../shared/glb.ts";
+import { inspectGlbComplexity, type GlbDocument } from "../shared/glb-complexity.ts";
+import { licenseFile, writeStorePack } from "./store-pack.ts";
+import { tinyHdr } from "../../tests/hdri-fixture.ts";
+import { spawnSync } from "node:child_process";
+import starter from "../../guide/examples/starter.fx.json" with { type: "json" };
+import { saveEffects, readAssetBytes } from "./store.ts";
 import {
   nextReleaseVersion,
   planStorePack,
@@ -12,9 +23,6 @@ import {
   validReleaseVersion,
   type StoreRelease,
 } from "../shared/store-pack.ts";
-import { parseGlb, writeGlb } from "../shared/glb.ts";
-import { selectedRevision } from "../shared/pack.ts";
-import { inspectGlbComplexity, type GlbDocument } from "../shared/glb-complexity.ts";
 import {
   addModel,
   addRevision,
@@ -31,9 +39,7 @@ import {
   updatePack,
 } from "./store.ts";
 import { releaseOperations } from "../engine/operations/release.ts";
-import { licenseFile, writeStorePack } from "./store-pack.ts";
 import { knownLicense } from "../shared/licenses.ts";
-import { tinyHdr } from "../../tests/hdri-fixture.ts";
 
 const fixtures = path.join(import.meta.dirname, "..", "..", "fixtures");
 const glb = (name: string) => fs.readFileSync(path.resolve(fixtures, name));
@@ -834,6 +840,138 @@ test("prepare_release says why each piece failed in Godot, for the first dozen",
   });
 });
 
+test("manifest spots and showcase instances refer to the shipped GLB", async () => {
+  const pack = willowMarket();
+  const model = getPack(pack.id).models[0]!;
+  const file = path.join(dataDirectory, "packs", pack.id, selectedRevision(model)!.path);
+  const { document, binary } = parseGlb(fs.readFileSync(file));
+  const gltf = document as { nodes: unknown[]; scenes: Array<{ nodes: number[] }> };
+  gltf.scenes[0]!.nodes.push(gltf.nodes.length);
+  gltf.nodes.push({ name: "socket_lamp", translation: [0, 1, 0] });
+  fs.writeFileSync(file, writeGlb(gltf, binary));
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
+  assert.deepEqual(manifest.pieces[0].spots, [
+    { name: "socket_lamp", position: [0, 1, 0], rotation: [0, 0, 0, 1] },
+  ]);
+  const scene = JSON.parse(strFromU8(files[manifest.scene.settings]!));
+  assert.deepEqual(scene.objects, [
+    {
+      id: "cart-1",
+      glb: "GLB/market-cart.glb",
+      position: [0, 0, 0],
+      rotation: [0, 0, 0, 1],
+      scale: 1,
+    },
+  ]);
+});
+
+test("release effects keep table bytes, share a script and run in Godot", async (t) => {
+  const pack = willowMarket();
+  saveEffects(pack.id, { set: "starter", kinds: starter.kinds, effects: starter.effects });
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
+  assert.equal(manifest.effectSets[0].effects.length, 8);
+  const readme = strFromU8(files["README.txt"]!);
+  for (const name of Object.keys(starter.effects))
+    assert.ok(readme.includes("starter/" + name + "  "));
+  assert.match(readme, /bow_spray .*waterline.*amount.*100% at 8 m\/s/);
+  assert.deepEqual(
+    files["effects/starter.fx.json"],
+    readAssetBytes(pack.id, "effects/starter.fx.json"),
+  );
+  assert.equal(Object.keys(files).filter((name) => name.endsWith(".gd")).length, 1);
+  assert.match(readme, /anywhere in your Godot project/);
+  assert.ok(files["Blend/.gdignore"]);
+  const godot = process.env.CATKIT_GODOT || "godot";
+  if (spawnSync(godot, ["--version"]).error) {
+    t.diagnostic("Godot unavailable");
+    return;
+  }
+  // Compare living counts and the oldest particle's world position after each tick.
+  // The mount moves 5 cm per tick, leaving a stationary ribbon behind its local head.
+  const table = effectSetSchema.parse(starter);
+  const traces = Object.fromEntries(
+    Object.keys(table.effects).map((name) => {
+      const player = playEffect(table, name);
+      return [
+        name,
+        Array.from({ length: 61 }, (_, tick) => {
+          const frame = player.step({
+            position: new Vector3(tick * 50, 0, 0),
+            velocity: new Vector3(3000, 0, 0),
+          });
+          return [frame.length, ...(frame[0]?.center.toArray() ?? [])];
+        }),
+      ];
+    }),
+  );
+  for (const prefix of ["", "Art/Sky Port/"]) {
+    const project = fs.mkdtempSync(path.join(dataDirectory, "game"));
+    for (const [file, bytes] of Object.entries(files)) {
+      if (!file.startsWith("effects/") && !file.startsWith("Blend/")) continue;
+      const out = path.join(project, prefix, file);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, bytes);
+    }
+    fs.writeFileSync(path.join(project, "project.godot"), "config_version=5\n");
+    fs.writeFileSync(path.join(project, "traces.json"), JSON.stringify(traces));
+    fs.writeFileSync(
+      path.join(project, "check.gd"),
+      `extends SceneTree
+func _initialize():
+    call_deferred("check")
+func check():
+    var mount := Node3D.new()
+    root.add_child(mount)
+    var traces = load("res://traces.json").data
+    for file in ${JSON.stringify(manifest.effectSets[0].effects.map((e: { scene: string }) => "res://" + prefix + e.scene))}:
+        var fx = load(file).instantiate()
+        mount.position = Vector3.ZERO
+        fx.velocity = Vector3(3000,0,0)
+        mount.add_child(fx)
+        for tick in 61:
+            if tick:
+                mount.position.x = tick * 0.05
+                fx.advance()
+            var sample = traces[fx.effect][tick]
+            assert(fx.particles.size() == sample[0], fx.effect + str(tick))
+            if sample[0]:
+                assert(fx.particles[0].center.distance_to(Vector3(sample[1],sample[2],sample[3])) < 0.1, fx.effect + str(tick))
+            if tick == 10 and fx.effect in ["homing_trail","energy_bolt"]:
+                assert(fx.particles.any(func(p): return p.local and abs(p.center.x-500) < 0.01))
+                assert(fx.particles.any(func(p): return p.k.shape=="ribbon" and abs(p.center.x) < 0.01))
+        fx._draw()
+        fx.playing = false
+        for i in 150:
+            fx.advance()
+        assert(fx.particles.is_empty())
+        fx.amount = 0
+        fx.playing = true
+        assert(fx.particles.is_empty())
+        fx.amount = 1000
+        fx.size = 1500
+        assert(not fx.particles.is_empty() and fx._factor == 1.5)
+        fx.stop()
+        fx.start()
+        assert(fx.playing and fx.size == 1500 and not fx.particles.is_empty())
+        fx.free()
+    print("Eight effects played")
+    quit()
+`,
+    );
+    for (const args of [["--import"], ["--script", "check.gd", "--quit-after", "20"]]) {
+      const result = spawnSync(godot, ["--headless", "--path", project, ...args], {
+        encoding: "utf8",
+        timeout: 30000,
+      });
+      assert.equal(result.status, 0, result.stderr.slice(0, 1600));
+      assert.doesNotMatch(result.stderr + result.stdout, /ERROR|WARNING/);
+      if (args.includes("--script")) assert.match(result.stdout, /Eight effects played/);
+    }
+  }
+});
+
 test("a licence named in short ships with its whole text, and any other text as it is", () => {
   const file = licenseFile("Willow Market", "cc by 4.0");
   assert.match(
@@ -925,30 +1063,4 @@ test("the picture credits visible support models omitted from the scene GLB once
     /picture but omitted from the scene GLB: Market Cart/,
   );
   assert.deepEqual(Buffer.from(files["Scenes/market-square.png"]!), showcase().picture);
-});
-
-test("manifest spots and showcase instances refer to the shipped GLB", async () => {
-  const pack = willowMarket();
-  const model = getPack(pack.id).models[0]!;
-  const file = path.join(dataDirectory, "packs", pack.id, selectedRevision(model)!.path);
-  const { document, binary } = parseGlb(fs.readFileSync(file));
-  const gltf = document as { nodes: unknown[]; scenes: Array<{ nodes: number[] }> };
-  gltf.scenes[0]!.nodes.push(gltf.nodes.length);
-  gltf.nodes.push({ name: "socket_lamp", translation: [0, 1, 0] });
-  fs.writeFileSync(file, writeGlb(gltf, binary));
-  const { files } = await prepareStorePack(pack.id, showcase());
-  const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
-  assert.deepEqual(manifest.pieces[0].spots, [
-    { name: "socket_lamp", position: [0, 1, 0], rotation: [0, 0, 0, 1] },
-  ]);
-  const scene = JSON.parse(strFromU8(files[manifest.scene.settings]!));
-  assert.deepEqual(scene.objects, [
-    {
-      id: "cart-1",
-      glb: "GLB/market-cart.glb",
-      position: [0, 0, 0],
-      rotation: [0, 0, 0, 1],
-      scale: 1,
-    },
-  ]);
 });

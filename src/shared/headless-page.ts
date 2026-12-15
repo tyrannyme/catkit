@@ -10,6 +10,7 @@ export interface Drawing {
 
 /** The page's commands with their arguments; those that return nothing upload a file instead. */
 export interface PageCommands {
+  effects(request: import("./effects.ts").PreviewRequest): import("./effects.ts").PreviewResult;
   playground(input: PlaygroundInput): unknown;
   turnaround(packId: string, modelId: string, revisionId: string): void;
   showcase(packId: string, sceneId: string): void;

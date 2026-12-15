@@ -3,6 +3,7 @@ import { attachmentSchema } from "../../src/shared/scene-shots.ts";
 import { modelSpots, sceneFit } from "../../src/main/store.ts";
 import { sceneLightSchema, sceneLightsSchema } from "../../src/shared/scene-lights.ts";
 import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
+import { sceneEffectSchema } from "../../src/shared/effects.ts";
 import { sceneParticlesSchema } from "../../src/shared/scene-particles.ts";
 import crypto from "node:crypto";
 import { toolOutput } from "eve/tools";
@@ -335,6 +336,10 @@ export const arrangementSchema = z
       .describe(
         "Replaces the point and spot lights, or null removes them; keep their IDs. target, angle and penumbra are for spots only, which need them. At most 4 shadow-casting lights and 12 shadow views (point 6, spot 1). No visible bulb.",
       ),
+    effects: sceneEffectSchema
+      .array()
+      .nullish()
+      .describe("Replace effects with {set,effect,position} or {set,effect,attach:{to,spot}} rows"),
     particles: sceneParticlesSchema
       .nullable()
       .optional()

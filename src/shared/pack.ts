@@ -205,6 +205,7 @@ export interface PlaygroundScene {
   terrain?: SceneTerrain;
   water?: SceneWater;
   particles?: SceneParticleEmitter[];
+  effects?: import("./effects.ts").SceneEffect[];
   lights?: SceneLight[];
   postprocessing?: ScenePostprocessing;
   camera: [number, number, number];
@@ -242,6 +243,12 @@ export interface Pack {
   triangleBudget?: number;
   /** Shared script modules, imported by model scripts. */
   modules?: PackModule[];
+  effectSets?: {
+    name: string;
+    version: string;
+    effects: string[];
+    reviews?: Record<string, { verdict: "ready" | "revise"; defects: string[] }>;
+  }[];
   references: ReferenceImage[];
   /** Markdown and PDF references. Older packs have none. */
   documents?: PackDocument[];

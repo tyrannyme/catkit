@@ -1,3 +1,6 @@
+import readEffects from "../../../agent/tools/read_effects.ts";
+import previewEffects from "../../../agent/tools/preview_effects.ts";
+import saveEffects from "../../../agent/tools/save_effects.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -276,6 +279,31 @@ const references = "Reference images to expose as catkit_references[id] paths.";
 
 /** The agent's tools, each with its place in the command line and a description for outside agents. */
 export const toolOperations: Operation[] = [
+  agentTool(saveEffects, {
+    name: "save_effects",
+    summary: "Save particle effect tables",
+    examples: {
+      kinds: {
+        dot: { shape: "glow", colors: ["FFFFFF", "888888"], radius: [60, 0], life: [12, 24] },
+      },
+      effects: { flash: { emit: [{ kind: "dot" }] } },
+      remove: { effects: ["flash"] },
+    },
+    kind: "write",
+    cli: { path: "effects save", positional: ["set"] },
+  }),
+  agentTool(previewEffects, {
+    name: "preview_effects",
+    summary: "Preview particle effect tables",
+    kind: "render",
+    cli: { path: "effects preview", positional: ["set"] },
+  }),
+  agentTool(readEffects, {
+    name: "read_effects",
+    summary: "Read particle effect tables",
+    kind: "read",
+    cli: { path: "effects read", positional: ["set"] },
+  }),
   agentTool(packContext, {
     name: "pack_context",
     summary: "Read a pack's index, or one model, scene or module in full",
@@ -667,6 +695,7 @@ export const toolOperations: Operation[] = [
           castShadow: false,
         },
       ],
+      effects: [{ set: "mist", effect: "steam", position: [0, 1, 0] }],
       particles: [
         {
           name: "Fireflies",

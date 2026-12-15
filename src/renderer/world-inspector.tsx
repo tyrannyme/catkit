@@ -1,3 +1,4 @@
+import { SceneEffectsInspector } from "./scene-effects-inspector.tsx";
 import { LightsInspector } from "./lights-inspector.tsx";
 import { EffectsInspector } from "./effects-inspector.tsx";
 import { ParticlesInspector } from "./particles-inspector.tsx";
@@ -198,6 +199,9 @@ export function WorldInspector({
   part,
   packId,
   hdris = [],
+  effectSets,
+  effectModel,
+  effectParent,
   scene,
   scenes = [],
   onChange,
@@ -207,6 +211,9 @@ export function WorldInspector({
 }: {
   part: "lighting" | "world";
   packId: string;
+  effectModel?: import("../shared/pack.ts").PackModel | undefined;
+  effectParent?: import("../shared/pack.ts").SceneObject | undefined;
+  effectSets?: import("../shared/pack.ts").Pack["effectSets"];
   hdris?: readonly PackHdri[] | undefined;
   scene: PlaygroundScene;
   /** Every scene in the pack. */
@@ -644,11 +651,21 @@ export function WorldInspector({
         />
       )}
       {part === "world" && (
-        <ParticlesInspector
-          value={scene.particles}
-          onChange={(particles) => onChange({ particles })}
-          onPreview={(particles) => onPreview(particles && { particles })}
-        />
+        <>
+          <SceneEffectsInspector
+            packId={packId}
+            model={effectModel}
+            parent={effectParent}
+            scene={scene}
+            sets={effectSets}
+            onChange={(effects) => onChange({ effects })}
+          />
+          <ParticlesInspector
+            value={scene.particles}
+            onChange={(particles) => onChange({ particles })}
+            onPreview={(particles) => onPreview(particles && { particles })}
+          />
+        </>
       )}
     </div>
   );

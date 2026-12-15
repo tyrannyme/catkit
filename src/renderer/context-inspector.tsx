@@ -538,6 +538,9 @@ export function ContextInspector({
       content: (
         <WorldInspector
           part="world"
+          effectSets={pack.effectSets}
+          effectParent={selectedObject}
+          effectModel={pack.models.find((m) => m.id === selectedObject?.modelId)}
           packId={pack.id}
           hdris={pack.hdris}
           scene={scene}

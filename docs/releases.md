@@ -17,6 +17,7 @@ Previews/  each version's turnaround sheet
 Textures/  every distinct base colour texture in the GLBs: the palette atlases
            (left out when the pieces use flat material colours)
 Scenes/    the showcase scene as one GLB, a picture of it, and its camera and lighting as JSON
+effects/   particle tables, one Godot script and a scene for each effect, when present
 LICENSE.txt, README.txt, manifest.json
 ```
 
@@ -412,3 +413,9 @@ by `to`, the parent's `spot` and the child's mating spot `with` if used.
 The transforms already place the pieces, so apply them once. Hidden and scene-support
 objects have no entry. A link to an omitted object is left out. Fit warnings on
 the showcase scene appear in the release check.
+
+## Particle effects in a release
+
+Each nonempty set ships unchanged as `effects/<set>.fx.json`. The [version 1 format](effects.md) defines playback. For a whole pack import, `Blend/.gdignore` keeps Godot from trying to run Blender on the editable sources. Use the models in `GLB/`. The manifest's `effectSets` lists the set name, version, file and effect names with their scenes. The showcase settings list effect positions in metres and attachments by object ID and socket name. Attachments to hidden or omitted objects stay out of the release.
+
+Copy the whole effects folder anywhere inside a Godot 4 project. Scene paths are relative. Instantiate `effects/<set>/<effect>.tscn` where you want the effect. Each scene uses the same `godot_effects.gd`. It starts on entering the tree. Set velocity and wind in world mm/s, amount in thousandths and tint on the node. Move the node to move the mount. Call `start(play_number, size)` to restart with a different sample or scale, and `stop()` to let living particles die out. Toggle Playing off and on to fire again. Size restarts a playing effect. To follow a moving object, parent the effect to it or its socket, +Y up and +Z forward. Old trail points stay in world space. See the [playback guide](../guide/effects.md#play-a-release-in-godot-4).

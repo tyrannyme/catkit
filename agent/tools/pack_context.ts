@@ -108,6 +108,12 @@ const omittedNote = `Lists are cut at ${modelLimit} models, ${sceneLimit} scenes
  * model and group, and playground_context gives the transforms of the ones the agent edits.
  */
 function sceneDetails(pack: Pack, scene: PlaygroundScene) {
+  const effectCount = scene.effects?.length ?? 0;
+  if (effectCount > 20)
+    scene = Object.assign(
+      { ...scene, effects: scene.effects!.slice(0, 20) },
+      { effectCount, effectsOmitted: effectCount - 20 },
+    );
   if (scene.objects.length <= smallScene) return scene;
   const { objects, groups, ...rest } = scene;
   const count = (key: (object: SceneObject) => string | undefined) => {
@@ -298,6 +304,13 @@ export default defineTool({
       })),
       ...(scenes.omitted && { scenesOmitted: scenes.omitted }),
       ...(omitted && { omittedNote: omittedNote }),
+      ...(pack.effectSets?.length && {
+        effectSetCount: pack.effectSets.length,
+        effectSets: pack.effectSets
+          .filter((s) => match(s.name))
+          .slice(0, 20)
+          .map((s) => ({ name: s.name, count: s.effects.length })),
+      }),
       ...(modules.shown.length ? { modules: moduleIndex(pack, modules.shown) } : {}),
       ...(modules.omitted && { modulesOmitted: modules.omitted }),
       captureCount: pack.captures.length,

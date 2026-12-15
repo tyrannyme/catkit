@@ -274,13 +274,13 @@ export function createViewportAssetLoader(
   async function parseAsset(packId: string, path: string): Promise<GLTF> {
     const bytes = await read(packId, path);
     const gltf = await parse(bytes.slice().buffer);
+    if (gltf.parser?.json) mounts.set(gltf.scene, documentSpots(gltf.parser.json).spots);
     gltf.scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       for (const material of [object.material].flat())
         for (const [, texture] of materialTextures(material))
           texture.anisotropy = textureAnisotropy;
     });
-    if (gltf.parser?.json) mounts.set(gltf.scene, documentSpots(gltf.parser.json).spots);
     return gltf;
   }
 

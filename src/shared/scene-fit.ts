@@ -56,6 +56,15 @@ export function carryPieces(
   reseat = false,
   joining = new Set<string>(),
 ) {
+  if (scene.effects?.some((row) => row.attach)) {
+    const remaining = new Set(scene.objects.map((o) => o.id));
+    const removed = new Set(before.objects.filter((o) => !remaining.has(o.id)).map((o) => o.id));
+    if (removed.size)
+      scene = {
+        ...scene,
+        effects: scene.effects.filter((row) => !row.attach || !removed.has(row.attach.to)),
+      };
+  }
   if (!scene.objects.some((o) => o.attached)) return scene;
   const old = new Map(before.objects.map((o) => [o.id, o]));
   const current = new Map(scene.objects.map((o) => [o.id, o]));

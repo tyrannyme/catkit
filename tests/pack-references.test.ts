@@ -232,6 +232,7 @@ test("tools read only the thread's pack and the packs its messages mentioned", a
 });
 
 const readTools = new Set([
+  "read_effects",
   "pack_context",
   "list_models",
   "read_reference_image",

@@ -1,6 +1,7 @@
 import { attachmentSchema, shotsSchema } from "../../src/shared/scene-shots.ts";
 import { sceneLightsSchema } from "../../src/shared/scene-lights.ts";
 import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
+import { sceneEffectSchema } from "../../src/shared/effects.ts";
 import { sceneParticlesSchema } from "../../src/shared/scene-particles.ts";
 import { instanceColorsSchema } from "../../src/shared/instance-colors.ts";
 import { sceneGroupsSchema } from "../../src/shared/scene-groups.ts";
@@ -54,6 +55,7 @@ const inspection = z.object({
     terrain: terrainSchema.optional(),
     water: waterSchema.optional(),
     postprocessing: postprocessingSchema.optional(),
+    effects: sceneEffectSchema.array().optional(),
     particles: sceneParticlesSchema.optional(),
     lights: sceneLightsSchema.optional(),
     camera: vector,

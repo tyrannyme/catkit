@@ -19,6 +19,7 @@ const shipped = [
   "fixtures/studies",
   "fixtures/tree.glb",
   "scripts/godot_pack_check.gd",
+  "scripts/godot_effects.gd",
   "scripts/install_blender_extra_mesh.py",
   "scripts/reference_library.py",
   // THIRD_PARTY_NOTICES.md points at these.

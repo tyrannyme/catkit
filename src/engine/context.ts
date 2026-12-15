@@ -38,6 +38,10 @@ export interface Invocation {
   ): Promise<T>;
   /** Waits for a Blender's turn, for work that starts its own Blender process. */
   blenderTurn<T>(label: string, run: () => Promise<T>, signal?: AbortSignal): Promise<T>;
+  /** Record one effect and return its frame strip and saved clip. */
+  effects?(
+    request: import("../shared/effects.ts").PreviewRequest,
+  ): Promise<import("../shared/effects.ts").PreviewResult & { clip: string }>;
   /** Sends a playground command to whichever renderer is available. */
   playground(input: PlaygroundInput, signal?: AbortSignal): Promise<unknown>;
   /** Absent when nothing new is paid for. */

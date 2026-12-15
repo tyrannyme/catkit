@@ -107,6 +107,12 @@ const commands: {
     ...given: Parameters<PageCommands[Name]>
   ) => Promise<unknown>;
 } = {
+  async effects(id, signal, request) {
+    const { previewEffect } = await import("./effect-preview.ts");
+    const { video, result } = await previewEffect(request, signal);
+    await upload(id, video, signal);
+    return result;
+  },
   async playground(requestId, signal, input) {
     const handle = offscreenPlayground();
     if (!handle) throw new Error("The playground is not ready.");

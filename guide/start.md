@@ -38,6 +38,8 @@ is new gets one.
 7. `prepare_release` lists what still blocks a release, each with what fixes it. `build_release`
    writes the store ZIP, and `export_models` single files.
 
+For portable particles, trails and smoke, read `guide { topic: "effects" }`.
+
 ## Rules
 
 - What the user asked for comes before any advice here or in a skill.

@@ -74,6 +74,7 @@ type Vector = [number, number, number];
  * coordinates: Y up, metres, the front of a piece faces +Z.
  */
 export interface ShowcaseSceneSettings {
+  effects?: PlaygroundScene["effects"];
   objects?: Array<{
     id: string;
     glb: string;
@@ -404,6 +405,9 @@ export function planStorePack(
   const visible = new Set(
     chosen.objects.filter((object) => !object.hidden).map((object) => object.modelId),
   );
+  const objects = releaseObjects(chosen, pieces);
+  const shown = new Set(objects.map((o) => o.id));
+  const effects = chosen.effects?.filter((row) => !row.attach || shown.has(row.attach.to));
   return result({
     sceneId: chosen.id,
     omittedModels: pack.models
@@ -415,7 +419,8 @@ export function planStorePack(
     settingsPath: `Scenes/${slug}.json`,
     settings: {
       ...showcaseSceneSettings(chosen, `Scenes/${slug}.glb`, hdri),
-      objects: releaseObjects(chosen, pieces),
+      objects,
+      ...(effects?.length && { effects }),
     },
     ...(entry ? { hdriSourcePath: entry.path } : {}),
   });
@@ -600,7 +605,21 @@ ${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}, each in three form
 ${voxels}  Previews/  front, side, back and top views of each piece
 ${atlases}  Scenes/    a showcase scene built from the pieces, as one GLB${lit ? ",\n             with a picture of it and the HDRI it is lit by" : "\n             with a picture of it"}
 
-${omittedModels.length ? `Shown in the picture but omitted from the scene GLB: ${omittedModels.join(", ")}.\n\n` : ""}manifest.json lists every file with its SHA-256, the piece and version it comes
+${
+  pack.effectSets?.some((s) => s.effects.length)
+    ? `  effects/   Godot 4 scenes and their shared player and tables
+
+Copy effects/ as a unit anywhere in your Godot project. Drag a .tscn
+from its set into your scene. Parent it to a moving object or socket,
+with +Y up and +Z forward. Old trail points stay in the world.
+Toggle Playing off to stop emission and on to fire again. Set Size
+and Amount in the Inspector (1000 is 100%). Changing Size restarts playback.
+In GDScript, use fx.start(), fx.stop(), fx.size = 1500 or fx.amount = 500.
+For inherited motion, supply fx.velocity in world millimetres per second.
+
+`
+    : ""
+}${omittedModels.length ? `Shown in the picture but omitted from the scene GLB: ${omittedModels.join(", ")}.\n\n` : ""}manifest.json lists every file with its SHA-256, the piece and version it comes
 from (for an atlas, the pieces that use it), and each piece's provenance.
 ${known ? `Licensed under ${knownLicenses[known].name}; LICENSE.txt has the full terms.` : "See LICENSE.txt for the terms of use."}
 ${hdriCredit}${vertexColors}${animated}${humanoids}${rootMotion}${expressive}${collision}

@@ -339,6 +339,18 @@ export function createEngine(options: EngineOptions) {
       blender: (label, work, extra) =>
         services.blender.run(during(extra, label), (connection) => work(connection, timeoutMs)),
       blenderTurn: (label, work, extra) => services.blender.turn(during(extra, label), work),
+      effects: (request) =>
+        scheduler.use("renderer", during(undefined), async () => {
+          if (!renderer.effects) throw new Error("No effect renderer");
+          const { video, result } = await renderer.effects(request, signal);
+          fs.mkdirSync(folder, { recursive: true });
+          const clip = path.join(
+            folder,
+            request.effect + (request.light ? "-light" : "-dark") + ".webm",
+          );
+          await fs.promises.writeFile(clip, video);
+          return { ...result, clip };
+        }),
       playground: (command, extra) =>
         scheduler.use("renderer", during(extra), async () => {
           const drawn = await renderer.playground(command, extra ?? signal);

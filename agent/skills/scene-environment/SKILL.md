@@ -164,3 +164,7 @@ scene looks right. Never claim visual review before the image arrives.
 `environment` and `postprocessing` overrides merge; `null` resets each.
 `terrain`, `water`, `lights` and `particles` replace their previous value;
 `null` removes the feature. To edit one light or emitter, include all to keep.
+
+## Portable particle effects
+
+For smoke, sparks, fire or trails that ship with a pack, use save_effects and preview_effects. Kinds give shape, colors, life and radius. Effects list emitters. Keep a moving head local and its ribbon in world space. Preview with mount moving for trails, and check light and dark at the intended distance. Place the saved effect with arrange_playground effects, at a position in metres or attached to a named socket.

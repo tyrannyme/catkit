@@ -704,7 +704,7 @@ export function sceneDetail(before: PlaygroundScene, after: PlaygroundScene): st
     ],
     ["lighting", (s) => [s.lighting, s.lights, s.environment]],
     ["terrain", (s) => [s.terrain, s.water, s.ground, s.background]],
-    ["effects", (s) => [s.particles, s.postprocessing]],
+    ["effects", (s) => [s.effects, s.particles, s.postprocessing]],
     ["groups", (s) => s.groups],
     ["renamed", (s) => s.name],
   ];

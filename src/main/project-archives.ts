@@ -10,6 +10,7 @@ import { normalizeModelFolder } from "../shared/project-exports.ts";
 import { projectPaletteSchema } from "../shared/project-palette.ts";
 import { environmentSchema, terrainSchema, waterSchema } from "../shared/scene-environment.ts";
 import { postprocessingSchema } from "../shared/scene-postprocessing.ts";
+import { sceneEffectSchema, effectEditSchema, effectName } from "../shared/effects.ts";
 import { sceneParticlesSchema } from "../shared/scene-particles.ts";
 import { sceneLightsSchema } from "../shared/scene-lights.ts";
 import { sceneGroupsSchema } from "../shared/scene-groups.ts";
@@ -395,6 +396,8 @@ function validPack(value: unknown, available: Set<string>, missing: string[]): v
         (scene.water === undefined || waterSchema.safeParse(scene.water).success) &&
         (scene.postprocessing === undefined ||
           postprocessingSchema.safeParse(scene.postprocessing).success) &&
+        (scene.effects === undefined ||
+          sceneEffectSchema.array().safeParse(scene.effects).success) &&
         (scene.particles === undefined ||
           sceneParticlesSchema.safeParse(scene.particles).success) &&
         (scene.lights === undefined || sceneLightsSchema.safeParse(scene.lights).success),
@@ -450,6 +453,20 @@ function validPack(value: unknown, available: Set<string>, missing: string[]): v
           typeof module.name === "string" &&
           isModuleName(module.name) &&
           file(module.path, modulePathPattern(module.name)),
+      ))
+  )
+    return false;
+  if (
+    pack.effectSets !== undefined &&
+    (!Array.isArray(pack.effectSets) ||
+      !pack.effectSets.every(
+        (s) =>
+          record(s) &&
+          effectEditSchema.shape.set.safeParse(s.name).success &&
+          typeof s.version === "string" &&
+          /^[a-f0-9]{16}$/.test(s.version) &&
+          effectName.array().safeParse(s.effects).success &&
+          file(`effects/versions/${s.name}/${s.version}.fx.json`),
       ))
   )
     return false;

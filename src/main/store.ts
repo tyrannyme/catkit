@@ -1,4 +1,11 @@
 import { validateBytes } from "gltf-validator";
+import {
+  sceneEffectSchema,
+  effectEditSchema,
+  effectSetSchema,
+  effectText,
+  type EffectSet,
+} from "../shared/effects.ts";
 import { carryPieces, checkFit, type Spots } from "../shared/scene-fit.ts";
 import { showcaseScene } from "../shared/store-pack.ts";
 import { glbSpots, type Spot } from "../shared/glb-spots.ts";
@@ -2272,6 +2279,19 @@ function writeScene(packId: string, scene: PlaygroundScene, pack = getPack(packI
   if (scene.water !== undefined) waterSchema.parse(scene.water);
   if (scene.postprocessing !== undefined) postprocessingSchema.parse(scene.postprocessing);
   if (scene.lights !== undefined) sceneLightsSchema.parse(scene.lights);
+  if (scene.effects?.length) {
+    const spots = modelSpots(pack);
+    const objects = new Map(scene.objects.map((o) => [o.id, o]));
+    for (const row of sceneEffectSchema.array().parse(scene.effects)) {
+      if (!pack.effectSets?.some((s) => s.name === row.set && s.effects.includes(row.effect)))
+        throw new Error("Unknown effect " + row.effect);
+      if (row.attach) {
+        const parent = objects.get(row.attach.to);
+        if (!parent || !spots(parent.modelId).some((s) => s.name === row.attach!.spot))
+          throw new Error("Missing effect mount " + row.attach.spot);
+      }
+    }
+  }
   if (scene.particles !== undefined) sceneParticlesSchema.parse(scene.particles);
   if (scene.shots !== undefined) shotsSchema.parse(scene.shots);
   validateAttachments(scene.objects);
@@ -3458,5 +3478,82 @@ export function ensureSamplePack(fixtureRoot: string): void {
       scale: 1,
     }));
     writePack(current);
+  });
+}
+
+export function readEffects(packId: string, set: string, version?: string): EffectSet {
+  const { set: name } = effectEditSchema.parse({ set, restore: version });
+  const v = version ?? getPack(packId).effectSets?.find((s) => s.name === name)?.version;
+  if (!v || !/^[a-f0-9]{16}$/.test(v)) throw new Error("Unknown effect set " + name);
+  return effectSetSchema.parse(
+    JSON.parse(
+      fs.readFileSync(fileInPack(packId, `effects/versions/${name}/${v}.fx.json`), "utf8"),
+    ),
+  );
+}
+
+export function saveEffects(packId: string, input: unknown) {
+  const edit = effectEditSchema.parse(input);
+  return mutatePack(packId, () => {
+    const pack = getPack(packId),
+      sets = (pack.effectSets ??= []);
+    const current = sets.find((s) => s.name === edit.set);
+    const previous = current?.version;
+    const table: EffectSet =
+      current || edit.restore
+        ? readEffects(packId, edit.set, edit.restore)
+        : { format: "catkit-effects", version: 1, kinds: {}, effects: {} };
+    for (const key of ["effects", "kinds"] as const) {
+      for (const name of edit.remove?.[key] ?? []) {
+        if (!Object.hasOwn(table[key], name)) throw new Error("Unknown row " + name);
+        delete table[key][name];
+      }
+      Object.assign(table[key], edit[key]);
+    }
+    for (const scene of pack.scenes)
+      for (const row of scene.effects ?? [])
+        if (row.set === edit.set && !Object.hasOwn(table.effects, row.effect))
+          throw new Error(row.effect + " is used in " + scene.name);
+    const bytes = Buffer.from(effectText(effectSetSchema.parse(table)));
+    const version = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+    const saved = { name: edit.set, version, effects: Object.keys(table.effects) };
+    if (current?.version !== version) {
+      writeAsset(packId, `effects/versions/${edit.set}/${version}.fx.json`, bytes);
+      writeAsset(packId, `effects/${edit.set}.fx.json`, bytes);
+      if (current) {
+        delete current.reviews;
+        Object.assign(current, saved);
+      } else sets.push(saved);
+      writePack(pack);
+    }
+    return {
+      set: edit.set,
+      version,
+      previous,
+      effects: saved.effects.length,
+      kinds: Object.keys(table.kinds).length,
+    };
+  });
+}
+
+export function recordEffectReview(
+  packId: string,
+  set: string,
+  version: string,
+  verdicts: { model: string; verdict: "ready" | "revise"; defects: string[] }[],
+) {
+  return mutatePack(packId, () => {
+    const pack = getPack(packId),
+      entry = pack.effectSets?.find((s) => s.name === set);
+    if (!entry || entry.version !== version)
+      throw new Error("The effect set changed. Review it again.");
+    for (const v of verdicts) {
+      if (!entry.effects.includes(v.model)) throw new Error("Unknown effect " + v.model);
+      if ((v.verdict === "ready") === !!v.defects.length)
+        throw new Error("Give defects for revise only.");
+      (entry.reviews ??= {})[v.model] = { verdict: v.verdict, defects: v.defects };
+    }
+    writePack(pack);
+    return { set, version, reviewed: verdicts.length };
   });
 }

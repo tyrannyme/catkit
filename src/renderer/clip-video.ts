@@ -35,7 +35,7 @@ export async function recordVideo(options: {
   height: number;
   fps: number;
   times: number[];
-  draw(time: number): CanvasImageSource;
+  draw(time: number): CanvasImageSource | Promise<CanvasImageSource>;
   signal?: AbortSignal;
 }): Promise<Blob> {
   const {
@@ -70,7 +70,7 @@ export async function recordVideo(options: {
   try {
     for (const [index, time] of times.entries()) {
       signal?.throwIfAborted();
-      context.drawImage(draw(time), 0, 0, width, height);
+      context.drawImage(await draw(time), 0, 0, width, height);
       await source.add(index / fps, 1 / fps);
     }
     await output.finalize();

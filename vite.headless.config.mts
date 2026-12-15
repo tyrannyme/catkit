@@ -6,7 +6,6 @@ import renderer from "./vite.renderer.config.mts";
 const unused: Record<string, string> = {
   "viewport-toolbar.tsx": "export const ViewportToolbar = () => null;",
   "viewport-render-bench.ts": "export const installRenderBench = () => () => {};",
-  "clip-video.ts": "export const clipVideoTimes = null, recordVideo = null;",
   "components/ui/select.tsx": `const none = () => null;
 export { none as Select, none as SelectContent, none as SelectItem, none as SelectTrigger, none as SelectValue };`,
   "lib/utils.ts": `export const cn = (...names) => names.filter(Boolean).join(" ");`,

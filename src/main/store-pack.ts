@@ -1,3 +1,6 @@
+import { starterMount } from "../shared/starter-effects.ts";
+import path from "node:path";
+import { effectEditSchema, effectSetSchema } from "../shared/effects.ts";
 import { glbSpots } from "../shared/glb-spots.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -45,6 +48,9 @@ type ManifestFile = {
   kind:
     | StoreFileKind
     | "godot-ignore"
+    | "effect-table"
+    | "effect-player"
+    | "effect-scene"
     | "atlas"
     | "scene"
     | "scene-picture"
@@ -231,6 +237,54 @@ export function storePackFiles(
     });
   }
 
+  const effectSets = [];
+  const mounts: string[] = [];
+  function addReleaseFile(file: string, kind: ManifestFile["kind"], contents: Uint8Array | string) {
+    const stored = inMemory(contents);
+    files[file] = stored;
+    manifest.push({ path: file, ...digest(stored), kind });
+  }
+  for (const entry of pack.effectSets ?? []) {
+    const { set, restore } = effectEditSchema.parse({ set: entry.name, restore: entry.version });
+    const bytes = fs.readFileSync(
+      projectFile(directory, `effects/versions/${set}/${restore}.fx.json`),
+    );
+    if (sha(bytes).slice(0, 16) !== restore) throw new Error("Effect version changed: " + set);
+    const table = effectSetSchema.parse(JSON.parse(bytes.toString("utf8")));
+    const names = Object.keys(table.effects);
+    if (!names.length) continue;
+    const file = `effects/${set}.fx.json`;
+    addReleaseFile(file, "effect-table", bytes);
+    const scenes = names.map((name) => {
+      const mount = starterMount(table, name);
+      if (mount) mounts.push(`${set}/${name}  ${mount}`);
+      const scene = `effects/${set}/${name}.tscn`;
+      addReleaseFile(
+        scene,
+        "effect-scene",
+        `[gd_scene format=3]
+
+[ext_resource type="Script" path="../godot_effects.gd" id="1"]
+[ext_resource type="JSON" path="../${set}.fx.json" id="2"]
+
+[node name="${name}" type="Node3D"]
+script = ExtResource("1")
+table = ExtResource("2")
+effect = "${name}"
+`,
+      );
+      return { name, scene };
+    });
+    effectSets.push({ set, version: restore, file, effects: scenes });
+  }
+  if (effectSets.length)
+    addReleaseFile(
+      "effects/godot_effects.gd",
+      "effect-player",
+      fs.readFileSync(
+        path.join(process.env.CATKIT_APP_ROOT ?? process.cwd(), "scripts", "godot_effects.gd"),
+      ),
+    );
   files["LICENSE.txt"] = inMemory(licenseFile(pack.name, pack.license!));
   files["README.txt"] = inMemory(
     storePackReadme(
@@ -240,7 +294,7 @@ export function storePackFiles(
       hdri ? (hdri.provenance ?? true) : undefined,
       wip,
       scene.omittedModels,
-    ),
+    ) + (mounts.length ? `\nEffect mounts at size 1000\n\n${mounts.join("\n")}\n` : ""),
   );
   for (const [path, kind] of [
     ["LICENSE.txt", "license"],
@@ -256,6 +310,7 @@ export function storePackFiles(
         pack: pack.name,
         release: wip ? `${version}-wip` : version,
         ...(wip ? { wip: true, problems: wip } : {}),
+        ...(effectSets.length && { effectSets, effectPlayer: "effects/godot_effects.gd" }),
         pieces: pieces.map(({ files: pieceFiles, ...piece }) => ({
           ...piece,
           files: pieceFiles.map((file) => file.path),

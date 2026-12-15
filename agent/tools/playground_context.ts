@@ -82,6 +82,8 @@ export default defineTool({
         bounds: union(objects.map((object) => object.bounds)),
       }))
       .sort((a, b) => b.count - a.count);
+    const effectCount = sceneRest.effects?.length ?? 0;
+    if (sceneRest.effects) sceneRest.effects = sceneRest.effects.slice(0, 20);
     const groups = sceneRest.groups ?? [];
     // Models described: those of the listed objects, or of the summarised ones.
     const described = new Set(
@@ -107,6 +109,7 @@ export default defineTool({
       ...selection(rest.selectedObjectIds),
       scene: summary ? (({ groups: _groups, ...other }) => other)(sceneRest) : sceneRest,
       models: models.filter((model) => described.has(model.id)),
+      ...(effectCount > 20 && { effectCount, effectsOmitted: effectCount - 20 }),
       objectCount: all.length,
       ...(summary
         ? {

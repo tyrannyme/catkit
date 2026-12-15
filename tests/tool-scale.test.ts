@@ -1,3 +1,8 @@
+import previewEffects from "../agent/tools/preview_effects.ts";
+import { runInvocation } from "../src/engine/context.ts";
+import { previewSchema, type PreviewRequest } from "../src/shared/effects.ts";
+import saveEffectsTool from "../agent/tools/save_effects.ts";
+import readEffectsTool from "../agent/tools/read_effects.ts";
 import { writeGlb } from "../src/shared/glb.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -72,6 +77,72 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
   // Bigger than the largest real pack measured (362 models) on every axis that grew: 400 models, 120 modules,
   // 80 references, a model revised 60 times and a 2,000-object scene.
   const pack = createPack("Huge");
+  const effects = Object.fromEntries(
+    Array.from({ length: 400 }, (_, i) => [
+      "effect_" + i,
+      {
+        emit: Array.from({ length: 100 }, () => ({
+          kind: "spark",
+          speed: [100, 200],
+          spread: 180,
+        })),
+      },
+    ]),
+  );
+  const saved = await run(saveEffectsTool, {
+    packId: pack.id,
+    set: "large",
+    kinds: {
+      spark: { shape: "streak", life: [1, 10], colors: ["FFFFFF", "888888"], radius: [10, 0] },
+    },
+    effects,
+  });
+  for (const result of [
+    saved,
+    await run(readEffectsTool, { packId: pack.id, set: "large", offset: 0 }),
+    await run(readEffectsTool, { packId: pack.id, set: "large", effect: "effect_399", offset: 80 }),
+  ]) {
+    const chars = JSON.stringify(result).length;
+    t.diagnostic("Effect result " + chars + " chars");
+    assert(chars < 5000);
+  }
+  const options = previewSchema.parse({
+    packId: pack.id,
+    set: "large",
+    effects: Object.keys(effects).slice(0, 8),
+  });
+  const start = performance.now();
+  const previews = await runInvocation(
+    {
+      owner: "scale",
+      jobId: null,
+      signal: new AbortController().signal,
+      blender: () => assert.fail(),
+      blenderTurn: () => assert.fail(),
+      playground: () => assert.fail(),
+      providerTask: () => assert.fail(),
+      effects: async ({ table }: PreviewRequest) => {
+        assert.equal(Object.keys(table.effects).length, 1);
+        assert.equal(Object.keys(table.kinds).length, 1);
+        return {
+          strip: "",
+          clip: "test.webm",
+          peak: { streak: 100 },
+          distance: 5,
+          coverage: 0.1,
+          warnings: [],
+          ticks: [0, 1, 2, 3, 4],
+        };
+      },
+      progress: () => {},
+    },
+    () => run(previewEffects, options),
+  );
+  const previewChars = JSON.stringify(previews).length;
+  t.diagnostic(
+    `Eight preview requests on 400 effects, drawing stubbed: ${previewChars} chars in ${Math.round(performance.now() - start)} ms`,
+  );
+  assert(previewChars < 5000);
   const brief =
     "A chunky toy block with rounded edges, a clear silhouette and palette colours. ".repeat(8);
   const models = addModels(
@@ -109,6 +180,11 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
   const scene = getPack(pack.id).scenes[0]!;
   setScene(pack.id, {
     ...scene,
+    effects: Array.from({ length: 500 }, (_, i) => ({
+      set: "large",
+      effect: "effect_" + (i % 400),
+      position: [i, 0, 0],
+    })),
     objects: Array.from({ length: 2000 }, (_, index) => ({
       id: crypto.randomUUID(),
       modelId: models[index % models.length]!.id,
@@ -123,6 +199,14 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
     })),
   });
 
+  const placements = (await run(readEffectsTool, {
+    packId: pack.id,
+    sceneId: scene.id,
+    offset: 480,
+  })) as { total: number; rows: unknown[] };
+  assert.equal(placements.total, 500);
+  assert.equal(placements.rows.length, 20);
+  t.diagnostic("500 placements, last page " + JSON.stringify(placements).length + " chars");
   // The biggest checkpoint the schema takes, about 35K characters: the index carries it,
   // detail reads don't.
   const note = "Rebuild the stall roofs with the shared kit, then review each colourway. ";

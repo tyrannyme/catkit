@@ -1,3 +1,7 @@
+import fs from "node:fs";
+import { getPack, recordEffectReview } from "../../main/store.ts";
+import { readJson, writeJson } from "../../main/json-file.ts";
+import { effectName } from "../../shared/effects.ts";
 import path from "node:path";
 import { z } from "zod";
 import {
@@ -121,15 +125,18 @@ const person = (owner: string) => `${owner === "shell" ? "The person" : owner}, 
 export const reviewOperations = [
   operation({
     name: "review",
-    summary: "Render finished models for a review, which makes them ready",
+    summary: "Review built models or a set of particle effects",
     description:
-      "Start a review of built models, the only way they become ready. Automatic checks run first, and models that fail them come back with their defects. The rest come back as a numbered sheet with the rubric and a reviewId: judge them, or have a fresh subagent do it, then call submit_review.",
+      "For effects, pass set and effects instead of models, then submit each verdict with the effect name as model. Start a review of built models, the only way they become ready. Automatic checks run first, and models that fail them come back with their defects. The rest come back as a numbered sheet with the rubric and a reviewId: judge them, or have a fresh subagent do it, then call submit_review.",
     kind: "review",
     listed: true,
     cli: { path: "review start", positional: ["models"] },
     input: z.object({
       packId: z.string().uuid(),
-      models: z.array(z.string().uuid()).min(1).max(12).describe("Names or IDs."),
+      models: z.array(z.string().uuid()).min(1).max(12).optional().describe("Names or IDs."),
+      set: effectName.optional(),
+      effects: z.array(effectName).min(1).max(8).optional(),
+      mount: z.enum(["still", "moving"]).optional(),
       scope: z.string().max(2000).default("").describe("What changed and where to look."),
       mode: z
         .enum(["ready", "blockout"])
@@ -140,7 +147,38 @@ export const reviewOperations = [
         .optional()
         .describe("Who judges; the person's setting if left out, which is agent at first."),
     }),
-    async run({ by: chosen, ...input }, run) {
+    async run({ by: chosen, set, effects, mount, models, ...rest }, run) {
+      if (set || effects) {
+        if (!set || !effects || models)
+          throw new Error("Give set and effects together, without models.");
+        if (chosen && chosen !== "agent") throw new Error("Effect reviews use an agent verdict.");
+        const version = getPack(rest.packId).effectSets?.find((s) => s.name === set)?.version;
+        if (!version) throw new Error("Unknown effect set");
+        const output = await run.perform("preview_effects", {
+          packId: rest.packId,
+          set,
+          effects,
+          mount,
+        });
+        const reviewId = "fx-" + crypto.randomUUID();
+        writeJson(path.join(run.services.library, "effect-reviews", reviewId + ".json"), {
+          packId: rest.packId,
+          set,
+          effects,
+          version,
+        });
+        return {
+          ...output,
+          data: {
+            ...(output.data as object),
+            reviewId,
+            version,
+            next: "Check the silhouette, contrast, timing, seam and cost. Call submit_review with each effect name as model.",
+          },
+        };
+      }
+      if (!models) throw new Error("Give models or set and effects.");
+      const input = { ...rest, models };
       const { services, owner, signal } = run;
       const settings = services.settings();
       const by = chosen ?? settings.review.by;
@@ -218,6 +256,24 @@ export const reviewOperations = [
     }),
     targets: () => [],
     run({ reviewId, verdicts, independent }, { services, owner }) {
+      if (/^fx-[a-f0-9-]{36}$/.test(reviewId)) {
+        const file = path.join(services.library, "effect-reviews", reviewId + ".json");
+        const pending = readJson<{
+          packId: string;
+          set: string;
+          version: string;
+          effects: string[];
+        }>(file, "Start the review again.");
+        if (
+          !pending ||
+          verdicts.length !== pending.effects.length ||
+          !pending.effects.every((name) => verdicts.some((v) => v.model === name))
+        )
+          throw new Error("Submit each reviewed effect once.");
+        const data = recordEffectReview(pending.packId, pending.set, pending.version, verdicts);
+        fs.rmSync(file, { force: true });
+        return { data, passed: verdicts.every((v) => v.verdict === "ready") };
+      }
       const pending = services.reviews.read(reviewId);
       if (pending.by === "person")
         throw new CatkitError(

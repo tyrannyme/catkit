@@ -22,6 +22,11 @@ import type { PlaygroundInput } from "../shared/playground-agent.ts";
 export interface Renderer {
   /** Whether the last call drew without a GPU: the right shapes and colours in a plain light. */
   readonly plain: boolean;
+  /** Draw a strip and encode a single effect on the headless page. */
+  effects?(
+    request: import("../shared/effects.ts").PreviewRequest,
+    signal: AbortSignal,
+  ): Promise<{ video: Buffer; result: import("../shared/effects.ts").PreviewResult }>;
   /** Inspects, grounds, frames or captures a scene, or plays a model's clips. */
   playground(input: PlaygroundInput, signal?: AbortSignal): Promise<unknown>;
   /** A model's turnaround sheet, as PNG bytes. */
@@ -199,6 +204,13 @@ export function createRenderer({
   return {
     get plain() {
       return plain;
+    },
+    async effects(request, signal) {
+      const { result, bytes } = await draw(signal, (page) =>
+        page.run("effects", [request], signal),
+      );
+      if (!bytes || !result) throw new Error("Missing effect preview");
+      return { video: bytes, result: result as import("../shared/effects.ts").PreviewResult };
     },
     async playground(input, signal) {
       const window = await studio();

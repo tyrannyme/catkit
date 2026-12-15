@@ -302,6 +302,7 @@ export function applySceneEnvironment(
     terrain?: SceneTerrain | null | undefined;
     water?: SceneWater | null | undefined;
     postprocessing?: ScenePostprocessing | null | undefined;
+    effects?: PlaygroundScene["effects"] | null;
     particles?: SceneParticleEmitter[] | null | undefined;
     lights?: SceneLight[] | null | undefined;
   },
@@ -351,6 +352,8 @@ export function applySceneEnvironment(
     scene.postprocessing = { ...scene.postprocessing, ...changes.postprocessing };
   if (changes.lights === null) delete scene.lights;
   else if (changes.lights !== undefined) scene.lights = changes.lights;
+  if (changes.effects === null) delete scene.effects;
+  else if (changes.effects !== undefined) scene.effects = changes.effects;
   if (changes.particles === null) delete scene.particles;
   else if (changes.particles !== undefined) scene.particles = changes.particles;
   if (changes.water === null) delete scene.water;
