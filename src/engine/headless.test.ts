@@ -80,10 +80,17 @@ test("a headless browser captures, plays clips and draws a release", { skip }, a
   for (const mesh of body.meshes) mesh.primitives[0]!.material = 0;
   const colored = path.join(folder, "worm.glb");
   fs.writeFileSync(colored, writeGlb({ ...body, materials: [{ name: "Body" }] }, worm.binary));
+  // A lantern with a spot for its flame.
+  const lit = parseGlb(fs.readFileSync(fixture("lantern.glb")));
+  const { nodes } = lit.document as { nodes: object[] };
+  nodes[0] = { ...nodes[0], children: [nodes.length] };
+  nodes.push({ name: "socket_flame", translation: [0, 1, 0] });
+  const lanternFile = path.join(folder, "lantern.glb");
+  fs.writeFileSync(lanternFile, writeGlb(lit.document, lit.binary));
   const { models } = (
     await use("import_models", {
       packId,
-      files: [fixture("lantern.glb"), fixture("hinged-door.glb"), colored],
+      files: [lanternFile, fixture("hinged-door.glb"), colored],
     })
   ).data;
   const [lantern, door, character] = models.map(({ modelId }: { modelId: string }) => modelId);
@@ -136,6 +143,30 @@ test("a headless browser captures, plays clips and draws a release", { skip }, a
   const gif = fs.readFileSync((await take("gif")).data.film.file);
   assert.equal(gif.subarray(0, 6).toString(), "GIF89a");
   assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [161, 91]);
+
+  // A torch that loops every 2 seconds, carried in a circle. The seam counts its flames.
+  await use("save_effects", { packId, set: "starter", starter: true });
+  const { id: to } = (await use("playground_context", { packId })).data.objects[0];
+  const torch = { set: "starter", effect: "torch", attach: { to, spot: "socket_flame" } };
+  await use("arrange_playground", { packId, effects: [torch] });
+  const around = [
+    [1, 0, 0],
+    [0, 0, 1],
+    [-1, 0, 0],
+    [0, 0, -1],
+  ];
+  const carried = [{ objectId: to, path: around, closed: true }];
+  for (const [seconds, seam, notes] of [
+    [2, { changed: 0 }, undefined],
+    [1.5, { changed: 0, fades: true }, /torch\. A film of 2 seconds/],
+  ] as const) {
+    const film = { seconds, fps: 10, loop: true, objects: carried };
+    const round = { name: "Round", width: 160, height: 90, film };
+    const { data } = await use("set_playground_camera", { packId, frameAll: true, shot: round });
+    assert.deepEqual(data.film.seam, seam);
+    if (notes) assert.match(data.film.notes[0], notes);
+    else assert.equal(data.film.notes, undefined);
+  }
 
   const { revisionId } = models[0];
   assert.ok(isPng(await renderer.turnaround(packId, lantern, revisionId)));

@@ -23,7 +23,8 @@ together shows sizes, colours and styles that don't match.
   into the film. `objects: [{"objectId":"…","clip":"fly","path":[[-9,3,0],[9,3,0]],"turn":true}]` play a
   clip, move one object along a path, or both: `closed` joins the path's ends, `turn` points the
   model's front along it, and `modelId` plays the clip on every copy. You get eight frames to judge, and for a loop the
-  `seam`: how much of the picture jumps where it starts again, and why. Then
+  `seam`: how much of the picture jumps where it starts again, effects included, and why. With `fades`
+  its effects or particles don't loop in step and fade into the start instead. Then
   `capture_playground { shot: "Turn", format: "webm" }` saves the file in the pack and says where.
 - `manage_playground_scene` makes more scenes, or copies one.
 

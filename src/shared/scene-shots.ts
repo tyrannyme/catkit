@@ -91,8 +91,11 @@ export interface FilmResult {
   frames: number;
   width: number;
   height: number;
-  /** For a loop: the share of pixels that change where the end meets the start, and what moves them. */
-  seam?: { changed: number; cause?: string };
+  /**
+   * For a loop: the share of pixels that change where the end meets the start, and what moves them.
+   * `fades` says that its particles or effects don't get there by themselves, and fade into it.
+   */
+  seam?: { changed: number; fades?: boolean; cause?: string };
   notes: string[];
   /** The sheet, as a base64 PNG. */
   sheet: string;

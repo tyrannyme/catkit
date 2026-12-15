@@ -75,8 +75,10 @@ fades into the start like the particles', and a note names a length that needs n
 same scene and shot have the same frames each time.
 
 Agents can't watch video, so they get eight frames on one sheet. They also get `seam`: the share of
-pixels that change where a loop starts again, and what jumps, such as a path that stays open. An edge
-that only shimmers by a pixel doesn't count, nor does an object that jumps out of sight.
+pixels that change where a loop starts again, and what jumps, such as a path that stays open. It
+counts the effects too, and says `fades` when they or the particles fade into the start instead of
+getting there by themselves. An edge that only shimmers by a pixel doesn't count, nor does an object
+that jumps out of sight.
 
 `capture_playground` with the shot and `format: "webm"` or `"gif"` films it into the pack's `films/`
 folder, always out of sight, and a conversation's link to the file shows it in its folder. A GIF has at

@@ -177,12 +177,13 @@ own camera alone. An example, of which only `seconds` is needed:
   can also follow a `path` of Y-up points at an even speed, on a smooth curve; `closed` joins its
   ends and `turn` points the model's front along it. Pieces attached to it come along.
 - The scene's effects play by themselves. They join in a loop when the film takes a whole number of
-  their loops, and fade into the start otherwise.
+  their loops, and fade into the start otherwise: `seam.fades` then, and a note names a better length.
 
 The eight frames that come back are the film: check in them that the subject fills a good part of
 every frame, stays inside it and faces the way it moves. For `loop: true` everything must end as it
 started: a path that is `closed`, or that begins and ends out of the picture, whole turns of
-`orbit`. `seam.cause` names what jumps. Fix that and set the film again, then save it once with
+`orbit`. `seam.changed` is the share of the picture that jumps there, effects included, and
+`seam.cause` names what does. Fix that and set the film again, then save it once with
 `capture_playground` `shot` and `format`, and link the file by its `film.path`. Film a GIF at
 half the size of a WebM.
 

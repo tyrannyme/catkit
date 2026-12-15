@@ -493,26 +493,35 @@ export async function shootFilm({
     await show(index - lead);
     before.push(await createImageBitmap(canvas));
   }
-  let seam: FilmResult["seam"];
-  if (motion.loop) {
-    const read = picture(width, height, true).context;
-    const pixels = () => {
-      read.drawImage(canvas, 0, 0);
-      return read.getImageData(0, 0, width, height).data;
-    };
-    // The effects play up to the start, and stay as they are there for the end.
-    await show(0);
-    const start = pixels();
-    await show(0, motion.seconds);
+  const read = motion.loop && picture(width, height, true).context;
+  const pixels = () => {
+    if (!read) return new Uint8ClampedArray();
+    read.drawImage(canvas, 0, 0);
+    return read.getImageData(0, 0, width, height).data;
+  };
+  let start: Uint8ClampedArray | undefined;
+  /** How the film's end differs from its start, with the effects as they are at a frame. */
+  const seamAt = async (index: number): Promise<FilmResult["seam"]> => {
+    if (!start) return undefined;
+    await show(index, motion.seconds);
     const changed = Number(changedPixels(pixels(), start, width).toFixed(4));
-    const causes = changed > seamTolerance ? film.jumps() : [];
-    seam = {
-      changed,
-      ...(changed > seamTolerance && {
-        cause: causes.length ? `${causes.slice(0, 3).join("; ")}.` : "Nothing that the film moves.",
-      }),
-    };
+    const faded = fades && { fades };
+    if (changed <= seamTolerance) return { changed, ...faded };
+    const causes = film.jumps();
+    if (!causes.length)
+      causes.push(
+        effects && !fades
+          ? "The scene's effects don't run into their start"
+          : "Nothing that the film moves",
+      );
+    return { changed, ...faded, cause: `${causes.slice(0, 3).join("; ")}.` };
+  };
+  if (read) {
+    await show(0);
+    start = pixels();
   }
+  // What fades into the start is there as it is at the start; the rest has to get there by itself.
+  let seam = fades ? await seamAt(0) : undefined;
 
   const cell = Math.min(480, width);
   const row = Math.round((cell * height) / width);
@@ -559,6 +568,7 @@ export async function shootFilm({
         bitrate: filmBitrate(width, height, fps),
         ...(signal && { signal }),
       });
+    if (!fades) seam = await seamAt(count);
   } finally {
     for (const image of before) image.close();
   }
