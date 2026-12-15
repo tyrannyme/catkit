@@ -1,0 +1,54 @@
+[
+  {
+    "name": "cart",
+    "pack": "Fantasy Town Kit",
+    "author": "Kenney (kenney.nl)",
+    "file": "Models/GLB format/cart.glb",
+    "bytes": 52920,
+    "sha256": "63503cd0a7398310e01aabc8e3663f711a7517394d23d179d0695157fee99d40",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "tree",
+    "pack": "Nature Kit",
+    "author": "Kenney (kenney.nl)",
+    "file": "Models/GLTF format/tree_simple.glb",
+    "bytes": 6500,
+    "sha256": "93891ea740447634930de19c31a7c1c9f4add94122e6db03aca9f75aea32f9d6",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "chair",
+    "pack": "Furniture Kit",
+    "author": "Kenney (kenney.nl)",
+    "file": "Models/GLTF format/chair.glb",
+    "bytes": 10756,
+    "sha256": "c8a11eec93e89e31250ba91afc1b8d56c3bec7ae86640fd1239f595ff4180883",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "cart palette",
+    "pack": "Fantasy Town Kit",
+    "author": "Kenney (kenney.nl)",
+    "file": "Models/GLB format/Textures/colormap.png",
+    "bytes": 11143,
+    "sha256": "4aac939dc33195e35caf8c382ee3cb170054da763577f22d3c22692ec6afccdf",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "barrel",
+    "pack": "CatKit",
+    "author": "CatKit",
+    "bytes": 16136,
+    "sha256": "4c84f5f111267366e152bc7c4a1047f8dcdc08b9695c2ee71045137917026f53",
+    "license": "MIT"
+  },
+  {
+    "name": "handcart",
+    "pack": "CatKit",
+    "author": "CatKit",
+    "bytes": 79824,
+    "sha256": "f15bab45fcfaa797ec9a0c47ced23d311a9c5e7d8809089abcb6908f4b6f0177",
+    "license": "MIT"
+  }
+]

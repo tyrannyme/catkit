@@ -1,0 +1,42 @@
+/* Array… for the selection: the generate dialogs' shell (generate-dialog.css), narrower. */
+.generate-modal.array-modal {
+  width: min(460px, calc(100vw - 32px));
+}
+.array-number {
+  position: relative;
+  display: block;
+}
+.array-number input {
+  padding-right: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.array-number span {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.array-variation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.array-variation .generate-field label {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.array-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--foreground);
+  font-size: var(--text-xs);
+}
+.generate-form .array-check input {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--user-accent);
+}

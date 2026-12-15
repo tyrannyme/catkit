@@ -1,0 +1,120 @@
+import {
+  addModelReference,
+  addReference,
+  getPack,
+  updateModelReference,
+  updateReference,
+} from "../../src/main/store.ts";
+import { currentInvocation } from "../../src/engine/context.ts";
+import { imageModelInfo } from "../../src/shared/image-models.ts";
+import {
+  generationReferenceCount,
+  resolveGenerationReferences,
+  type GenerationReferences,
+} from "./generation-references.ts";
+import { imageModels, openRouter } from "./openrouter.ts";
+import { worded, type Origin } from "./audience.ts";
+
+export type ConceptImageRequest = {
+  packId: string;
+  /** The model that receives the image as a reference; null saves it to the pack's references. */
+  modelId: string | null;
+  name: string;
+  prompt: string;
+  /** The OpenRouter image model: the agent setup's Concept images choice, or the dialog's. */
+  imageModel: string;
+  references: GenerationReferences;
+  /** An aspect ratio the image model lists, such as "16:9"; null leaves it to the model. */
+  aspectRatio?: string | null | undefined;
+  signal?: AbortSignal | undefined;
+  /** Who asked: a manual image says so in its note, so the pack tells the agent it was the user's. */
+  origin?: Origin;
+  onStage?: (stage: "checking" | "generating" | "saving") => void;
+};
+
+/**
+ * Generates one concept image through OpenRouter and saves it as a pack or model
+ * reference with its provenance note: the one implementation behind the agent's
+ * generate_reference_image tool and the Generate image dialog.
+ */
+export async function generateConceptImage(request: ConceptImageRequest) {
+  const { packId, modelId, name, prompt, imageModel: model, signal, origin = "agent" } = request;
+  request.onStage?.("checking");
+  const pack = getPack(packId);
+  const targetModel = modelId ? pack.models.find((item) => item.id === modelId) : undefined;
+  if (modelId && !targetModel)
+    throw new Error(
+      worded(origin, "Model not found.", "That model no longer exists in this pack."),
+    );
+  const available = (await imageModels(signal)).find((item) => item.id === model);
+  if (!available)
+    throw new Error(
+      `The chosen image model ${model} is not currently available in OpenRouter's Image API. ${worded(origin, "Ask the user to choose another under Concept images in the agent setup.", "Choose another image model.")}`,
+    );
+  const { acceptsReferences, maxReferences, aspectRatios } = imageModelInfo(available);
+  if (request.aspectRatio && !aspectRatios.includes(request.aspectRatio))
+    throw new Error(
+      `The chosen image model ${model} does not list the aspect ratio ${request.aspectRatio}.`,
+    );
+  const referenceCount = generationReferenceCount(request.references);
+  if (referenceCount && !acceptsReferences)
+    throw new Error(
+      `The chosen image model ${model} does not accept reference images. ${worded(origin, "Generate without them, or ask the user to pick a model that accepts reference images under Concept images in the agent setup.", "Remove the references, or choose a model that accepts them.")}`,
+    );
+  if (maxReferences !== null && referenceCount > maxReferences)
+    throw new Error(
+      `The chosen image model ${model} accepts at most ${maxReferences} reference images.`,
+    );
+  const references = await resolveGenerationReferences(pack, request.references, prompt, signal);
+  const fullPrompt = [
+    pack.styleNotes && `Shared style direction: ${pack.styleNotes}`,
+    targetModel?.brief && `Model brief: ${targetModel.brief}`,
+    prompt,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const started = performance.now();
+  request.onStage?.("generating");
+  const result = (await openRouter("images", {
+    method: "POST",
+    body: JSON.stringify({
+      model,
+      prompt: fullPrompt,
+      n: 1,
+      ...(request.aspectRatio ? { aspect_ratio: request.aspectRatio } : {}),
+      ...(references.inputs.length ? { input_references: references.inputs } : {}),
+    }),
+    ...(signal ? { signal } : {}),
+  })) as { data?: Array<{ b64_json?: string; media_type?: string }>; usage?: { cost?: number } };
+  const cost = result.usage?.cost;
+  if (typeof cost === "number") currentInvocation()?.charge?.cost(cost);
+  const image = result.data?.[0];
+  if (!image?.b64_json) throw new Error("OpenRouter did not return an image.");
+  const mime = image.media_type ?? "image/png";
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mime))
+    throw new Error(`Unsupported image format: ${mime}`);
+  request.onStage?.("saving");
+  const updated = modelId
+    ? addModelReference(packId, modelId, name, image.b64_json, mime)
+    : addReference(packId, name, image.b64_json, mime);
+  // The pack as this save left it, so its last reference is this image, even with others saving.
+  const saved = (
+    modelId ? updated.models.find((item) => item.id === modelId)?.references : updated.references
+  )?.at(-1);
+  if (!saved) throw new Error("Could not save the generated image.");
+  const note = `${origin === "manual" ? "Generated by hand in CatKit" : "Generated"} with ${model}${typeof cost === "number" ? ` for $${cost}` : ""}. Prompt: ${prompt}${references.sources.length ? `\nReference inputs: ${JSON.stringify(references.sources)}` : ""}`;
+  if (modelId) updateModelReference(packId, modelId, saved.id, { note });
+  else updateReference(packId, saved.id, { note });
+  return {
+    referenceId: saved.id,
+    path: saved.path,
+    modelId: modelId ?? null,
+    name: saved.name,
+    model,
+    costUsd: cost ?? null,
+    sources: references.sources,
+    mime,
+    base64: image.b64_json,
+    timingMs: { image: Math.round(performance.now() - started) },
+  };
+}

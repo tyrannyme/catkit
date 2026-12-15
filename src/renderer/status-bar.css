@@ -1,0 +1,26 @@
+.status-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: 22px;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  background: var(--frame);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.status-bar strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.status-bar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-bar-spacer {
+  flex: 1;
+}

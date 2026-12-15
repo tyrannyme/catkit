@@ -1,0 +1,202 @@
+# Builds the packages and starts each one. Windows also runs every test with real Blender and
+# Godot. It takes far longer than CI, so it runs only for changes that can break a package or
+# the Blender and Godot work. Release builds through it too.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    paths: &native
+      - ".github/actions/**"
+      - ".github/scripts/**"
+      - ".github/workflows/packages.yml"
+      - "agent/lib/**"
+      - "agent/tools/**"
+      - "assets/**"
+      - "bin/**"
+      - "fixtures/**"
+      - "forge.config.ts"
+      - "forge/**"
+      - "guide/**"
+      - "package.json"
+      - "patches/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "scripts/*.gd"
+      - "scripts/build-cli.ts"
+      - "scripts/*.py"
+      - "src/cli/**"
+      - "src/engine/**"
+      - "src/headless/**"
+      - "src/main/**"
+      - "src/preload/**"
+      - "src/shared/**"
+      - "tests/**"
+      - "vite.*.mts"
+  pull_request:
+    paths: *native
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build, such as 1.2.3
+        required: true
+        type: string
+  workflow_dispatch:
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # No signing certificate exists; don't look for one.
+  CSC_IDENTITY_AUTO_DISCOVERY: "false"
+  VERSION: ${{ inputs.version }}
+  # The machines have no GPU.
+  CATKIT_CPU_PREVIEW: fast
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Set the version
+        if: env.VERSION != ''
+        run: npm pkg set "version=${VERSION}"
+
+      - name: Download Electron
+        run: .github/scripts/retry.sh node node_modules/electron/install.js
+
+      - name: Make
+        run: pnpm make
+
+      - name: Start the AppImage
+        timeout-minutes: 5
+        env:
+          # Runs without FUSE, which a runner may lack.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          folder="${RUNNER_TEMP}/Cat Kit"
+          mkdir "${folder}"
+          cp out/make/CatKit-x86_64.AppImage "${folder}/"
+          (cd "${folder}" && ./CatKit-x86_64.AppImage --appimage-extract "usr/lib/*")
+          test ! -d "${folder}/squashfs-root/usr/lib"
+          xvfb-run --auto-servernum "${folder}/CatKit-x86_64.AppImage" --smoke
+
+      - name: Keep the Blender download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/blender.tar.xz
+          key: linux-tools-${{ hashFiles('.github/scripts/install-linux-tools.sh') }}
+
+      - name: Install Blender
+        run: .github/scripts/install-linux-tools.sh
+
+      - name: Build and use the command
+        run: .github/scripts/test-command.sh
+
+      - name: Use the AppImage as the command
+        timeout-minutes: 5
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: node .github/scripts/test-app-command.mjs out/make/CatKit-x86_64.AppImage
+
+      - name: Keep the packages
+        if: env.VERSION != '' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux
+          # Installed apps read latest-linux.yml to update. The AppImage holds its own blockmap.
+          path: |
+            out/make/*.AppImage
+            out/make/latest-linux.yml
+            out/make/zip/**/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Keep the Blender and Godot downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/catkit-tools/*.zip
+          key: windows-tools-${{ hashFiles('.github/scripts/install-windows-tools.ps1') }}
+
+      - name: Install Blender, Godot and the geometry generators
+        run: |
+          ./.github/scripts/install-windows-tools.ps1 `
+            -ToolsDirectory "$env:RUNNER_TEMP/catkit-tools" `
+            -EnvironmentFile $env:GITHUB_ENV
+
+      - name: Test with Blender and Godot
+        timeout-minutes: 25
+        run: |
+          pnpm test 2>&1 | Tee-Object -FilePath windows-tests.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Blender and Godot are installed here, so only another system's tests may be skipped.
+          $skipped = Get-Content windows-tests.log | Where-Object { $_ -match 'ms\) # (?!Linux only|Not on Windows)' }
+          if ($skipped) { throw "Skipped on Windows:`n$($skipped -join "`n")" }
+
+      - name: Build and use the command
+        shell: bash
+        run: .github/scripts/test-command.sh
+
+      - name: Set the version
+        if: env.VERSION != ''
+        run: npm pkg set "version=$env:VERSION"
+
+      - name: Download Electron
+        shell: bash
+        run: .github/scripts/retry.sh node node_modules/electron/install.js
+
+      - name: Make
+        run: pnpm make
+
+      - name: Install, start, update and uninstall CatKit
+        timeout-minutes: 8
+        run: ./.github/scripts/test-installer.ps1 out/make/CatKit-Setup.exe
+
+      - name: Start the portable ZIP from a folder with a space
+        timeout-minutes: 5
+        run: |
+          $zip = Get-ChildItem out/make/zip -Recurse -Filter *.zip
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$env:RUNNER_TEMP/Cat Kit"
+          $app = Get-ChildItem "$env:RUNNER_TEMP/Cat Kit" -Recurse -Filter catkit.exe
+          ./.github/scripts/smoke-windows.ps1 $app.FullName
+
+      - name: Keep the packages
+        if: env.VERSION != '' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows
+          # Installed apps read latest.yml and the blockmap to update.
+          path: |
+            out/make/*.exe
+            out/make/*.exe.blockmap
+            out/make/latest.yml
+            out/make/zip/**/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

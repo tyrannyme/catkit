@@ -1,0 +1,52 @@
+/* The tool rail sits on the app frame. The open view is marked with an accent blue bar;
+   the fold toggle sits at the bottom, as in Adobe's toolbars. */
+.inspector-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: var(--rail-width);
+  padding: 2px 0 6px;
+  background: var(--frame);
+}
+.inspector-rail-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.inspector-rail button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  background: transparent;
+}
+.inspector-rail button:hover {
+  color: var(--heading);
+  background: var(--gray-100);
+}
+.inspector-rail [role="tab"][aria-selected="true"] {
+  color: var(--heading);
+}
+.inspector-rail [role="tab"][aria-selected="true"][data-open] {
+  background: var(--gray-200);
+}
+.inspector-rail [role="tab"][aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -6px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--user-accent);
+}
+.inspector-rail button:focus-visible {
+  outline-offset: -2px;
+}

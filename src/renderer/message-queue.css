@@ -1,0 +1,255 @@
+.queue-dock {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  margin: 0 8px -1px;
+  container-type: inline-size;
+}
+/* A narrow chat keeps the row text readable: the stash tab shows its icon and count. */
+@container (max-width: 420px) {
+  .queue-tab-label,
+  .queue-action-label {
+    display: none;
+  }
+  .queue-status {
+    flex: 1;
+  }
+  .queue-tab {
+    padding: 0 8px;
+  }
+}
+.queue-panel {
+  min-width: 0;
+  flex: 1;
+  padding: 3px 4px 4px;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+.queue-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 2px 0 7px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.queue-title {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.queue-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-2xs);
+}
+.queue-status::before {
+  content: "·";
+  margin-right: 6px;
+}
+.queue-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.queue-tab .queue-count {
+  margin-left: 4px;
+}
+.queue-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--text-2xs);
+}
+.queue-icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+.queue-icon:hover:not(:disabled),
+.queue-action:hover:not(:disabled),
+.queue-tab:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.queue-list {
+  max-height: 168px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  padding: 0 2px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+}
+.queue-row:hover,
+.queue-row:focus-within {
+  background: var(--accent);
+}
+.queue-row-dragging {
+  opacity: 0.45;
+}
+.queue-drop-before {
+  box-shadow: inset 0 2px 0 var(--ring);
+}
+.queue-drop-after {
+  box-shadow: inset 0 -2px 0 var(--ring);
+}
+.queue-handle {
+  width: 20px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: grab;
+}
+.queue-handle:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.queue-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  padding: 0 4px;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-attachment {
+  display: inline-flex;
+  margin-right: 5px;
+  color: var(--muted-foreground);
+  vertical-align: -2px;
+}
+.queue-sending {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.queue-maybe-sent {
+  flex: none;
+  color: var(--status-warn-ink);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.queue-action {
+  height: 26px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+}
+.queue-icon:disabled,
+.queue-action:disabled {
+  opacity: 0.6;
+}
+.queue-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  font-size: var(--text-xs);
+}
+.queue-editor {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 3px 2px 4px 4px;
+}
+.queue-editor textarea {
+  width: 100%;
+  max-height: 132px;
+  field-sizing: content;
+  padding: 5px 7px;
+  resize: none;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  outline: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+.queue-editor textarea:focus {
+  border-color: var(--ring);
+}
+.queue-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.queue-editor-actions button {
+  height: 24px;
+  padding: 0 9px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+}
+.queue-editor-actions .queue-editor-save {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.queue-editor-actions button:disabled {
+  opacity: 0.5;
+}
+.chat-message.user.chat-message-steering .chat-message-content {
+  background: transparent;
+  border: 1px dashed oklch(0.8 0.05 248);
+}
+.chat-steering-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+.composer-tip kbd {
+  font-family: inherit;
+  font-weight: 500;
+}

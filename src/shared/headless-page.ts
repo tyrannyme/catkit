@@ -1,0 +1,30 @@
+import type { PlaygroundInput } from "./playground-agent.ts";
+
+/** What the headless renderer's page draws with, as it proved by drawing. */
+export interface Drawing {
+  backend: "WebGPU" | "WebGL2";
+  vendor: string;
+  architecture: string;
+  software: boolean;
+}
+
+/** The page's commands with their arguments; those that return nothing upload a file instead. */
+export interface PageCommands {
+  playground(input: PlaygroundInput): unknown;
+  turnaround(packId: string, modelId: string, revisionId: string): void;
+  showcase(packId: string, sceneId: string): void;
+}
+
+export type PageReply = { ok: true; result?: unknown } | { ok: false; error: string };
+
+/** What the page offers the engine, as `window.catkitHeadless`. */
+export interface HeadlessPage {
+  /** What this page really draws with; null when nothing works yet. */
+  probe(): Promise<Drawing | null>;
+  run<Name extends keyof PageCommands>(
+    id: string,
+    command: Name,
+    given: Parameters<PageCommands[Name]>,
+  ): Promise<PageReply>;
+  cancel(id: string): void;
+}

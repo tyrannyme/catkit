@@ -1,0 +1,279 @@
+{
+  "WetFloorSign_01": {
+    "date_published": 1585605600,
+    "name": "Wet Floor Sign 01",
+    "categories": ["props", "industrial", "office"],
+    "type": 2,
+    "authors": {
+      "Fran Calvente": "All"
+    },
+    "tags": [
+      "prop",
+      "plastic",
+      "sign",
+      "safety",
+      "caution",
+      "warning",
+      "yellow",
+      "hazard",
+      "slippery",
+      "slippery when wet",
+      "utility"
+    ],
+    "max_resolution": [4096, 4096],
+    "polycount": 228,
+    "texel_density": 3444.6741905680797,
+    "dimensions": [300.0548481941223, 358.5093021392822, 629.5440040994436],
+    "files_hash": "79eb7de75bfe5924b67412f11e3e63c8abb82593",
+    "description": "Free 4K model of a yellow plastic A-frame wet floor sign with molded handle, bold \"CAUTION / WET FLOOR\" icon and worn scuffs and grime for realistic detail.",
+    "category_id": "3963d5ba-698d-5cd6-8072-77872c2388d8",
+    "category": "Industrial & Infrastructure/Traffic & Safety/Signs",
+    "attributes": {
+      "condition": ["worn"],
+      "material": ["plastic"]
+    },
+    "img_version": "5e5e6332",
+    "download_count": 32425,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/WetFloorSign_01.png?width=256&height=256&format=webp&v=5e5e6332"
+  },
+  "Shelf_01": {
+    "date_published": 1585605600,
+    "name": "Shelf 01",
+    "categories": ["furniture", "shelves"],
+    "type": 2,
+    "tags": [
+      "wood",
+      "shelf",
+      "furniture",
+      "storage",
+      "home",
+      "organization",
+      "display",
+      "wooden",
+      "bookcase",
+      "shelves",
+      "bookshelf",
+      "dirty",
+      "weathered",
+      "distressed",
+      "aged",
+      "simple"
+    ],
+    "authors": {
+      "Gabriel Radi\u0107": "All"
+    },
+    "max_resolution": [4096, 4096],
+    "polycount": 182,
+    "texel_density": 1295.8987617859823,
+    "dimensions": [1003.443717956543, 256.9795063869833, 2080.310344696045],
+    "files_hash": "c2e1812f70f310072ba7517b0953ddd635c36d03",
+    "description": "Free 4K wooden shelf model with weathered, distressed paint and aged, dirty finish; a simple tall bookcase with multiple shallow display shelves.",
+    "category_id": "306ba141-9b10-54f2-8d06-09031cea8318",
+    "category": "Furniture/Storage Furniture/Shelving & Bookcases",
+    "attributes": {
+      "condition": ["weathered"],
+      "material": ["wood"]
+    },
+    "img_version": "1e9d1eab",
+    "download_count": 19753,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/Shelf_01.png?width=256&height=256&format=webp&v=1e9d1eab"
+  },
+  "wooden_crate_01": {
+    "date_published": 1645747200,
+    "name": "Wooden Crate 01",
+    "type": 2,
+    "authors": {
+      "James Ray Cock": "All"
+    },
+    "categories": ["containers", "collection: smugglers_cove"],
+    "tags": [
+      "vintage",
+      "wood",
+      "old",
+      "wooden",
+      "fancy",
+      "colonial",
+      "chest",
+      "box",
+      "prop",
+      "antique",
+      "farmhouse",
+      "crate",
+      "maritime",
+      "commercial",
+      "container"
+    ],
+    "max_resolution": [8192, 8192],
+    "polycount": 6576,
+    "texel_density": 4578.689151712849,
+    "dimensions": [825.2729177474976, 408.9537411928177, 349.6182831004262],
+    "files_hash": "1ac5d053ce4c72e3fbb4c3065e7979522bf1908e",
+    "description": "Free 8K model of a vintage wooden crate - weathered colonial chest with rope handles, metal rivets and latch; ideal as maritime, farmhouse or prop container.",
+    "category_id": "7db08e6b-4676-50ac-8387-ecec2d7ffeb2",
+    "category": "Containers & Storage/Boxes & Crates/Wooden Crates",
+    "sponsors": ["7934315"],
+    "collections": ["smugglers_cove"],
+    "attributes": {
+      "condition": ["worn"],
+      "material": ["wood", "metal"]
+    },
+    "img_version": "3b8df674",
+    "download_count": 26479,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/wooden_crate_01.png?width=256&height=256&format=webp&v=3b8df674"
+  },
+  "wooden_crate_02": {
+    "date_published": 1646179200,
+    "name": "Wooden Crate 02",
+    "type": 2,
+    "sponsors": ["26820710"],
+    "categories": ["containers", "props", "collection: smugglers_cove"],
+    "tags": [
+      "vintage",
+      "wood",
+      "old",
+      "wooden",
+      "worn",
+      "colonial",
+      "commercial",
+      "maritime",
+      "chest",
+      "box",
+      "container",
+      "prop",
+      "farmhouse",
+      "crate",
+      "farm"
+    ],
+    "max_resolution": [8192, 8192],
+    "polycount": 5176,
+    "texel_density": 3166.7987598321547,
+    "dimensions": [1166.325867176056, 529.1010439395905, 463.95453810691833],
+    "files_hash": "2733eca1a1c1aaa3b4be262939692a4c02a9315a",
+    "description": "Free 8K model of a vintage wooden crate with worn planks, dovetail joins, brass corner plates and rope handles - ideal for maritime, colonial or farmhouse props.",
+    "authors": {
+      "James Ray Cock": "modeling",
+      "Jurita Burger": "graphic design"
+    },
+    "category_id": "7db08e6b-4676-50ac-8387-ecec2d7ffeb2",
+    "category": "Containers & Storage/Boxes & Crates/Wooden Crates",
+    "collections": ["smugglers_cove"],
+    "attributes": {
+      "condition": ["worn"],
+      "material": ["wood", "brass", "metal"]
+    },
+    "img_version": "067477fc",
+    "download_count": 13199,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/wooden_crate_02.png?width=256&height=256&format=webp&v=067477fc"
+  },
+  "plastic_crate_03": {
+    "type": 2,
+    "name": "Plastic Crate 03",
+    "categories": ["collection: project_lighthouse", "containers", "industrial"],
+    "category": "Containers & Storage/Boxes & Crates/Plastic Crates",
+    "tags": [
+      "plastic",
+      "crate",
+      "stackable",
+      "crate",
+      "aged",
+      "sun damaged",
+      "storage",
+      "distressed",
+      "rectangular bin"
+    ],
+    "description": "Free 8K model of a weathered red plastic crate with lattice sides, ribbed frame, open handles, and realistic scuffs, grime, and edge wear.",
+    "authors": {
+      "Pacific Penguin": "All"
+    },
+    "donated": true,
+    "category_id": "6499c84b-386d-52a5-9bab-6e181db53769",
+    "max_resolution": [8192, 8192],
+    "polycount": 21740,
+    "files_hash": "de0df102c2dfdda10d8a569c40579824212f0fec",
+    "texel_density": 5649.514935115893,
+    "dimensions": [481.1011254787445, 264.971524477005, 265.92550610776743],
+    "date_published": 1783036800,
+    "collections": ["project_lighthouse"],
+    "attributes": {
+      "material": ["plastic"],
+      "condition": ["worn"]
+    },
+    "img_version": "ae86e3d5",
+    "download_count": 1589,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/plastic_crate_03.png?width=256&height=256&format=webp&v=ae86e3d5"
+  },
+  "wooden_military_crate": {
+    "type": 2,
+    "name": "Wooden Military Crate",
+    "categories": ["collection: project_lighthouse", "containers"],
+    "tags": [
+      "military",
+      "crate",
+      "box",
+      "army",
+      "chest",
+      "ammunition crate",
+      "wooden",
+      "weathered",
+      "worn"
+    ],
+    "description": "Free 4K model of a rugged wooden military crate with hinged lid, metal straps and latches, side handles, and stenciled, weathered paint and scratches.",
+    "authors": {
+      "Prabhjinder Singh": "All"
+    },
+    "donated": true,
+    "max_resolution": [4096, 4096],
+    "polycount": 22986,
+    "files_hash": "b9d3d18a67e72d739f6be8ffe564827fc8e25cdb",
+    "texel_density": 1461.3706980255542,
+    "dimensions": [1242.0655488967896, 519.7786092758179, 464.8151993751526],
+    "date_published": 1781913600,
+    "category_id": "faab0ee3-e5cf-5048-8794-2aaedbcdc5f0",
+    "category": "Containers & Storage/Boxes & Crates/Military Crates",
+    "sponsors": ["146772882"],
+    "collections": ["project_lighthouse"],
+    "attributes": {
+      "condition": ["weathered"],
+      "material": ["wood", "metal"]
+    },
+    "img_version": "c0fc2db2",
+    "download_count": 1339,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/wooden_military_crate.png?width=256&height=256&format=webp&v=c0fc2db2"
+  },
+  "ArmChair_01": {
+    "date_published": 1585605600,
+    "name": "Arm Chair 01",
+    "categories": ["furniture", "seating"],
+    "type": 2,
+    "tags": [
+      "gothic",
+      "vintage",
+      "chair",
+      "furniture",
+      "victorian",
+      "couch",
+      "wood",
+      "varnished",
+      "classic"
+    ],
+    "authors": {
+      "Kirill Sannikov": "All"
+    },
+    "sponsors": ["66627515", "4047949"],
+    "max_resolution": [4096, 4096],
+    "polycount": 5626,
+    "texel_density": 1972.3631956341671,
+    "dimensions": [848.4309017658234, 765.7602727413177, 1065.087635157397],
+    "files_hash": "8a04a102d4a1e1a480bc4288384d4a2dfd649608",
+    "description": "Free (CC0) vintage Victorian armchair 3D model - varnished carved wood frame, upholstered seat; gothic/classic styling ideal for interiors, period scenes, and renders.",
+    "category_id": "11261ec6-df2b-5150-9904-684d2558070d",
+    "category": "Furniture/Seating/Chairs",
+    "attributes": {
+      "condition": ["worn"],
+      "material": ["wood", "fabric"]
+    },
+    "img_version": "abbc4732",
+    "download_count": 32671,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/ArmChair_01.png?width=256&height=256&format=webp&v=abbc4732"
+  }
+}

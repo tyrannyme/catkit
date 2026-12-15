@@ -1,0 +1,106 @@
+diff --git a/src/webgpu/AtlasTexture.js b/src/webgpu/AtlasTexture.js
+index 259a90cb5739c06d63472d2c17249ffa2419e191..65b4520c1d494adb6039f92a8033890b33dd5ad1 100644
+--- a/src/webgpu/AtlasTexture.js
++++ b/src/webgpu/AtlasTexture.js
+@@ -451,13 +451,18 @@ export class AtlasTexture {
+ 
+ 				// a render target's content only lives on the GPU, so draw it directly
+ 				const prevAutoUpdate = texture.matrixAutoUpdate;
++				const prevChannel = texture.channel;
+ 				_prevMatrix.copy( texture.matrix );
+ 				texture.matrix.identity();
+ 				texture.matrixAutoUpdate = false;
+ 
++				// the quad only has the first uv set
++				texture.channel = 0;
++
+ 				quadMesh.material.map = texture;
+ 				quadMesh.render( renderer );
+ 
++				texture.channel = prevChannel;
+ 				texture.matrixAutoUpdate = prevAutoUpdate;
+ 				texture.matrix.copy( _prevMatrix );
+ 
+@@ -468,6 +473,9 @@ export class AtlasTexture {
+ 				clone.matrixAutoUpdate = false;
+ 				clone.matrix.identity();
+ 
++				// the quad only has the first uv set
++				clone.channel = 0;
++
+ 				quadMesh.material.map = clone;
+ 				quadMesh.render( renderer );
+ 
+diff --git a/src/webgpu/WebGPUPathTracer.js b/src/webgpu/WebGPUPathTracer.js
+index e360a5eb0279676d84b65bfbd76bbab18178fb88..b6fa274c405d464e8c313bc99a831c67bd56bf14 100644
+--- a/src/webgpu/WebGPUPathTracer.js
++++ b/src/webgpu/WebGPUPathTracer.js
+@@ -94,8 +94,9 @@ class TextureCache {
+ 
+ 		} else {
+ 
+-			value = value.clone();
++			// hashed before cloning: a clone's new uuid would make every call an update
+ 			hash = value.uuid + '_' + value.version;
++			if ( hash !== this.hash ) value = value.clone();
+ 
+ 		}
+ 
+diff --git a/src/webgpu/compute/PathTracerMegaKernel.js b/src/webgpu/compute/PathTracerMegaKernel.js
+index 072721fe433fb3804e424df5f9d7aa1d27a20c64..8874b46ebfce9fa145d5d10248e8d7889d5c34d2 100644
+--- a/src/webgpu/compute/PathTracerMegaKernel.js
++++ b/src/webgpu/compute/PathTracerMegaKernel.js
+@@ -168,7 +168,10 @@ export class PathTracerMegaKernel extends ComputeKernel {
+ 
+ 				for ( var bounce = 0u; bounce < maxBounces; bounce ++ ) {
+ 
++					// cleared by hand: declared in the loop, it was found holding the last cast's hit,
++					// and the traversal then skipped every surface beyond it
+ 					var hitResult: ${ raycastOutput };
++					hitResult.didHit = false;
+ 					let didHit = ${ raycastFirstHitFn }( ray, &hitResult );
+ 					let surfaceDist = select( ${ LIGHT_FAR_DISTANCE }, hitResult.dist, didHit );
+ 
+@@ -322,6 +325,8 @@ export class PathTracerMegaKernel extends ComputeKernel {
+ 										// traversal could support tinted shadows from transmissive and partially
+ 										// opaque objects
+ 										var shadowHit: ${ raycastOutput };
++										shadowHit.didHit = false;
++										shadowHit.forwardBlocked = false;
+ 										let occluded = ${ raycastShadowFn }( shadowRay, &shadowHit );
+ 										if ( ! occluded ) {
+ 
+diff --git a/src/webgpu/nodes/PathtracerBVHComputeData.js b/src/webgpu/nodes/PathtracerBVHComputeData.js
+index 6d8772e45f46674681b9e7bdb1fb30d4f65718e1..55c21a6d7a7dbdaeaab67c90dc4384710f3267ce 100644
+--- a/src/webgpu/nodes/PathtracerBVHComputeData.js
++++ b/src/webgpu/nodes/PathtracerBVHComputeData.js
+@@ -281,6 +281,13 @@ export class PathtracerBVHComputeData extends BVHComputeData {
+ 
+ 							}
+ 
++							// shadow rays pass materials that cast no shadow, as the WebGL tracer does
++							if ( ${ isShadowRay } && material.castShadow == 0 ) {
++
++								continue;
++
++							}
++
+ 							if ( material.transparent != 0 || material.alphaTest > 0.0 ) {
+ 
+ 								var opacity = ${ baseOpacityScalar };
+@@ -363,6 +370,15 @@ export class PathtracerBVHComputeData extends BVHComputeData {
+ 
+ 							didHit = true;
+ 
++							// any hit ends a shadow ray: a zero distance fails every later bounds and
++							// triangle test, so the traversal drains its stack without testing more
++							if ( ${ isShadowRay } ) {
++
++								result.dist = 0.0;
++								return true;
++
++							}
++
+ 						}
+ 
+ 					}

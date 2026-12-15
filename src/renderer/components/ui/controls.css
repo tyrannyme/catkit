@@ -1,0 +1,314 @@
+/* Base controls shared by the shadcn (Base UI) components in this folder: selects,
+   menus, popups. Spectrum 2 sizes: 24px in panels, 32px rows in menus. */
+
+.ck-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  height: var(--control-s);
+  padding: 0 6px 0 8px;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  user-select: none;
+}
+.ck-select:hover:not([data-disabled]) {
+  border-color: var(--border-strong);
+  background: var(--accent);
+}
+.ck-select[data-popup-open] {
+  border-color: var(--border-strong);
+}
+.ck-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ck-select-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.ck-select-positioner,
+.ck-positioner {
+  z-index: 150;
+  outline: 0;
+}
+.ck-popup {
+  min-width: max(var(--anchor-width, 0px), 160px);
+  max-height: var(--available-height);
+  overflow-y: auto;
+  padding: 4px;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  outline: 0;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
+}
+.ck-popup[data-starting-style],
+.ck-popup[data-ending-style] {
+  opacity: 0;
+  scale: 0.97;
+}
+.ck-popup[data-ending-style] {
+  transition-duration: 100ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ck-popup[data-starting-style],
+  .ck-popup[data-ending-style] {
+    scale: 1;
+  }
+}
+.ck-select-list {
+  outline: 0;
+}
+
+.ck-menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-m);
+  padding: 0 10px 0 28px;
+  color: var(--foreground);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  cursor: default;
+  user-select: none;
+  outline: 0;
+}
+.ck-menu-item[data-highlighted] {
+  background: var(--accent);
+  color: var(--heading);
+}
+.ck-menu-item[data-disabled] {
+  color: var(--faint-foreground);
+}
+.ck-menu-icon {
+  position: absolute;
+  left: 7px;
+  display: inline-flex;
+  color: var(--muted-foreground);
+}
+.ck-menu-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ck-menu-chevron {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.ck-menu-check {
+  position: absolute;
+  left: 8px;
+  display: inline-flex;
+  color: var(--foreground);
+}
+/* An item with a detail line under its label, as the conversation picker's. */
+.ck-select-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 0;
+}
+.ck-select-item-detail {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ck-menu-label {
+  padding: 8px 10px 4px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.ck-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+.ck-shortcut {
+  margin-left: auto;
+  padding-left: 20px;
+  color: var(--faint-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+kbd,
+.ck-kbd {
+  display: inline-flex;
+  align-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  color: var(--muted-foreground);
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font:
+    500 var(--text-2xs) / 1 "Source Sans 3",
+    sans-serif;
+}
+
+/* Panel tabs (Spectrum S): 12px labels on a 32px row, a 2px indicator under the open
+   tab. */
+.ck-tabs-list {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  min-height: 32px;
+}
+.ck-tab {
+  padding: 0 1px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ck-tab:hover,
+.ck-tab[data-selected] {
+  color: var(--heading);
+}
+.ck-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+.ck-tabs-indicator {
+  position: absolute;
+  bottom: 0;
+  left: var(--active-tab-left);
+  width: var(--active-tab-width);
+  height: 2px;
+  border-radius: 999px;
+  background: var(--heading);
+}
+
+/* Spectrum fields in panels: 24px, the card grey, a hairline border. */
+.studio-inspector
+  :is(
+    input:not(
+      .ck-number-input,
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"]
+    ),
+    textarea
+  ),
+.ck-number {
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+}
+.studio-inspector
+  :is(
+    input:not(
+      .ck-number-input,
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"]
+    ),
+    textarea
+  ):hover,
+.ck-number:hover {
+  border-color: var(--border-strong);
+}
+.studio-inspector
+  :is(
+    input:not(
+      .ck-number-input,
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"]
+    ),
+    textarea
+  ):focus-visible,
+.ck-number:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+/* A number field with a scrubbable label (X, Y, Z coloured by axis). */
+.ck-number {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--control-s);
+  overflow: hidden;
+}
+.ck-number-scrub {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 100%;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  cursor: ew-resize;
+  user-select: none;
+}
+.ck-number-scrub [data-axis="x"] {
+  color: var(--axis-x);
+}
+.ck-number-scrub [data-axis="y"] {
+  color: var(--axis-y);
+}
+.ck-number-scrub [data-axis="z"] {
+  color: var(--axis-z);
+}
+.ck-number-input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.ck-number-unit {
+  padding-right: 6px;
+  color: var(--muted-foreground);
+}
+.ck-xyz {
+  display: grid;
+  grid-template-columns: 76px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+}
+.ck-field-label {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}

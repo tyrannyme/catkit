@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "node_modules/eve/dist/src/public/workflow-modules.d.ts",
+    "agent/**/*.ts",
+    "src/engine/**/*.ts",
+    "src/cli/**/*.ts",
+    "evals/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "forge.config.ts",
+    "forge/**/*.ts",
+    "forge.env.d.ts",
+    "vite.main.config.mts",
+    "vite.preload.config.mts",
+    "vite.renderer.config.mts",
+    "vite.headless.config.mts",
+    "src/main/**/*.ts",
+    "src/headless/**/*.ts",
+    "src/preload/**/*.ts",
+    "src/shared/**/*.ts"
+  ]
+}

@@ -1,0 +1,97 @@
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import type { OpenReview, ReviewCandidate, ReviewImage } from "../../agent/lib/ready-review.ts";
+import { readDisposable, writeJson } from "../main/json-file.ts";
+import { CatkitError } from "../shared/errors.ts";
+
+/** A review whose renders wait for a verdict from an agent or a person. */
+export interface PendingReview extends OpenReview {
+  id: string;
+  by: "agent" | "person";
+  owner: string;
+  createdAt: string;
+  /** Pack-relative images, each with what it shows. */
+  images: ReviewImage[];
+  /** What each candidate was held to, and measured at. */
+  briefs: (Pick<ReviewCandidate, "id" | "name" | "brief" | "measurements" | "contacts"> & {
+    findings?: string[];
+  })[];
+}
+
+const kept = 7 * 24 * 60 * 60 * 1000;
+
+/** Reviews waiting for a verdict, on disk: the answer may come after the engine restarted. */
+export function createReviews(library: string) {
+  const folder = path.join(library, "reviews");
+  const fileOf = (id: string) => path.join(folder, `${id}.json`);
+  const all = () => {
+    if (!fs.existsSync(folder)) return [];
+    return fs
+      .readdirSync(folder)
+      .filter((name) => name.endsWith(".json"))
+      .flatMap((name) => readDisposable<PendingReview>(path.join(folder, name)) ?? [])
+      .filter((review) => {
+        if (Date.now() - Date.parse(review.createdAt) < kept) return true;
+        fs.rmSync(fileOf(review.id), { force: true });
+        return false;
+      });
+  };
+  /** Takes models out of a review, which ends with its last one. */
+  const settle = (review: PendingReview, modelIds: string[]) => {
+    const candidates = review.candidates.filter((item) => !modelIds.includes(item.modelId));
+    if (candidates.length) writeJson(fileOf(review.id), { ...review, candidates });
+    else fs.rmSync(fileOf(review.id), { force: true });
+  };
+  return {
+    open(
+      review: OpenReview,
+      candidates: ReviewCandidate[],
+      images: ReviewImage[],
+      who: { by: "agent" | "person"; owner: string },
+    ): string {
+      const id = `review-${randomBytes(4).toString("hex")}`;
+      // The new renders replace any of the same models still waiting for a verdict.
+      for (const other of all())
+        if (other.packId === review.packId && other.mode === review.mode)
+          settle(
+            other,
+            candidates.map((item) => item.id),
+          );
+      writeJson(fileOf(id), {
+        ...review,
+        ...who,
+        id,
+        createdAt: new Date().toISOString(),
+        images,
+        briefs: candidates.map(({ id, name, brief, measurements, contacts, previous }) => ({
+          id,
+          name,
+          brief,
+          measurements,
+          ...(contacts && { contacts }),
+          ...(previous?.defects.length && { findings: previous.defects }),
+        })),
+      } satisfies PendingReview);
+      return id;
+    },
+    read(id: string): PendingReview {
+      const review = /^review-[0-9a-f]+$/.test(id) && readDisposable<PendingReview>(fileOf(id));
+      if (review) return review;
+      throw new CatkitError(
+        "not_found",
+        `No review ${id} waits for a verdict.`,
+        "Run review again for those models.",
+      );
+    },
+    settle(id: string, modelIds: string[]): void {
+      settle(this.read(id), modelIds);
+    },
+    list: (packId?: string) =>
+      all()
+        .filter((review) => !packId || review.packId === packId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  };
+}
+
+export type Reviews = ReturnType<typeof createReviews>;

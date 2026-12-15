@@ -1,0 +1,58 @@
+.annotation-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  /* Notes size with the view, like the marks drawn on the canvas. */
+  container-type: size;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.annotation-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.annotation-canvas.annotation-text {
+  cursor: text;
+}
+.annotation-note {
+  position: absolute;
+  z-index: 1;
+  min-width: 12ch;
+  max-width: calc(100% - 16px);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  font:
+    600 3.5cqmin "Source Sans 3",
+    sans-serif;
+  outline: none;
+  transform: translateY(-50%);
+  -webkit-text-stroke: 0.07em rgb(0 0 0 / 0.8);
+  paint-order: stroke fill;
+}
+.annotation-note::placeholder {
+  color: inherit;
+  opacity: 0.7;
+}
+.annotation-swatch span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+.annotation-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  pointer-events: none;
+}

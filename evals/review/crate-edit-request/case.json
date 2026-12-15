@@ -1,0 +1,15 @@
+{
+  "mode": "ready",
+  "name": "Apple crate",
+  "brief": "A wooden apple crate, no more than 700 triangles and one material.",
+  "latestRequest": "Bring the crate within 700 triangles while keeping round apples with stems. Keep the crate unchanged.",
+  "styleNotes": "Simple stylized props in the handcart and barrel style.",
+  "measurements": { "triangles": 548, "materials": 1, "size": [] },
+  "renders": ["review.jpg"],
+  "references": [],
+  "expect": {
+    "verdict": "revise",
+    "defects": ["apple.*(facet|angular|gem|round)|(?:facet|angular|gem|round).*apple"]
+  },
+  "source": "A revision that meets the triangle budget but turns the rounded apples into faceted icospheres. The render and the measured counts are a real build's; the prompt wording is reconstructed and the dimensions were not recorded, so size is empty."
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# The installed app's `catkit` command, which needs no display. Link to it from a folder on PATH.
+here=$(dirname "$(readlink -f "$0")")
+ELECTRON_RUN_AS_NODE=1 exec "$here/../../catkit" "$here/../cli/catkit.mjs" "$@"

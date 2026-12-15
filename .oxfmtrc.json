@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  // CI skips changes to the site and the docs, so they can't be what fails it later.
+  "ignorePatterns": ["site", "docs", "/*.md", "fixtures/polyhaven"]
+}

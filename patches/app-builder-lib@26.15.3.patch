@@ -1,0 +1,13 @@
+diff --git a/out/targets/appimage/appImageUtil.js b/out/targets/appimage/appImageUtil.js
+--- a/out/targets/appimage/appImageUtil.js
++++ b/out/targets/appimage/appImageUtil.js
+@@ -17,8 +17,7 @@
+         await fs.remove(output);
+         // Write AppRun launcher and related files
+         await writeAppLauncherAndRelatedFiles(opts);
+-        const { runtimeLibraries: libraries, runtime, mksquashfs } = await (0, linux_1.getAppImageTools)(appimageToolVersion, arch);
+-        await (0, builder_util_1.copyDir)(libraries, path.join(stageDir, "usr", "lib"));
++        const { runtime, mksquashfs } = await (0, linux_1.getAppImageTools)(appimageToolVersion, arch);
+         // Copy app directory to stage
+         // mksquashfs doesn't support merging, so we copy the entire app dir
+         await (0, builder_util_1.copyDir)(appDir, stageDir);

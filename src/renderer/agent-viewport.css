@@ -1,0 +1,13 @@
+/* Out of sight but laid out at a real size, so it renders and captures like the
+   studio's viewport. It has the shape of a capture's default size, so that what an agent
+   frames here is what its capture shows. */
+.agent-viewport {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 1280px;
+  height: 960px;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}

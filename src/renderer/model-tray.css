@@ -1,0 +1,143 @@
+.model-tray-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.model-tray-size input {
+  width: 84px;
+  accent-color: var(--foreground);
+}
+.model-tray-size-small,
+.model-tray-size-large {
+  display: block;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-sm);
+}
+.model-tray-size-small {
+  width: 8px;
+  height: 8px;
+}
+.model-tray-size-large {
+  width: 13px;
+  height: 13px;
+}
+.model-tray-selection {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 0 2px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.model-tray-selection button {
+  width: 24px;
+  height: 24px;
+}
+
+.tray-content .model-card.picked {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.tray-content .model-card.picked .model-card-info {
+  background: var(--accent);
+}
+.tray-content .model-card.picked.selected {
+  border-color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--foreground);
+}
+.model-card-picked {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-md);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+/* Smaller previews: tighter name line, then names hidden (the card title still shows it). */
+.tray-content[data-size] .model-card-status {
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+}
+.tray-content[data-size] .model-card-status svg {
+  width: 13px;
+  height: 13px;
+}
+.tray-content[data-size] .model-card-support {
+  bottom: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+}
+.tray-content[data-size] .model-card-support svg {
+  width: 13px;
+  height: 13px;
+}
+.tray-content[data-size] .model-card-picked {
+  top: 4px;
+  left: 4px;
+}
+.tray-content[data-size="compact"] .model-card-info {
+  padding: 4px 6px;
+}
+.tray-content[data-size="compact"] .model-card-info strong {
+  font-size: var(--text-2xs);
+}
+.tray-content[data-size="tiny"] .model-card-info {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.tray-content[data-size="tiny"] .model-card-status {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+}
+.tray-content[data-size="tiny"] .model-card-support {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+}
+.tray-content[data-size="tiny"] .model-card-support svg {
+  width: 11px;
+  height: 11px;
+}
+.tray-content[data-size="tiny"] .model-card-status svg {
+  width: 11px;
+  height: 11px;
+}
+
+.model-action-dialog .model-action-hint {
+  margin: 8px 0 0;
+  font-size: var(--text-xs);
+}
+.model-action-list {
+  max-height: 160px;
+  margin: -6px 0 14px;
+  padding: 8px 10px 8px 26px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+.primary-button.model-action-danger {
+  border-color: var(--destructive);
+  background: var(--destructive);
+  color: white;
+}

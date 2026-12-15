@@ -1,0 +1,48 @@
+Shared CC0 reference library
+===========================
+
+The 160-pack library is downloaded, not stored in Git or app bundles.
+Git contains only fixtures/reference-library.lock.json and setup tooling.
+Models, catalogs, descriptions, texture dependencies and license evidence are
+preserved together in the snapshot. These are third-party reference assets.
+
+Setup on another machine (Python 3.11+, no Python packages required):
+
+  pnpm assets
+
+The script uses python3. On Windows, if the interpreter is named python, run
+`python scripts/reference_library.py install` directly.
+The snapshot is public and needs no credentials.
+
+Default shared store: ~/.local/share/catkit/reference-library
+XDG_DATA_HOME changes the default data location. CATKIT_REFERENCE_HOME overrides
+the whole store; set it to the same path when installing and launching CatKit.
+All worktrees share this store. Each manifest selects a SHA-256-named directory,
+so worktrees on different library versions can coexist. Existing snapshots are
+never overwritten or automatically deleted. Repeat setup is a no-op for an
+already installed snapshot. Keep the store on a local or shared drive with enough
+space for both the compressed download and extracted files during installation.
+
+The downloader verifies every part and the complete archive before extraction.
+It rejects unsafe archive paths/links, stages installation, and publishes the
+completed directory atomically. Failed installations do not replace working
+snapshots. CatKit reports the setup command when the pinned snapshot is missing.
+The URLs in the lock file can move to another host without changing hashes.
+
+Maintainer workflow
+-------------------
+Put a library (a folder with a catalog.json) outside the repository, then create
+reproducible gzip/tar parts and update the lock file:
+
+  python3 scripts/reference_library.py bundle <library> <archives> --base-url <https URL>
+
+Upload each <sha256>/library.tar.gz.partNNN under the base URL. Parts are capped at
+128 MiB. Do not overwrite an existing version with different bytes. Check an install
+from the new URLs before committing the lock file. An offline install uses the same
+checks:
+
+  python3 scripts/reference_library.py install --source <archives>/<sha256>
+
+Run installer regression tests:
+
+  python3 -m unittest discover -s tests -p reference_library_test.py

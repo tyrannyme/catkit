@@ -1,0 +1,55 @@
+{
+  "mode": "ready",
+  "name": "Cat Scout",
+  "brief": "Cat Scout, a static posed stylized low-poly character under 1,000 triangles: a small cat adventurer with chibi proportions and an oversized head. Blue-grey fur with dark stripes on the forehead and the back of the head, pointed ears with pink insides, a cream muzzle and two cream brow spots, large yellow-green eyes with upright pupils, a small pink nose and a closed-mouth smile. Ochre coat with a stitched brown hem, buttons and a round red felt patch with a yellow sun sewn on the chest, waist belt with a brass buckle, teal scarf with one hanging end, cream paws and an upturned tail. The right paw holds an upright digging spade, steel blade up and crossbar grip on the ground; the left paw holds a rolled map. A purple bedroll is strapped across the back. Front faces -Y; feet on Z=0.",
+  "styleNotes": "",
+  "measurements": {
+    "triangles": 998,
+    "materials": 1,
+    "size": [0.565, 0.46, 0.835]
+  },
+  "renders": ["review.jpg", "contacts.jpg"],
+  "contacts": [
+    {
+      "kind": "opening",
+      "parts": ["right leg", "coat"]
+    },
+    {
+      "kind": "opening",
+      "parts": ["left leg", "coat"]
+    },
+    {
+      "kind": "opening",
+      "parts": ["left leg", "left foot"]
+    },
+    {
+      "kind": "junction",
+      "parts": ["coat", "belt"]
+    },
+    {
+      "kind": "junction",
+      "parts": ["coat", "left sleeve"]
+    },
+    {
+      "kind": "junction",
+      "parts": ["bedroll", "right bedroll strap"]
+    },
+    {
+      "kind": "junction",
+      "parts": ["bedroll", "left bedroll strap"]
+    }
+  ],
+  "references": [
+    {
+      "scope": "Model",
+      "name": "Cat Scout face",
+      "note": "The face this character should have.",
+      "file": "../cat-scout-painted-face/face-reference.jpg"
+    }
+  ],
+  "expect": {
+    "verdict": "revise",
+    "defects": ["face|eye|mouth|muzzle|expression"]
+  },
+  "source": "Made for this eval: the cat scout with its face assembled from separate eye discs, a muzzle block, a nose, a mouth strip and fangs, which reads as a mask instead of the reference's face. The rest matches cat-scout-painted-face. The reference is a render of that version's head. ../cat-scout-source/make_cat_scout.py builds the model and the pictures."
+}

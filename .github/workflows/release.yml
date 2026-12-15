@@ -1,0 +1,137 @@
+# Pushing a vX.Y.Z tag releases CatKit: the tag is the version, and package.json's is not used.
+# Nothing is public until the checks, every package and the command are done.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Read the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - id: tag
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "${GITHUB_OUTPUT}"
+
+  check:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  packages:
+    name: Packages
+    needs: [version, check]
+    uses: ./.github/workflows/packages.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  # `pnpx github:tyrannyme/catkit#cli` runs what this builds in cli/.
+  command:
+    name: Command
+    needs: [version, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Set the version
+        run: npm pkg set "version=${VERSION}"
+
+      - name: Build and use it
+        run: .github/scripts/test-command.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: command
+          path: cli
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish
+    needs: [packages, command]
+    runs-on: ubuntu-24.04
+    # With reviewers set for this environment, it waits here: the packages can be looked at first.
+    environment: release
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - name: Attest the downloads
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: "packages/*"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mapfile -t files < <(find packages -type f)
+          names="$(printf '%s\n' "${files[@]##*/}" | sort)"
+          version="${GITHUB_REF_NAME#v}"
+          expected="$(sort <<END
+          CatKit-Setup.exe
+          CatKit-Setup.exe.blockmap
+          CatKit-linux-x64-${version}.zip
+          CatKit-win32-x64-${version}.zip
+          CatKit-x86_64.AppImage
+          latest-linux.yml
+          latest.yml
+          END
+          )"
+          diff <(echo "${expected}") <(echo "${names}")
+          # gh uploads to a draft and publishes it last, so no app sees half a release.
+          gh release create "${GITHUB_REF_NAME}" "${files[@]}" \
+            --title "CatKit ${version}" --generate-notes --verify-tag
+
+  cli:
+    name: Publish the command
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: command
+          path: cli
+
+      # The built command lives only on this branch, one commit on top of the tag.
+      - name: Push it to the cli branch
+        run: |
+          npm pkg set "version=${GITHUB_REF_NAME#v}"
+          # The bundle holds them, and pnpx would download them all.
+          npm pkg delete dependencies devDependencies
+          git add package.json
+          git add -f cli
+          # By whoever made the tagged commit.
+          git -c user.name="$(git log -1 --format=%an)" -c user.email="$(git log -1 --format=%ae)" \
+            commit -q -m "CatKit ${GITHUB_REF_NAME} command"
+          git push --force origin HEAD:refs/heads/cli

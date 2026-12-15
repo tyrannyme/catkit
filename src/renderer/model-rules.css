@@ -1,0 +1,137 @@
+.inspector-section > summary small.model-rules-summary.fail {
+  color: var(--destructive);
+}
+.inspector-section > summary small.model-rules-summary.warn {
+  color: var(--status-warn-ink);
+}
+.model-rules-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.model-rules-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+}
+.model-rules-list svg {
+  flex: none;
+  margin-top: 1px;
+}
+.model-rules-list li.pass svg {
+  color: var(--muted-foreground);
+}
+.model-rules-list li.warn svg {
+  color: var(--status-warn-ink);
+}
+.model-rules-list li.fail svg,
+.model-rules-list li.fail strong {
+  color: var(--destructive);
+}
+.model-rules-list div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.model-rules-list strong {
+  font-weight: 500;
+}
+.model-rules-list span {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* Budgets as meters, rules as one chip when they all pass, the turnaround at full width. */
+.model-checks {
+  display: grid;
+  gap: 10px;
+}
+.model-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+}
+.model-meter {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.model-meter > span:first-child {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+.model-meter strong {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.model-meter strong.model-meter-size {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+.model-meter small {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+}
+.model-meter-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.model-meter-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--status-ready);
+}
+.model-meter.over .model-meter-bar i {
+  background: var(--destructive);
+}
+.model-meter.over strong {
+  color: var(--destructive);
+}
+.model-rules-chip {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text-xs);
+}
+.model-rules-chip.pass {
+  border-color: color-mix(in srgb, var(--status-ready) 30%, var(--background));
+  color: var(--status-ready-ink);
+  background: color-mix(in srgb, var(--status-ready) 8%, var(--background));
+}
+.model-rules-chip.warn {
+  color: var(--status-warn-ink);
+}
+.model-rules-chip.fail {
+  color: var(--destructive);
+}
+.model-rules-chip:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.model-checks .chat-attachment-preview {
+  width: 100%;
+}
+.model-checks .chat-attachment-preview img {
+  max-height: 320px;
+}

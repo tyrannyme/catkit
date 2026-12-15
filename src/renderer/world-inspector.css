@@ -1,0 +1,170 @@
+.environment-moods button:has(.mood-swatch) {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 4px 4px 6px;
+}
+.mood-swatch {
+  position: relative;
+  width: 100%;
+  height: 26px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.mood-sun {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.3);
+  transform: translate(-50%, -50%);
+}
+.sun-controls {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.sun-sliders {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+.sun-dial {
+  display: grid;
+  gap: 4px;
+}
+.sun-dial svg {
+  display: block;
+  width: 124px;
+  height: 124px;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 50%;
+}
+.sun-dial svg:active {
+  cursor: grabbing;
+}
+.sun-dial svg:focus {
+  outline: none;
+}
+.sun-dial svg:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.sun-dial-face {
+  stroke: color-mix(in srgb, var(--foreground) 16%, transparent);
+  stroke-width: 0.02;
+}
+.sun-dial-ring,
+.sun-dial-axis {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 14%, transparent);
+  stroke-width: 0.012;
+}
+.sun-dial-ring {
+  stroke-dasharray: 0.04 0.04;
+}
+.sun-dial text {
+  fill: var(--muted-foreground);
+  font-size: 0.17px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  user-select: none;
+}
+.sun-dial-shadow {
+  stroke: rgb(20 24 30 / 0.3);
+  stroke-width: 0.13;
+  stroke-linecap: round;
+}
+.sun-dial-subject {
+  fill: var(--foreground);
+}
+.sun-dial-sun {
+  stroke: rgb(20 24 30 / 0.45);
+  stroke-width: 0.025;
+}
+.sun-dial p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-micro);
+  line-height: 1.3;
+  text-align: center;
+}
+.sky-preview {
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.hdri-choices button {
+  display: grid;
+  justify-items: stretch;
+  gap: 5px;
+  padding: 4px 4px 6px;
+}
+.hdri-tile {
+  position: relative;
+  display: grid;
+}
+.hdri-choices .hdri-tile .hdri-remove {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  place-items: center;
+  border-color: transparent;
+  color: var(--foreground);
+  background: var(--glass);
+  opacity: 0;
+}
+.hdri-tile:hover .hdri-remove,
+.hdri-choices .hdri-tile .hdri-remove:focus-visible {
+  opacity: 1;
+}
+.hdri-choices .hdri-tile .hdri-remove:hover {
+  color: var(--status-failed);
+  background: var(--glass);
+}
+.delete-models-what .hdri-swatch {
+  flex: none;
+  width: 96px;
+}
+.hdri-swatch {
+  display: block;
+  aspect-ratio: 2;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+}
+.hdri-swatch img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+.hdri-off {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--muted) 0 6px,
+    color-mix(in srgb, var(--muted) 60%, var(--background)) 6px 12px
+  );
+}
+.hdri-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hdri-sun {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hdri-facts {
+  font-variant-numeric: tabular-nums;
+}

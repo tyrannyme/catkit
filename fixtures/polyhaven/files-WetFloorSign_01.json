@@ -1,0 +1,91 @@
+{
+  "gltf": {
+    "4k": {
+      "gltf": {
+        "include": {
+          "textures/WetFloorSign_01_nor_gl_4k.jpg": {
+            "size": 657972,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/4k/WetFloorSign_01/WetFloorSign_01_nor_gl_4k.jpg",
+            "md5": "1e73f19e82e301456afd097f2368d7ea"
+          },
+          "textures/WetFloorSign_01_diff_4k.jpg": {
+            "size": 359927,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/4k/WetFloorSign_01/WetFloorSign_01_diff_4k.jpg",
+            "md5": "2e982f79dfe9417bdeb35ed7578eb35b"
+          },
+          "textures/WetFloorSign_01_arm_4k.jpg": {
+            "size": 1307208,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/4k/WetFloorSign_01/WetFloorSign_01_arm_4k.jpg",
+            "md5": "84bc099c166c7b87a825936cf8965e7a"
+          },
+          "WetFloorSign_01.bin": {
+            "size": 9496,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/WetFloorSign_01/WetFloorSign_01.bin",
+            "md5": "2a027a15ce3f42cbc2e9392361fd180b"
+          }
+        },
+        "size": 2688,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/WetFloorSign_01/WetFloorSign_01_4k.gltf",
+        "md5": "e028cb1e4b089342cc9b69585248297d"
+      }
+    },
+    "2k": {
+      "gltf": {
+        "include": {
+          "textures/WetFloorSign_01_nor_gl_2k.jpg": {
+            "size": 234546,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/WetFloorSign_01/WetFloorSign_01_nor_gl_2k.jpg",
+            "md5": "b38b4575c1e95e74a6a1fa9544ee57c0"
+          },
+          "textures/WetFloorSign_01_diff_2k.jpg": {
+            "size": 115837,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/WetFloorSign_01/WetFloorSign_01_diff_2k.jpg",
+            "md5": "cfe3f031a0ee80754338dfc41fd22912"
+          },
+          "textures/WetFloorSign_01_arm_2k.jpg": {
+            "size": 408113,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/WetFloorSign_01/WetFloorSign_01_arm_2k.jpg",
+            "md5": "bf8c0ae45879a3d10c75b6473a55200a"
+          },
+          "WetFloorSign_01.bin": {
+            "size": 9496,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/WetFloorSign_01/WetFloorSign_01.bin",
+            "md5": "2a027a15ce3f42cbc2e9392361fd180b"
+          }
+        },
+        "size": 2688,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/WetFloorSign_01/WetFloorSign_01_2k.gltf",
+        "md5": "619ec550dec6370b9d06d4134e086dec"
+      }
+    },
+    "1k": {
+      "gltf": {
+        "include": {
+          "textures/WetFloorSign_01_arm_1k.jpg": {
+            "size": 126370,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WetFloorSign_01/WetFloorSign_01_arm_1k.jpg",
+            "md5": "a77d2ff7c1ecf95da1830d8ec94efebb"
+          },
+          "textures/WetFloorSign_01_nor_gl_1k.jpg": {
+            "size": 88138,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WetFloorSign_01/WetFloorSign_01_nor_gl_1k.jpg",
+            "md5": "ee729a65845b94147710d554ffa46b5f"
+          },
+          "textures/WetFloorSign_01_diff_1k.jpg": {
+            "size": 39755,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WetFloorSign_01/WetFloorSign_01_diff_1k.jpg",
+            "md5": "831604f9f4bacc1308c4cbe4e05e575d"
+          },
+          "WetFloorSign_01.bin": {
+            "size": 9496,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/WetFloorSign_01/WetFloorSign_01.bin",
+            "md5": "2a027a15ce3f42cbc2e9392361fd180b"
+          }
+        },
+        "size": 2688,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/WetFloorSign_01/WetFloorSign_01_1k.gltf",
+        "md5": "d69f7dfcdf087109e5b6269bbd4b2277"
+      }
+    }
+  }
+}

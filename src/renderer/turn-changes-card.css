@@ -1,0 +1,139 @@
+/* What an agent turn changed, under its reply, in line with the reply's text. */
+.turn-changes {
+  margin: -6px 0 18px 35px;
+  padding: 8px 10px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-xs);
+}
+.turn-changes-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-s);
+}
+.turn-changes-title {
+  color: var(--muted-foreground);
+}
+.turn-changes-spend {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.turn-changes-header .small-button {
+  flex: none;
+}
+.turn-changes-title + .small-button {
+  margin-left: auto;
+}
+.turn-changes-list {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.turn-change,
+.turn-change-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+}
+.turn-change-open {
+  flex: 1;
+  margin: 0 -4px;
+  padding: 0 4px;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  cursor: pointer;
+}
+.turn-change-open:hover {
+  background: var(--muted);
+}
+.turn-change-open:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.turn-change .model-thumbnail,
+.turn-change-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+.turn-change .model-thumbnail {
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+.turn-change-icon {
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.turn-change-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The name keeps its width first; the detail takes what is left and truncates. */
+.turn-change-detail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.turn-change-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+/* Undone: the rows say what went back, quietly. */
+.turn-changes.undone .turn-change-name {
+  color: var(--muted-foreground);
+}
+.turn-changes-more {
+  margin-top: 4px;
+  padding: 0;
+  color: var(--user-link);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+.turn-changes-skipped,
+.turn-changes-error {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+}
+.turn-changes-skipped {
+  color: var(--status-warn-ink);
+}
+.turn-changes-skipped svg {
+  flex: none;
+  margin-top: 1px;
+}
+.turn-changes-error {
+  color: var(--status-failed-ink);
+}

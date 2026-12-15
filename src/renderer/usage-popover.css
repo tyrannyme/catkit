@@ -1,0 +1,172 @@
+/* The chat header styles the trigger like its other actions. */
+.usage-trigger {
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.usage-ring circle {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2.5;
+}
+.usage-ring circle + circle {
+  stroke: var(--foreground);
+  stroke-linecap: round;
+}
+.usage-ring circle.full {
+  stroke: var(--status-warn);
+}
+
+.usage-popover {
+  width: 280px;
+  padding: 4px 14px;
+  font-size: var(--text-xs);
+}
+.usage-popover section {
+  padding: 10px 0;
+}
+.usage-popover section + section {
+  border-top: 1px solid var(--border);
+}
+.usage-row,
+.usage-popover li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-row strong {
+  font-weight: 600;
+}
+.usage-popover p {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.usage-meter {
+  position: relative;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+}
+.usage-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--foreground);
+}
+.usage-meter span.full {
+  background: var(--status-warn);
+}
+.usage-meter i {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--muted-foreground);
+}
+.usage-popover ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.usage-popover li > span:first-child {
+  display: grid;
+  min-width: 0;
+}
+.usage-popover small {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+
+/* Charts stay neutral: colour is reserved for status and for the user (DESIGN.md). */
+.usage-spark {
+  margin: 10px 0 0;
+}
+.usage-spark svg {
+  display: block;
+  overflow: visible;
+}
+.usage-spark polyline {
+  fill: none;
+  stroke: var(--foreground);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.usage-spark circle {
+  fill: var(--foreground);
+  stroke: var(--background);
+  stroke-width: 2;
+}
+.usage-spark-clear line,
+.usage-spark-cursor {
+  stroke: var(--border);
+  stroke-dasharray: 2 2;
+}
+.usage-spark-cursor {
+  stroke: var(--muted-foreground);
+}
+.usage-spark-clear text {
+  fill: var(--muted-foreground);
+  font-size: var(--text-micro);
+}
+.usage-spark figcaption {
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.usage-spend {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.usage-spend > span {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.usage-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.usage-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.usage-seg-0 {
+  --seg: oklch(0.32 0 0);
+}
+.usage-seg-1 {
+  --seg: oklch(0.55 0 0);
+}
+.usage-seg-2 {
+  --seg: oklch(0.7 0 0);
+}
+.usage-seg-images {
+  --seg: oklch(0.82 0 0);
+}
+.usage-seg-models3d {
+  --seg: oklch(0.9 0 0);
+}
+.usage-spend > span,
+.usage-swatch {
+  background: var(--seg);
+}
+.usage-spend > .estimate,
+.usage-swatch.estimate {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--seg) 0 3px,
+    color-mix(in srgb, var(--seg) 35%, var(--background)) 3px 6px
+  );
+}

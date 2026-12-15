@@ -1,0 +1,247 @@
+.pack-check-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(720px, 90vh);
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.18);
+}
+.pack-check-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 0;
+}
+.pack-check-header h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pack-check-header p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-md);
+}
+.pack-check-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: var(--text-md);
+}
+.pack-check-error {
+  color: var(--destructive);
+}
+.pack-check-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+/* One issue shared by several pieces, shown once with the pieces as thumbnails. */
+.pack-check-shared {
+  --tone: var(--status-warn);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--background));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--tone) 6%, var(--background));
+}
+.pack-check-shared.fail {
+  --tone: var(--status-failed);
+}
+.pack-check-shared > svg {
+  margin-top: 1px;
+  color: var(--tone);
+}
+.pack-check-shared p {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.pack-check-shared small {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pack-check-shared-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+.pack-check-skipped p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.pack-check-skipped .pack-check-shared-pieces {
+  margin-top: 6px;
+}
+.pack-check-thumb {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+.pack-check-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px 20px;
+}
+.pack-check-rules {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.pack-check-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.pack-check-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+.pack-check-table th {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.pack-check-table td {
+  padding: 8px;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pack-check-table tr + tr td {
+  border-top: 1px solid var(--border);
+}
+.pack-check-table td:first-child {
+  width: 100%;
+  white-space: normal;
+}
+.pack-check-piece {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.pack-check-piece strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pack-check-piece strong > svg {
+  flex: none;
+}
+.pack-check-table tr.pass .pack-check-piece strong > svg {
+  color: var(--status-ready-ink);
+}
+.pack-check-table tr.warn .pack-check-piece strong > svg {
+  color: var(--status-warn-ink);
+}
+.pack-check-table tr.fail .pack-check-piece strong > svg,
+.pack-check-table tr.fail .pack-check-piece span {
+  color: var(--destructive);
+}
+.pack-check-piece > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pack-check-piece strong {
+  font-weight: 600;
+}
+.pack-check-piece small,
+.pack-check-piece details {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+.pack-check-piece span {
+  line-height: 1.35;
+}
+.pack-check-piece details ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+.pack-check-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+.pack-check-counts {
+  display: flex;
+  gap: 6px;
+}
+.pack-check-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 999px;
+  color: var(--foreground);
+  background: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.pack-check-count.fail {
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+}
+.pack-check-count.warn {
+  color: var(--status-warn-ink);
+  background: color-mix(in srgb, var(--status-warn) 12%, transparent);
+}
+.pack-check-count.pass > svg {
+  color: var(--status-ready-ink);
+}
+.pack-check-passing {
+  display: grid;
+  gap: 8px;
+}
+.pack-check-passing > summary {
+  width: fit-content;
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: var(--text-xs);
+}
+.pack-check-clean {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--status-ready-ink);
+  font-size: var(--text-xs);
+}

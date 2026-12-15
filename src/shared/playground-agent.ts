@@ -1,0 +1,140 @@
+import { z } from "zod";
+import type { PlaygroundScene } from "./pack.ts";
+
+export const playgroundTimeoutMs = 25_000;
+/** How long a request may wait for the viewport while other conversations use it. */
+export const playgroundQueueMs = 4 * 60_000;
+export const playgroundMaxResponseBytes = 42 * 1024 * 1024;
+const vector = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+export const playgroundCameraSchema = z
+  .object({
+    type: z.literal("camera"),
+    position: vector.optional(),
+    target: vector.optional(),
+    projection: z.enum(["perspective", "orthographic"]).optional(),
+    fov: z.number().min(5).max(120).optional(),
+    viewHeight: z.number().positive().max(10_000).optional(),
+    frameObjectIds: z.array(z.string().uuid()).min(1).max(1000).optional(),
+    frameAll: z.boolean().optional(),
+    view: z.enum(["front", "back", "right", "left", "top", "bottom"]).optional(),
+  })
+  .strict();
+export const playgroundCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("inspect") }).strict(),
+  z
+    .object({
+      type: z.literal("ground"),
+      objectIds: z.array(z.string().uuid()).min(1).max(1000).optional(),
+    })
+    .strict(),
+  playgroundCameraSchema,
+  z
+    .object({
+      type: z.literal("capture"),
+      width: z.number().int().min(64).max(4096),
+      height: z.number().int().min(64).max(4096),
+    })
+    .strict(),
+]);
+export const sceneInputSchema = z
+  .object({
+    packId: z.string().uuid(),
+    sceneId: z.string().uuid(),
+    command: playgroundCommandSchema,
+    /** The conversation asking; absent from Claude Code, which has none. */
+    threadId: z.string().uuid().optional(),
+  })
+  .strict();
+/** Plays every clip of a model's version in the Model view. */
+export const modelClipsInputSchema = z
+  .object({
+    packId: z.string().uuid(),
+    modelId: z.string().uuid(),
+    command: z.object({ type: z.literal("play-clips"), revisionId: z.string().uuid() }).strict(),
+    threadId: z.string().uuid().optional(),
+  })
+  .strict();
+export const playgroundInputSchema = z.union([sceneInputSchema, modelClipsInputSchema]);
+export type PlaygroundCommand = z.infer<typeof playgroundCommandSchema>;
+export type PlaygroundInput = z.infer<typeof playgroundInputSchema>;
+export type PlaygroundRequest = PlaygroundInput & { requestId: string };
+export type PlaygroundVector = [number, number, number];
+export interface PlaygroundBounds {
+  min: PlaygroundVector;
+  max: PlaygroundVector;
+}
+export interface PlaygroundCamera {
+  position: PlaygroundVector;
+  target: PlaygroundVector;
+  projection: "perspective" | "orthographic";
+  fov: number;
+  viewHeight?: number;
+}
+export interface PlaygroundInspection {
+  packId: string;
+  sceneId: string;
+  scene: PlaygroundScene;
+  models: { id: string; name: string; selectedRevisionId: string | null }[];
+  captures: string[];
+  camera: PlaygroundCamera;
+  objects: {
+    id: string;
+    modelId: string;
+    hidden?: boolean;
+    bounds: PlaygroundBounds | null;
+    groundHeight?: number;
+  }[];
+  bounds: PlaygroundBounds | null;
+  width: number;
+  height: number;
+  /** The object the user selected last, when any. */
+  selectedObjectId: string | null;
+  /** Every object the user has selected. */
+  selectedObjectIds?: string[];
+}
+export interface PlaygroundCapture extends PlaygroundInspection {
+  base64: string;
+}
+/** One clip as the viewport played it. Distances are in metres, turns in degrees. */
+export interface ClipPlayback {
+  name: string;
+  seconds: number;
+  loop: boolean;
+  tracks: number;
+  /** Tracks naming parts the model does not have, which play nothing. */
+  unboundTracks: string[];
+  /** Furthest any part moved and turned from rest. */
+  move: number;
+  turn: number;
+  /** Lowest point reached, relative to the ground at rest. */
+  lowest: number;
+  /** Highest weight any expression reached, from 0 to 1. */
+  expression?: number;
+  /**
+   * For looping clips: how far the last pose is from the first, relative to the Root bone
+   * of a model with root motion.
+   */
+  loopGap?: { move: number; turn: number };
+  /** Root motion: how far the clip carries the Root bone from its first frame to its last, in metres. */
+  rootTravel?: number;
+  defects: string[];
+}
+/** Every clip played in the Model view, with one row of frames per clip and view in `base64`. */
+export interface ModelClipsResult {
+  packId: string;
+  modelId: string;
+  revisionId: string;
+  clips: ClipPlayback[];
+  framesPerClip: number;
+  /** The camera of each of a clip's rows, top to bottom. */
+  views: string[];
+  frameSize: number;
+  width: number;
+  height: number;
+  base64: string;
+}
+/** Every playground operation returns pixels from the resulting live view. */
+export type PlaygroundResult = PlaygroundCapture;
+export type PlaygroundReply =
+  | { ok: true; result: PlaygroundResult | ModelClipsResult }
+  | { ok: false; error: string };

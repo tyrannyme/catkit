@@ -1,0 +1,258 @@
+/* Spectrum dialogs (boards 08, 09, 12): gray-75 on a dim backdrop, 16px corners, 20px
+   heavy titles, pill actions at the bottom right. Settings and Releases share the
+   left-navigation layout. */
+.modal-backdrop,
+.ck-dialog-backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.ck-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+}
+.create-modal,
+.settings-modal,
+.ck-dialog {
+  color: var(--foreground);
+  background: var(--card);
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow:
+    0 16px 48px rgb(0 0 0 / 0.5),
+    0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.theme-light :is(.create-modal, .settings-modal, .ck-dialog) {
+  box-shadow:
+    0 16px 48px rgb(0 0 0 / 0.18),
+    0 0 0 1px rgb(0 0 0 / 0.06);
+}
+.create-modal {
+  padding: 28px;
+}
+.create-modal h2,
+.ck-dialog h2 {
+  color: var(--heading);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.create-modal input {
+  height: var(--control-m);
+  color: var(--foreground);
+  background: var(--gray-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.modal-icon {
+  display: none;
+}
+
+.settings-modal {
+  grid-template-columns: 200px minmax(0, 1fr);
+  width: min(840px, calc(100vw - 32px));
+  height: min(520px, 90vh);
+}
+.settings-nav {
+  gap: 2px;
+  padding: 24px 10px;
+  background: var(--gray-50);
+  border-right: 0;
+}
+.settings-nav h2 {
+  margin: 0 8px 18px;
+  color: var(--heading);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.settings-nav button {
+  min-height: var(--control-m);
+  border-radius: var(--radius-md);
+  color: var(--foreground);
+}
+.settings-nav button:hover {
+  background: var(--gray-100);
+}
+.settings-nav button[aria-current="page"] {
+  color: var(--heading);
+  background: var(--gray-200);
+  box-shadow: none;
+}
+.settings-page {
+  position: relative;
+  padding: 26px 28px;
+}
+.settings-page h3 {
+  color: var(--heading);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+}
+.settings-connections {
+  border: 0;
+  border-radius: 0;
+}
+.settings-connections li {
+  padding: 12px 0;
+}
+.settings-connections li + li {
+  border-top: 1px solid var(--border);
+}
+.settings-connections li > .settings-connection-logo {
+  background: var(--gray-200);
+  border: 0;
+}
+.settings-connection-logo img {
+  filter: invert(0.85);
+}
+.theme-light .settings-connection-logo img {
+  filter: none;
+}
+.settings-connection-heading > span {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.settings-themes {
+  display: flex;
+  gap: 16px;
+}
+.settings-theme {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  color: var(--foreground);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-md);
+  text-align: left;
+}
+.settings-theme-preview {
+  display: grid;
+  grid-template-columns: 18px 1fr 40px;
+  gap: 4px;
+  width: 168px;
+  height: 104px;
+  padding: 6px;
+  background: var(--gray-25);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.settings-theme-preview span {
+  border-radius: var(--radius-sm);
+  background: var(--gray-75);
+}
+.settings-theme-preview span:nth-child(2) {
+  background: var(--gray-200);
+}
+.settings-theme[aria-checked="true"] .settings-theme-preview {
+  box-shadow: 0 0 0 2px var(--user-accent);
+}
+
+/* Destructive alert. */
+.ck-dialog {
+  position: fixed;
+  z-index: 150;
+  top: 50%;
+  left: 50%;
+  width: min(480px, calc(100vw - 32px));
+  padding: 26px 28px 24px;
+  translate: -50% -50%;
+  outline: 0;
+  transition:
+    opacity 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
+}
+.ck-dialog[data-starting-style],
+.ck-dialog[data-ending-style] {
+  opacity: 0;
+  scale: 0.97;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ck-dialog[data-starting-style],
+  .ck-dialog[data-ending-style] {
+    scale: 1;
+  }
+}
+.ck-alert-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.ck-alert-heading h2 {
+  margin: 0;
+  color: var(--heading);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.ck-alert-icon {
+  flex: none;
+  color: var(--status-failed-ink);
+}
+.ck-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+.negative-button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.delete-models-what {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.delete-models-what p {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+.delete-models-thumbs {
+  display: flex;
+  flex: none;
+}
+.delete-models-thumbs .model-thumbnail {
+  width: 64px;
+  height: 64px;
+  background: var(--tile);
+  border-radius: var(--radius-md);
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+.delete-models-thumbs .model-thumbnail + .model-thumbnail {
+  margin-left: -36px;
+  box-shadow: -2px 0 0 var(--card);
+}
+.delete-models-names {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.delete-models-usage {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.delete-models-usage .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--status-warn-ink);
+}
+.delete-models-usage p {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+.delete-models-note {
+  margin: 14px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}

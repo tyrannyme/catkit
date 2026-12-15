@@ -1,0 +1,58 @@
+# Scenes and releases: models together, the store ZIP, exports and backups
+
+## Scenes
+
+A pack starts with one scene. Put the models in it as soon as there are a few: a picture of them
+together shows sizes, colours and styles that don't match.
+
+- `arrange_playground { additions: [{"modelId":"Crate","position":[0,0,0]},{"modelId":"Shelf","position":[1.5,0,0]}] }`
+  places models, as many as you like at once. It also moves, groups, aligns and lights them, and
+  adds ground and water. Scenes are Y-up, in metres, with rotations in radians, unlike Blender.
+  To lay a scene out anew, send `clear: true` with the new `additions`; its light and ground stay.
+- `ground_playground` stands things on what is below them, and `set_playground_camera { frameAll: true }`
+  puts everything in view.
+- `capture_playground` takes the picture and saves it in the pack, and in a file with `to`. It also
+  traces the light, which the quick looks of the other calls leave out.
+- `manage_playground_scene` makes more scenes, or copies one.
+
+An installed Chrome, Edge or Chromium draws scenes, clips and the release's pictures, without a
+window; nobody has to open CatKit. With no browser those calls fail with `renderer_unavailable`
+and say what to install; building, reviewing and exporting models that don't move work without one.
+A result whose `pictures` says it was drawn without a GPU has true shapes, colours and framing in
+a plain light. Don't judge or tune the lighting by it.
+
+## The release
+
+`prepare_release` says what blocks a release, each with what fixes it: models that aren't ready, a
+missing license, no showcase scene. Work through it, then check again. It also shows what the ZIP
+will hold, so look before you build: the license, which scene is the showcase, and the shape each
+model collides as in Godot. Warnings don't block a release.
+
+`prepare_release { godot: true }` loads every finished model in a headless Godot and measures it
+there: its size, where it stands, its materials, its collision shape and its clips. Run it before a
+release whenever `doctor` finds Godot, instead of writing a test of your own. `godot.failing` names
+what came out different, and why.
+
+- `update_pack` sets the license, the showcase scene, and `releaseNotes`, your own text at the top
+  of the README. `CC0-1.0`, `CC-BY-4.0` and `CC-BY-SA-4.0` ship with their full text; give the
+  whole text of any other license.
+- `edit_model { modelId, collision: "none" }` changes a shape that doesn't fit, such as none for a
+  decal, or `box`, `convex` or `trimesh`.
+- A model used only as scenery doesn't ship: `edit_model { modelId, role: "scene-support" }`.
+- `build_release` writes the ZIP: every model as GLB, Blend and FBX, with previews, the
+  license, and the showcase scene with a picture of it. `wip: true` makes a draft of an unfinished pack. It never replaces a file unless you say
+  `overwrite: true`.
+
+## Files
+
+- `export_models` writes models as GLB, Blend, FBX or VOX to a folder. `Market stall` becomes
+  `market-stall.glb`: lower case with hyphens, the same names the release has. Only Latin letters
+  and digits stay, so a name in another script exports as `model.glb`, and the release check flags
+  it: planning returns that name as `exportsAs`. Give the model a Latin name, or export it alone to
+  a file you name in `to`.
+- An FBX carries shapes, names, clips and each material's colour, transparency, glow and normal map.
+  It has no place for roughness and metal maps, and `leftOut` names the materials that had them.
+  Use the GLB where you can.
+- `import_models` brings in GLB, FBX, VOX and Blend files.
+- `backup_pack` saves a whole pack with every version in one file, which can be many times the size
+  of a release. `restore_pack` adds it as a new pack next to the ones there are.

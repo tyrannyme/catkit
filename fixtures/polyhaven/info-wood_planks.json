@@ -1,0 +1,44 @@
+{
+  "name": "Wood Planks",
+  "categories": ["floor", "wood", "raw wood", "man made"],
+  "type": 1,
+  "tags": [
+    "rough",
+    "weathered",
+    "old",
+    "discolored",
+    "wood",
+    "floor",
+    "wooden planks",
+    "wooden flooring ",
+    "planks",
+    "plank",
+    "grain",
+    "aged",
+    "worn",
+    "scratched",
+    "wooden",
+    "timber"
+  ],
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "info": null,
+  "dimensions": [1499.999761581421, 1499.999761581421],
+  "date_published": 1700697600,
+  "staging": null,
+  "sponsors": ["78546118"],
+  "max_resolution": [8192, 8192],
+  "files_hash": "1742bf4a727e0443e7ca3fc67b01f68ff45a2ec2",
+  "description": "Free 8K wood texture of weathered, aged planks with warm brown tones, visible grain, scratches, gaps and a worn, slightly discolored timber surface.",
+  "category_id": "30ac2613-5076-5364-b4da-130117ad592d",
+  "category": "Wood/Boards & Planks/Weathered Planks",
+  "attributes": {
+    "surface_use": "floor",
+    "condition": ["weathered", "worn"],
+    "origin": "man_made"
+  },
+  "img_version": "da0c3e1b",
+  "download_count": 136670,
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/wood_planks.png?width=256&height=256&format=webp&v=da0c3e1b"
+}

@@ -1,0 +1,36 @@
+{
+  "query": "wooden planks",
+  "type": "textures",
+  "model": "qwen3-0.6b/v1",
+  "minScore": 0.35,
+  "hybrid": true,
+  "total": 730,
+  "considered": 869,
+  "keywordMatches": 81,
+  "results": [
+    {
+      "slug": "wooden_planks",
+      "score": 0.7072
+    },
+    {
+      "slug": "wooden_floor_02",
+      "score": 0.6985
+    },
+    {
+      "slug": "oak_wood_planks",
+      "score": 0.7039
+    },
+    {
+      "slug": "blue_painted_planks",
+      "score": 0.6868
+    },
+    {
+      "slug": "stair_planks",
+      "score": 0.6811
+    },
+    {
+      "slug": "dark_wooden_planks",
+      "score": 0.6845
+    }
+  ]
+}

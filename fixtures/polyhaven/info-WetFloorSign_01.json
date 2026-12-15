@@ -1,0 +1,33 @@
+{
+  "date_published": 1585605600,
+  "name": "Wet Floor Sign 01",
+  "old_id": 38,
+  "categories": ["props", "industrial", "office"],
+  "type": 2,
+  "authors": { "Fran Calvente": "All" },
+  "tags": [
+    "prop",
+    "plastic",
+    "sign",
+    "safety",
+    "caution",
+    "warning",
+    "yellow",
+    "hazard",
+    "slippery",
+    "slippery when wet",
+    "utility"
+  ],
+  "max_resolution": [4096, 4096],
+  "polycount": 228,
+  "texel_density": 3444.6741905680797,
+  "dimensions": [300.0548481941223, 358.5093021392822, 629.5440040994436],
+  "files_hash": "79eb7de75bfe5924b67412f11e3e63c8abb82593",
+  "description": "Free 4K model of a yellow plastic A-frame wet floor sign with molded handle, bold \"CAUTION / WET FLOOR\" icon and worn scuffs and grime for realistic detail.",
+  "category_id": "3963d5ba-698d-5cd6-8072-77872c2388d8",
+  "category": "Industrial & Infrastructure/Traffic & Safety/Signs",
+  "attributes": { "condition": ["worn"], "material": ["plastic"] },
+  "img_version": "5e5e6332",
+  "download_count": 32425,
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/WetFloorSign_01.png?width=256&height=256&format=webp&v=5e5e6332"
+}

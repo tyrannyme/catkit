@@ -1,0 +1,194 @@
+{
+  "wood_planks": {
+    "name": "Wood Planks",
+    "categories": ["floor", "wood", "raw wood", "man made"],
+    "type": 1,
+    "tags": [
+      "rough",
+      "weathered",
+      "old",
+      "discolored",
+      "wood",
+      "floor",
+      "wooden planks",
+      "wooden flooring ",
+      "planks",
+      "plank",
+      "grain",
+      "aged",
+      "worn",
+      "scratched",
+      "wooden",
+      "timber"
+    ],
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "info": null,
+    "dimensions": [1499.999761581421, 1499.999761581421],
+    "date_published": 1700697600,
+    "sponsors": ["78546118"],
+    "max_resolution": [8192, 8192],
+    "files_hash": "1742bf4a727e0443e7ca3fc67b01f68ff45a2ec2",
+    "description": "Free 8K wood texture of weathered, aged planks with warm brown tones, visible grain, scratches, gaps and a worn, slightly discolored timber surface.",
+    "category_id": "30ac2613-5076-5364-b4da-130117ad592d",
+    "category": "Wood/Boards & Planks/Weathered Planks",
+    "attributes": {
+      "surface_use": "floor",
+      "condition": ["weathered", "worn"],
+      "origin": "man_made"
+    },
+    "img_version": "da0c3e1b",
+    "download_count": 136669,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/wood_planks.png?width=256&height=256&format=webp&v=da0c3e1b"
+  },
+  "oak_wood_planks": {
+    "type": 1,
+    "name": "Oak Wood Planks",
+    "tags": [
+      "wood",
+      "planks",
+      "oak",
+      "wooden floor",
+      "wooden flooring ",
+      "wooden planks",
+      "varnished",
+      "timber",
+      "plank",
+      "coated"
+    ],
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "max_resolution": [8192, 8192],
+    "dimensions": [1200.0000476837158, 1200.0000476837158],
+    "files_hash": "3d6efc312fcf1704fba7b78c1aa0ffb7159ada22",
+    "description": "Free 8K texture of varnished oak wood planks with warm grain, subtle gloss and seamless joins - ideal for realistic wooden flooring, furniture, and interior scenes.",
+    "category_id": "a7bb33c4-8575-586e-a502-7094517b10c5",
+    "category": "Wood/Boards & Planks/Finished & Varnished",
+    "attributes": {
+      "surface_use": "floor",
+      "origin": "man_made",
+      "condition": ["clean"]
+    },
+    "date_published": 1786448942,
+    "categories": ["wood"],
+    "vault": "wood",
+    "img_version": "79953a74",
+    "download_count": 18537,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/oak_wood_planks.png?width=256&height=256&format=webp&v=79953a74"
+  },
+  "wooden_planks": {
+    "name": "Wooden Planks",
+    "categories": ["wood", "raw wood", "outdoor"],
+    "type": 1,
+    "tags": ["cracked", "flat", "even", "wooden", "wood", "old", "worn", "dry"],
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Charlotte Baglioni": "Photography"
+    },
+    "dimensions": [2000, 2000],
+    "date_published": 1659398400,
+    "sponsors": ["59361351"],
+    "max_resolution": [8192, 8192],
+    "files_hash": "3bd84dff0e4cc93dd451fa92de3ddaa553a80e3e",
+    "description": "Free 8K texture of dry, worn wooden planks, even flat boards with subtle cracks, knots and narrow gaps, showing a soft, matte wood grain.",
+    "category_id": "30ac2613-5076-5364-b4da-130117ad592d",
+    "category": "Wood/Boards & Planks/Weathered Planks",
+    "attributes": {
+      "surface_use": "floor",
+      "condition": ["weathered", "worn", "cracked"],
+      "origin": "man_made",
+      "setting": "outdoor"
+    },
+    "img_version": "18d4f9f0",
+    "download_count": 118425,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/wooden_planks.png?width=256&height=256&format=webp&v=18d4f9f0"
+  },
+  "mossy_cobblestone": {
+    "type": 1,
+    "tags": [
+      "weathered",
+      "stone",
+      "earthy",
+      "moss",
+      "cobblestone",
+      "walkway",
+      "stonework",
+      "outdoor flooring",
+      "pathway"
+    ],
+    "date_published": 1687564800,
+    "name": "Mossy Cobblestone",
+    "authors": {
+      "S\u01a1n Nguy\u1ec5n": "All"
+    },
+    "info": null,
+    "dimensions": [2000, 2000],
+    "categories": ["floor", "outdoor", "man made", "cobblestone"],
+    "max_resolution": [8192, 8192],
+    "files_hash": "2653c16e98cf832106d334c38812cd8387844aae",
+    "description": "Free 8K texture of weathered cobblestone: irregular, worn stone blocks with earthy tones, rough surfaces and vivid green moss filling the joints and crevices.",
+    "attributes": {
+      "surface_use": "paving",
+      "condition": ["weathered", "mossy", "worn"],
+      "origin": "man_made",
+      "setting": "outdoor"
+    },
+    "category_id": "5aa99c3f-7783-51e3-90d1-2c496368ad24",
+    "category": "Stone/Cobblestone & Paving/Cut Setts & Pavers",
+    "img_version": "e93cd626",
+    "download_count": 33402,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/mossy_cobblestone.png?width=256&height=256&format=webp&v=e93cd626"
+  },
+  "brown_planks_03": {
+    "type": 1,
+    "tags": ["planks", "untreated", "boat", "costal", "dry", "old", "withered"],
+    "date_published": 1529651692,
+    "name": "Brown Planks 03",
+    "categories": ["wood", "man made", "indoor", "outdoor", "clean", "wall"],
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions": [1000, 1000],
+    "max_resolution": [8192, 8192],
+    "files_hash": "dc9ddbd1646f29747e9571f5bf7abd7a28975a80",
+    "description": "Free 8K texture: weathered brown planks with dry, untreated surface, narrow seams, subtle grain and coastal-aged withered patina.",
+    "category_id": "30ac2613-5076-5364-b4da-130117ad592d",
+    "category": "Wood/Boards & Planks/Weathered Planks",
+    "attributes": {
+      "surface_use": "wall",
+      "condition": ["weathered"],
+      "origin": "man_made",
+      "setting": "either"
+    },
+    "img_version": "381b1765",
+    "download_count": 157757,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/brown_planks_03.png?width=256&height=256&format=webp&v=381b1765"
+  },
+  "blue_painted_planks": {
+    "type": 1,
+    "tags": ["planks", "painted", "house", "wooden", "peeling"],
+    "date_published": 1532063966,
+    "name": "Blue Painted Planks",
+    "categories": ["wood", "wall", "man made", "dirty"],
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions": [1000, 1000],
+    "max_resolution": [8192, 8192],
+    "files_hash": "fccf84d698f324f14855fa76ffe42707316a4ef2",
+    "description": "Free 8K texture of weathered blue painted wooden planks with flaking paint, exposed grain, cracks and dirt.",
+    "category_id": "26eb2cbb-558a-5357-ae3f-9519f081f247",
+    "category": "Wood/Boards & Planks/Painted Planks",
+    "attributes": {
+      "surface_use": "wall",
+      "condition": ["painted", "weathered", "damaged"],
+      "origin": "man_made",
+      "setting": "outdoor"
+    },
+    "img_version": "063cb6b4",
+    "download_count": 61438,
+    "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/blue_painted_planks.png?width=256&height=256&format=webp&v=063cb6b4"
+  }
+}

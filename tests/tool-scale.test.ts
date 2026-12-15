@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { toolOutput } from "eve/tools";
+import { defineTool, maxToolResultChars, modelOutputChars } from "../agent/lib/define-tool.ts";
+import arrangePlayground, { arrangementSchema } from "../agent/tools/arrange_playground.ts";
+import { inspectionReport } from "../agent/tools/blender_inspect_model.ts";
+import editModel from "../agent/tools/edit_model.ts";
+import listModels from "../agent/tools/list_models.ts";
+import packContext from "../agent/tools/pack_context.ts";
+import prepareRelease from "../agent/tools/prepare_release.ts";
+import { z } from "zod";
+import {
+  addModels,
+  addReference,
+  addRevision,
+  createPack,
+  getPack,
+  savePackModule,
+  saveWorkCheckpoint,
+  setScene,
+} from "../src/main/store.ts";
+
+const run = async (tool: { execute?: unknown }, input: object) =>
+  (tool.execute as (input: object, ctx: never) => Promise<unknown>)(input, {} as never);
+
+test("a result over the cap is withheld with a message, images aside", async () => {
+  const big = "x".repeat(maxToolResultChars + 1);
+  const plain = defineTool({
+    description: "Returns what it is given.",
+    inputSchema: z.object({ text: z.string() }),
+    execute: ({ text }) => ({ text }),
+  });
+  assert.deepEqual(await run(plain, { text: "small" }), { text: "small" });
+  await assert.rejects(
+    run(plain, { text: big }),
+    /CatKit withheld this result: it was 100,0\d\d characters/,
+  );
+
+  const shown = defineTool({
+    description: "Shows an image with its text.",
+    inputSchema: z.object({ text: z.string() }),
+    execute: ({ text }) => ({ text }),
+    toModelOutput: ({ text }: { text: string }) =>
+      toolOutput.content([
+        { type: "text", text },
+        // Image data doesn't count: its cost is its pixels.
+        { type: "file", data: { type: "data", data: big }, mediaType: "image/png" },
+      ]),
+  });
+  const toModel = (shown as unknown as { toModelOutput: (output: unknown) => Promise<never> })
+    .toModelOutput;
+  const small = await toModel({ text: "fine" });
+  assert.equal(modelOutputChars(small), 4);
+  const withheld = (await toModel({ text: big })) as { type: string; value: string };
+  assert.equal(withheld.type, "text");
+  assert.match(withheld.value, /CatKit withheld this result/);
+});
+
+test("pack tools stay small on a pack with hundreds of everything", async (t) => {
+  const previous = process.env.CATKIT_DATA_DIR;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "catkit-tool-scale-"));
+  process.env.CATKIT_DATA_DIR = directory;
+  t.after(() => {
+    if (previous === undefined) delete process.env.CATKIT_DATA_DIR;
+    else process.env.CATKIT_DATA_DIR = previous;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  // Bigger than the largest real pack measured (362 models) on every axis that grew: 400 models, 120 modules,
+  // 80 references, a model revised 60 times and a 2,000-object scene.
+  const pack = createPack("Huge");
+  const brief =
+    "A chunky toy block with rounded edges, a clear silhouette and palette colours. ".repeat(8);
+  const models = addModels(
+    pack.id,
+    Array.from({ length: 400 }, (_, index) => ({
+      name: `Prop ${index}`,
+      brief,
+      folder: `Folder ${index % 20}/Sub ${index % 7}`,
+      tags: ["toy", "block", `set-${index % 9}`],
+    })),
+  );
+  const glb = fs.readFileSync(new URL("../fixtures/lantern.glb", import.meta.url));
+  const revised = models[0]!;
+  for (let index = 0; index < 60; index++)
+    addRevision(pack.id, revised.id, glb, "blender", `Pass ${index}: ${brief.slice(0, 100)}`, {
+      script: `# pass ${index}\nbox()\n`,
+    });
+  for (let index = 0; index < 120; index++)
+    savePackModule(
+      pack.id,
+      `kit_${index}`,
+      `"""Shared construction for kit ${index}: ${brief.slice(0, 140)}"""\n${"X = 1\n".repeat(200)}`,
+    );
+  const png = fs.readFileSync(
+    new URL("../fixtures/texture-paint-panel-annotated.png", import.meta.url),
+  );
+  for (let index = 0; index < 80; index++)
+    addReference(
+      pack.id,
+      `Concept ${index}`,
+      png.toString("base64"),
+      "image/png",
+      brief.slice(0, 300),
+    );
+  const scene = getPack(pack.id).scenes[0]!;
+  setScene(pack.id, {
+    ...scene,
+    objects: Array.from({ length: 2000 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      modelId: models[index % models.length]!.id,
+      position: [index % 50, 0, Math.floor(index / 50)],
+      rotation: [0, 0.5, 0],
+      scale: 1,
+      groupId: `group-${index % 150}`,
+    })),
+    groups: Array.from({ length: 150 }, (_, index) => ({
+      id: `group-${index}`,
+      name: `Group ${index}`,
+    })),
+  });
+
+  // The biggest checkpoint the schema takes, about 35K characters: the index carries it,
+  // detail reads don't.
+  const note = "Rebuild the stall roofs with the shared kit, then review each colourway. ";
+  const full = note.repeat(16).slice(0, 1200);
+  saveWorkCheckpoint(pack.id, {
+    objective: full,
+    completed: Array(12).fill(full),
+    next: Array(8).fill(full),
+    issues: Array(8).fill(full),
+  });
+
+  const none = { modelId: null, sceneId: null, module: null, query: null, includeFullStyle: null };
+  const reads: Record<string, object> = {
+    "pack_context index": { ...none },
+    "pack_context model": { ...none, modelId: revised.id },
+    "pack_context scene": { ...none, sceneId: scene.id },
+    "pack_context module": { ...none, module: "kit_3" },
+  };
+  const sizes: Record<string, number> = {};
+  for (const [name, input] of Object.entries(reads)) {
+    const read = (await run(packContext, { packId: pack.id, ...input })) as object;
+    sizes[name] = JSON.stringify(read).length;
+    assert.equal("workCheckpoint" in read, name === "pack_context index", name);
+  }
+  sizes.list_models = JSON.stringify(await run(listModels, { packId: pack.id })).length;
+  sizes.prepare_release = JSON.stringify(await run(prepareRelease, { packId: pack.id })).length;
+  sizes.edit_model = JSON.stringify(
+    await run(editModel, { packId: pack.id, modelId: revised.id, name: "Prop zero" }),
+  ).length;
+  // The heaviest writes: 1,000 new objects in five groups, then one copy landing
+  // in a group of a scene with 150 of them. Results used to list every new object
+  // whole and every group with all its members.
+  const arrange = async (input: object) => {
+    const result = await run(
+      arrangePlayground,
+      arrangementSchema.parse({ packId: pack.id, ...input }),
+    );
+    const toModel = (arrangePlayground as unknown as { toModelOutput: (output: unknown) => never })
+      .toModelOutput;
+    return modelOutputChars(await toModel(result));
+  };
+  sizes["arrange_playground 1,000 grouped"] = await arrange({
+    arrays: Array.from({ length: 5 }, (_, index) => ({
+      modelId: revised.id,
+      shape: "grid",
+      count: 200,
+      spacing: 1,
+      position: [index * 20, 0, -40],
+      group: `Block ${index}`,
+    })),
+  });
+  sizes["arrange_playground duplicate"] = await arrange({
+    duplicates: [{ objectId: getPack(pack.id).scenes[0]!.objects[0]!.id }],
+  });
+  // A plain view's report beside its image, on a model of 315 meshes; Blender isn't
+  // needed to shape it.
+  const meshes = Array.from({ length: 315 }, (_, index) => ({
+    name: `Market_Stall_Awning_Panel_${index}`,
+    vertices: 24 + index,
+    triangles: 12 + index,
+    polygons: 6 + index,
+    uvLayers: ["UVMap", "Paint"],
+    materials: ["Canvas", "Wood", "Rope"],
+    scale: [1, 1, 1],
+    negativeScale: false,
+  }));
+  sizes["blender_inspect_model perspective"] = JSON.stringify(
+    inspectionReport("perspective", {
+      coordinateSystem: "Z-up",
+      meshCount: meshes.length,
+      vertices: 50_000,
+      triangles: 60_000,
+      bounds: { min: [0, 0, 0], max: [4, 3, 3], size: [4, 3, 3] },
+      objects: meshes,
+      materials: ["Canvas", "Wood", "Rope"].map((name) => ({
+        name,
+        usesNodes: true,
+        nodeTypes: ["BSDF_PRINCIPLED", "TEX_IMAGE"],
+        images: [`${name}.png`],
+      })),
+      warnings: [],
+    }),
+  ).length;
+  t.diagnostic(JSON.stringify(sizes));
+  // Each well under the cap, so the cap only ever catches a bug.
+  for (const [name, size] of Object.entries(sizes))
+    assert.ok(size < maxToolResultChars * 0.8, `${name} returned ${size} characters`);
+});

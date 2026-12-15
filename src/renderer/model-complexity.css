@@ -1,0 +1,95 @@
+.model-complexity-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.model-complexity-stats > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
+.model-complexity-stats strong {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.model-complexity-stats span,
+.model-complexity-stats small {
+  font-size: var(--text-micro);
+  color: var(--muted-foreground);
+}
+.model-complexity-note {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-micro);
+  line-height: 1.5;
+}
+.model-complexity-warning {
+  margin: 8px 0 0;
+  color: var(--destructive);
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+}
+.model-complexity-details {
+  margin-top: 10px;
+  font-size: var(--text-2xs);
+}
+.model-complexity-details summary {
+  cursor: pointer;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.model-complexity-details dl {
+  display: grid;
+  gap: 6px;
+  margin: 11px 0 0;
+}
+.model-complexity-details dl > div,
+.model-complexity-parts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.model-complexity-details dt {
+  color: var(--muted-foreground);
+}
+.model-complexity-details dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.model-complexity-parts {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+.model-complexity-parts h4 {
+  margin: 0 0 2px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.model-complexity-parts > div span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-complexity-parts > div strong {
+  flex: none;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.model-complexity-parts button {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  color: var(--foreground);
+  background: transparent;
+  font-size: var(--text-2xs);
+  text-decoration: underline;
+  cursor: pointer;
+}

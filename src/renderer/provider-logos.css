@@ -1,0 +1,7 @@
+/* Black glyphs, but for Claude's orange. */
+.provider-logo:not(.provider-anthropic) {
+  filter: invert(0.8);
+}
+.theme-light .provider-logo {
+  filter: none;
+}

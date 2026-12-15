@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "sha256": "8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809",
+  "archive_bytes": 1207174485,
+  "unpacked_bytes": 2081673438,
+  "packs": 160,
+  "assets": 8543,
+  "parts": [
+    {
+      "file": "library.tar.gz.part000",
+      "bytes": 134217728,
+      "sha256": "b6b00357c29130f522ce32e9405dd886e2792b40e2c9f8555105fabb031ec964",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part000"
+    },
+    {
+      "file": "library.tar.gz.part001",
+      "bytes": 134217728,
+      "sha256": "d19ff8b8b5c86e9978479cc11c2aed93025066c8b79de5cfb9894a2614b19435",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part001"
+    },
+    {
+      "file": "library.tar.gz.part002",
+      "bytes": 134217728,
+      "sha256": "d68519166d3d226fe5ec887b207756c53ab8243fcd594dfe413d647019054072",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part002"
+    },
+    {
+      "file": "library.tar.gz.part003",
+      "bytes": 134217728,
+      "sha256": "06f0886ebf49876053979f74533d1cbff1e221f596b88dba3943d3e4e5cc7c90",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part003"
+    },
+    {
+      "file": "library.tar.gz.part004",
+      "bytes": 134217728,
+      "sha256": "41b1f57ca007ed911bd7a8736b7387c7ea9570a04d625f02d5e3ca4fd69dca9a",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part004"
+    },
+    {
+      "file": "library.tar.gz.part005",
+      "bytes": 134217728,
+      "sha256": "a80c3195dac85b7154ea2faf066f620f18b68daa5fdb0679ed1812688c00854b",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part005"
+    },
+    {
+      "file": "library.tar.gz.part006",
+      "bytes": 134217728,
+      "sha256": "052c5d2d74d0fda03392b2c0eaa75456cede0216de564c5c4d0bef0f167b90be",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part006"
+    },
+    {
+      "file": "library.tar.gz.part007",
+      "bytes": 134217728,
+      "sha256": "8bf21be0ab511dab661ed02e012db7bb43e61e4968c73eafb051ff59db4b1b22",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part007"
+    },
+    {
+      "file": "library.tar.gz.part008",
+      "bytes": 133432661,
+      "sha256": "44bbe19fddaaf7311bd9d1641c9b1a74a85a145c5f6603c64f654b25e8e231fb",
+      "url": "https://catkit-library.tyranny.me/8ccc5cd845de2ee299708ca00ff3eb89dd761ea215fe1ac4e40eaa49ccc4b809/library.tar.gz.part008"
+    }
+  ]
+}

@@ -1,0 +1,254 @@
+{
+  "Diffuse": {
+    "1k": {
+      "jpg": {
+        "size": 609525,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_diff_1k.jpg",
+        "md5": "922505c35c2d0dc6a44da7ac77757134"
+      },
+      "png": {
+        "size": 5272102,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_diff_1k.png",
+        "md5": "8308a169ed23e5912ef27eb5a54b1543"
+      },
+      "exr": {
+        "size": 1200177,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_diff_1k.exr",
+        "md5": "58df5781c4e6bcbbf3fdce7e3e82edf0"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 2387732,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_diff_2k.jpg",
+        "md5": "29f2d08d585433fb54034a0e8fa79adc"
+      },
+      "png": {
+        "size": 20036922,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_diff_2k.png",
+        "md5": "71c35fd74e5adb92819f9a1b5a97806f"
+      },
+      "exr": {
+        "size": 4543653,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_diff_2k.exr",
+        "md5": "10e1c4d51cd7fd378e48a733e1683ac6"
+      }
+    }
+  },
+  "nor_dx": {
+    "1k": {
+      "jpg": {
+        "size": 654880,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_nor_dx_1k.jpg",
+        "md5": "7e32e9d5f28f7e30b59ccee39fcad3b2"
+      },
+      "png": {
+        "size": 5879991,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_nor_dx_1k.png",
+        "md5": "53fef9d9fa1f0e6f57ef42cdbd7dc36e"
+      },
+      "exr": {
+        "size": 1577974,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_nor_dx_1k.exr",
+        "md5": "6eb414d42dd80cf7dafb39c738286441"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 2918887,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_nor_dx_2k.jpg",
+        "md5": "f8fc4829eadc871e4cdcd7376ef63ce3"
+      },
+      "png": {
+        "size": 23969387,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_nor_dx_2k.png",
+        "md5": "760a077e41c4b6555ecc51a2bb77ab56"
+      },
+      "exr": {
+        "size": 6804030,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_nor_dx_2k.exr",
+        "md5": "f88989f0fe2bd87e8df16e4e87f3bf1a"
+      }
+    }
+  },
+  "nor_gl": {
+    "1k": {
+      "jpg": {
+        "size": 652441,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_nor_gl_1k.jpg",
+        "md5": "98d2313130880f8ed7b87e843f6ba149"
+      },
+      "png": {
+        "size": 5880709,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_nor_gl_1k.png",
+        "md5": "5e1006892b116203e732984d0c0a09a4"
+      },
+      "exr": {
+        "size": 1581515,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_nor_gl_1k.exr",
+        "md5": "c14f0188b9f6fb31f6fb1fa0f00e267d"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 2906326,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_nor_gl_2k.jpg",
+        "md5": "61c0a752deaa8fda789a31e4fc1427d8"
+      },
+      "png": {
+        "size": 23969660,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_nor_gl_2k.png",
+        "md5": "4ab4d4467eed17ab3770a316cfd8210a"
+      },
+      "exr": {
+        "size": 6801271,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_nor_gl_2k.exr",
+        "md5": "4d610da4fb84e263fe2bd014254673de"
+      }
+    }
+  },
+  "arm": {
+    "1k": {
+      "jpg": {
+        "size": 383696,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_arm_1k.jpg",
+        "md5": "7188148704e0784171fa57332514ce25"
+      },
+      "png": {
+        "size": 3319382,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_arm_1k.png",
+        "md5": "7f770d8eca51bedfd723de8209c13fa4"
+      },
+      "exr": {
+        "size": 621953,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_arm_1k.exr",
+        "md5": "2c7f87ebc6bb35537c130da74e4ee8c1"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 1469083,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_arm_2k.jpg",
+        "md5": "11ca8e371e2ca87669f123e97e9289f8"
+      },
+      "png": {
+        "size": 11866223,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_arm_2k.png",
+        "md5": "2deb93e098af2c8485c47ee19be64ded"
+      },
+      "exr": {
+        "size": 2264423,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_arm_2k.exr",
+        "md5": "20e54084183548f293475b613b7b7fb2"
+      }
+    }
+  },
+  "AO": {
+    "1k": {
+      "jpg": {
+        "size": 351488,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_ao_1k.jpg",
+        "md5": "3afce7e3b5acea203f290d7caaf5d95e"
+      },
+      "png": {
+        "size": 1183380,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_ao_1k.png",
+        "md5": "c9a617d99249a96afd53229caa07b3a2"
+      },
+      "exr": {
+        "size": 817894,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_ao_1k.exr",
+        "md5": "2c1d1295828790150bbb28c7c5beb1c2"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 1404358,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_ao_2k.jpg",
+        "md5": "c507273c6dbf85892125043746bb2c1e"
+      },
+      "png": {
+        "size": 3580502,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_ao_2k.png",
+        "md5": "9231783b13d47509487b0f0a3b669600"
+      },
+      "exr": {
+        "size": 3164610,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_ao_2k.exr",
+        "md5": "2c585332723832a218116b2eee231149"
+      }
+    }
+  },
+  "Displacement": {
+    "1k": {
+      "jpg": {
+        "size": 215482,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_disp_1k.jpg",
+        "md5": "db8bc128fce047fdbf1a9e2b50fbc881"
+      },
+      "png": {
+        "size": 1501754,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_disp_1k.png",
+        "md5": "dac8132268b3fae4a7764337df0ec222"
+      },
+      "exr": {
+        "size": 587950,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_disp_1k.exr",
+        "md5": "f13a13b63a6b1885dd3e11cdd52b7ad5"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 678214,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_disp_2k.jpg",
+        "md5": "0e67464160204ce9a3336573c077ed52"
+      },
+      "png": {
+        "size": 5714809,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_disp_2k.png",
+        "md5": "be34616bdd1c45522cdd0ac03f4fc8d2"
+      },
+      "exr": {
+        "size": 2075496,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_disp_2k.exr",
+        "md5": "82a740017a9721677062f97f2afacc7e"
+      }
+    }
+  },
+  "Rough": {
+    "1k": {
+      "jpg": {
+        "size": 299757,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_rough_1k.jpg",
+        "md5": "69c9313315808cc9d858a648c2335fec"
+      },
+      "png": {
+        "size": 1622337,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks/wood_planks_rough_1k.png",
+        "md5": "1d46baf0758ea215e32d332bf4786ab5"
+      },
+      "exr": {
+        "size": 752470,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/wood_planks/wood_planks_rough_1k.exr",
+        "md5": "17ceb3003b55846f689d63513f6bebf9"
+      }
+    },
+    "2k": {
+      "jpg": {
+        "size": 1151798,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks/wood_planks_rough_2k.jpg",
+        "md5": "461754cb0181e562be384e2acc2fc8d2"
+      },
+      "png": {
+        "size": 6443347,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_planks/wood_planks_rough_2k.png",
+        "md5": "cb9df45cdf0ac0bb4f5ca1666cd99ebf"
+      },
+      "exr": {
+        "size": 2948175,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/exr/2k/wood_planks/wood_planks_rough_2k.exr",
+        "md5": "a6fa47ca9f9d99849fcc6c71c4155c8b"
+      }
+    }
+  }
+}

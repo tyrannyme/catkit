@@ -1,0 +1,59 @@
+# Scenes and the playground
+
+## Scene evidence
+
+`playground_context` lets the agent see the actual
+Three.js viewport and read loaded object bounds. A scene of more than 80 objects
+comes back as counts and bounds per model and group (`objectsByModel`, `groups`);
+`objectQuery` (part of a model or group name) or `objectIds` lists those objects'
+transforms, bounds and colour slots, up to 150: a 494-object scene read whole is about
+70K tokens. `arrange_playground` applies
+batched additions, duplicates, transforms, per-copy colours and environment changes,
+and `clear: true` empties the scene first;
+`set_playground_camera` aims or frames the camera and saves its target, projection,
+and lens settings. `capture_playground` waits for models and transitions, renders
+at the requested resolution without editing helpers, and saves a PNG to the pack.
+Camera changes, inspection, and capture return image pixels to the agent; `read_capture`
+reopens a saved image. Inspection images do not fill the capture gallery.
+The studio draws these pictures while it is open, over an authenticated loopback bridge on
+a free port saved in the data folder's `ports.json`. For the `catkit` command and MCP
+clients a [headless browser](headless-renderer.md) draws them when it is closed. Blender
+isn't involved either way.
+
+`arrange_playground` also controls terrain, water, sky and lighting, depth of
+field, bloom, color grading and particles. Terrain can be flat or shaped;
+`ground_playground` places standing objects on its surface. Environment overrides
+merge; `environment: null` resets them and `terrain: null` removes the base.
+Choosing a backdrop or lighting preset clears the corresponding overrides.
+Presets are starting points: the saved capture is the evidence for composition,
+color, depth and atmosphere.
+
+## Annotating a view
+
+**Annotate** freezes the Playground or Model view so you can mark what to change:
+rectangles (R), circles (C), arrows (A) and text notes (T), in red, yellow, blue
+or white. Hold Shift for a square or a round circle. After drawing a box, circle or
+arrow, a comment box asks what should change there; Enter saves the message as a
+tag beside the mark, and Skip, Escape or a click elsewhere leaves it without one.
+Ctrl Z removes the last mark; the X discards the annotation and returns to the live
+view. The next chat message attaches the marked-up view, and can be sent without
+text.
+
+The image is saved in the pack's `annotations/` folder, linked in the message and
+kept out of the Captures tray; backups include it. The agent also receives each
+mark's position, its message and, for boxes, circles and arrows, the scene instances or model
+parts under it, found by ray casting while the view is unchanged. A scene
+annotation also carries its camera so the agent can return to that viewpoint.
+
+## Viewport controls
+
+- The inspector folds to an icon rail at the left edge. **[** or the rail's toggle opens and folds it; the rail's tabs choose Playground, Model or Pack, and choosing the open view again folds it. It remembers its state and starts folded below 1440px wide windows.
+- Orbit with middle-mouse drag; pan with Shift–middle-mouse or right-mouse drag. Scroll or Ctrl–middle-mouse drag to zoom.
+- Left-click a scene object to select it; **Ctrl** or **Shift**-click adds an object to the selection or takes it away, and **Esc** clears it. Use the toolbar or **G**, **R**, **S** to choose the move, rotate, or proportional-scale gizmo, then drag a handle. Several selected objects share one gizmo at their centre and move, turn and scale as one piece. **Esc** or right-click cancels an active transform. Edits save on release.
+- Clicking an object in a group selects the whole group; clicking it again selects that object alone.
+- Toggle world/local axes in the toolbar. Hold **Ctrl** or enable the magnet to snap moves to 0.25 units, rotations to 15°, and scale to 0.1 steps.
+- Drag a model from the tray to see a translucent placement preview. Its base rests on the ground or the object under the pointer. Release to place and select it; hold **Ctrl** to snap placement. Leaving the viewport or cancelling the drag clears the preview.
+- **F**, **Numpad .**, or double-click frames the selection; **Home** frames everything. **Numpad 1 / 3 / 7** select front/right/top views; hold **Ctrl** for the opposite view. **Numpad 5** toggles perspective/orthographic. The view toolbar provides the same actions without a numpad. CatKit uses Y-up coordinates.
+- **Delete** removes the selected objects. **Ctrl Z / Ctrl Shift Z** undo/redo scene edits in the current session, including placement and inspector changes. The agent's edits are undo steps too, one per turn of the conversation, named after its tools (Edit ▸ _Undo Agent: arrange playground ×3_), so Ctrl Z after the agent changes a scene brings back the scene from before that turn; undoing one of them says so in a toast. Claude Code's tool calls are one step each. Renaming a scene is a step too. Each scene keeps its own history, so an edit to a scene you aren't looking at is still undoable when you open it. A new agent edit clears redo instead of being overwritten by it; one that lands while you drag leaves the dragged objects where you put them and becomes its own step before yours, and your release is made again on top of it if it saved first. Every undo checks the saved scene first, so it never overwrites a change it hasn't seen; a step the store refuses (a model or HDRI it used was removed) clears that side's history, undo or redo, keeps the other, and says why.
+
+Viewport shortcuts are scoped to the viewport so typing in chat and inspector fields stays independent. Model view supports navigation; scene gizmos are available in the playground. Captures omit selection boxes, gizmos, and placement previews.

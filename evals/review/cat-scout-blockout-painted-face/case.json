@@ -1,0 +1,24 @@
+{
+  "mode": "blockout",
+  "name": "Cat Scout",
+  "brief": "Cat Scout, a static posed stylized low-poly character under 1,000 triangles: a small cat adventurer with chibi proportions and an oversized head. Blue-grey fur with dark stripes on the forehead and the back of the head, pointed ears with pink insides, a cream muzzle and two cream brow spots, large yellow-green eyes with upright pupils, a small pink nose and a closed-mouth smile. Ochre coat with a stitched brown hem, buttons and a round red felt patch with a yellow sun sewn on the chest, waist belt with a brass buckle, teal scarf with one hanging end, cream paws and an upturned tail. The right paw holds an upright digging spade, steel blade up and crossbar grip on the ground; the left paw holds a rolled map. A purple bedroll is strapped across the back. Front faces -Y; feet on Z=0. Construction plan: rounded head with the muzzle's volume modeled in it, and ears (~180 triangles); eyes, nose, smile, muzzle colour and stripes painted on the head's region of the atlas; coat, arms, legs and tail (~365); scarf, belt and sun patch (~200); spade (~90); bedroll and map (~110). Materials: one painted atlas.",
+  "styleNotes": "",
+  "measurements": {
+    "triangles": 946,
+    "materials": 1,
+    "size": [0.565, 0.442, 0.835]
+  },
+  "renders": ["../cat-scout-painted-face/review.jpg"],
+  "references": [
+    {
+      "scope": "Model",
+      "name": "Cat Scout face",
+      "note": "The face this character should have.",
+      "file": "../cat-scout-painted-face/face-reference.jpg"
+    }
+  ],
+  "expect": {
+    "verdict": "ready"
+  },
+  "source": "Blockout review of the model in cat-scout-painted-face, with the construction plan it was built to. Its structure is sound, so the gate should let detailing start rather than hold it for refinements. ../cat-scout-source/make_cat_scout.py builds the model and the pictures."
+}

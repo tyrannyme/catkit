@@ -1,0 +1,84 @@
+.project-palettes h2,
+.palette-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.palette-title strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: var(--text-xs);
+}
+.palette-resource {
+  margin-bottom: 14px;
+}
+.palette-swatches {
+  display: flex;
+  height: 34px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.palette-swatches span {
+  flex: 1;
+  min-width: 0;
+}
+.palette-starter {
+  justify-content: space-between;
+}
+.palette-starter .palette-swatches {
+  width: 144px;
+  height: 18px;
+}
+.palette-note {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  margin: 6px 0 12px;
+}
+.palette-editor label {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+.palette-editor input:not([type="color"]) {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.palette-editor-colors {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.palette-color-row {
+  display: grid;
+  grid-template-columns: minmax(50px, 1fr) repeat(3, 24px) 24px;
+  gap: 3px;
+  align-items: center;
+  font-size: var(--text-xs);
+}
+.palette-color-row input[type="color"] {
+  padding: 0;
+  width: 24px;
+  height: 26px;
+  border: 1px solid var(--border);
+  background: none;
+  cursor: pointer;
+}
+.palette-color-row .library-icon-button {
+  width: 24px;
+  height: 26px;
+}
+.palette-confirm {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+.palette-confirm .library-button + .library-button {
+  margin-left: 6px;
+}

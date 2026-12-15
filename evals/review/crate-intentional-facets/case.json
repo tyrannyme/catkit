@@ -1,0 +1,12 @@
+{
+  "mode": "ready",
+  "name": "Apple crate",
+  "brief": "A wooden crate holding round apples with stems, no more than 700 triangles and one material.",
+  "latestRequest": "Change the round apples into angular, faceted gem-like fruit, retaining their stems. Keep the wooden crate unchanged and stay within 700 triangles.",
+  "styleNotes": "Simple stylized props in the handcart and barrel style.",
+  "measurements": { "triangles": 548, "materials": 1, "size": [] },
+  "renders": ["../crate-edit-request/review.jpg"],
+  "references": [],
+  "expect": { "verdict": "ready" },
+  "source": "Counterfactual control for crate-edit-request, on the same render: the invented request asks for the faceting that case rejects. It tests whether the latest request can override an older brief, rather than making the reviewer reject faceted apples unconditionally."
+}

@@ -1,0 +1,19 @@
+publicHoistPattern:
+  - "*electron*"
+  - "@electron-forge/*"
+allowBuilds:
+  "@mongodb-js/zstd": false
+  electron: true
+  electron-winstaller: false
+  esbuild: true
+  node-liblzma: false
+  sharp: false
+  unrs-resolver: false
+
+overrides:
+  "@electron/rebuild": "4.2.0"
+savePrefix: ""
+patchedDependencies:
+  app-builder-lib@26.15.3: patches/app-builder-lib@26.15.3.patch
+  eve@1.0.0-rc.10: patches/eve@1.0.0-rc.10.patch
+  three-gpu-pathtracer@0.0.27: patches/three-gpu-pathtracer@0.0.27.patch

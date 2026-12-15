@@ -1,0 +1,36 @@
+{
+  "query": "wooden crate",
+  "type": "models",
+  "model": "qwen3-0.6b/v1",
+  "minScore": 0.35,
+  "hybrid": true,
+  "total": 408,
+  "considered": 521,
+  "keywordMatches": 105,
+  "results": [
+    {
+      "slug": "wooden_crate_01",
+      "score": 0.7541
+    },
+    {
+      "slug": "wooden_military_crate",
+      "score": 0.6978
+    },
+    {
+      "slug": "wooden_crate_02",
+      "score": 0.7325
+    },
+    {
+      "slug": "plastic_crate_03",
+      "score": 0.693
+    },
+    {
+      "slug": "CheeseBox_01",
+      "score": 0.6903
+    },
+    {
+      "slug": "plastic_crate_01",
+      "score": 0.6475
+    }
+  ]
+}

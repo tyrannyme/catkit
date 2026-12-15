@@ -1,0 +1,62 @@
+{
+  "cart": {
+    "triangles": 608,
+    "blenderVertices": 940,
+    "exportVertices": 940,
+    "materials": 1,
+    "sizeXYZ": [0.893, 1.34, 0.5355],
+    "textures": [
+      {
+        "name": "colormap",
+        "size": [512, 512]
+      }
+    ],
+    "embeddedImageBytes": []
+  },
+  "chair": {
+    "triangles": 170,
+    "blenderVertices": 230,
+    "exportVertices": 230,
+    "materials": 1,
+    "sizeXYZ": [0.2, 0.2, 0.47],
+    "textures": [],
+    "embeddedImageBytes": []
+  },
+  "tree": {
+    "triangles": 62,
+    "blenderVertices": 120,
+    "exportVertices": 120,
+    "materials": 2,
+    "sizeXYZ": [0.3546, 0.4095, 1.5194],
+    "textures": [],
+    "embeddedImageBytes": []
+  },
+  "barrel": {
+    "triangles": 196,
+    "blenderVertices": 380,
+    "exportVertices": 380,
+    "materials": 1,
+    "sizeXYZ": [0.875, 0.92, 1.3],
+    "textures": [
+      {
+        "name": "Market colors atlas",
+        "size": [256, 64]
+      }
+    ],
+    "embeddedImageBytes": [1336]
+  },
+  "handcart": {
+    "triangles": 640,
+    "blenderVertices": 1224,
+    "exportVertices": 1224,
+    "materials": 1,
+    "sizeXYZ": [2.0, 2.5782, 1.14],
+    "textures": [
+      {
+        "name": "Market colors atlas.001",
+        "size": [256, 64]
+      }
+    ],
+    "embeddedImageBytes": [1336]
+  }
+}

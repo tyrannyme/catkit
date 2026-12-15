@@ -1,0 +1,145 @@
+/* A conversation's state beside its name. Colour always comes with an icon or a
+   count and a label: blue is the user's decision waiting, green finished, red failed. */
+.conversation-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.conversation-badge.is-approval {
+  padding: 0 4px;
+  color: var(--user-ink);
+  background: var(--user-accent);
+  border-radius: 999px;
+}
+.conversation-badge.is-finished {
+  color: var(--status-ready-ink);
+}
+.conversation-badge.is-failed {
+  color: var(--status-failed-ink);
+}
+
+.chat-thread-select .conversation-badge {
+  margin-left: 6px;
+}
+.chat-thread-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.chat-thread-option > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-bar-conversations {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 6px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+.status-bar-conversations:hover,
+.status-bar-conversations[data-popup-open] {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.status-bar-conversations.has-approval {
+  color: var(--foreground);
+}
+
+.ck-menu-item.conversations-menu-item {
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
+}
+.conversations-menu {
+  max-width: 360px;
+}
+.conversations-menu-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.conversations-menu-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversations-menu-text strong {
+  color: var(--heading);
+  font-weight: 600;
+}
+.conversations-menu-text > span {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+
+/* Above the studio's own toasts, which sit at the bottom centre. */
+.conversation-toasts {
+  position: fixed;
+  z-index: 31;
+  bottom: 82px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+.conversation-toasts .toast {
+  position: static;
+  transform: none;
+}
+.conversation-toast .conversation-badge.is-running,
+.conversation-toast .conversation-badge.is-finished,
+.conversation-toast .conversation-badge.is-failed {
+  color: inherit;
+}
+.conversation-toast-pack {
+  opacity: 0.75;
+}
+
+/* Model, effort and spend under a conversation's name, with the composer's icons.
+   Inline, so a long line still ends in an ellipsis. */
+.conversation-detail img,
+.conversation-detail svg {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+/* The effort picker's colours: pink for High, purple for Extra high. */
+.conversation-detail .effort-high {
+  color: #c2347d;
+}
+.conversation-detail .effort-xhigh {
+  color: #6d4ae0;
+}
+/* "effort" for screen readers; the brain says it on screen. */
+.conversation-detail-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

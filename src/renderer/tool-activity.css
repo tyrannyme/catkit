@@ -1,0 +1,670 @@
+.chat-activity-group {
+  margin: 0 0 14px 35px;
+}
+.chat-activity {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.chat-activity-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  cursor: pointer;
+  list-style: none;
+}
+.chat-activity-summary::-webkit-details-marker {
+  display: none;
+}
+.chat-activity-summary:hover {
+  color: var(--foreground);
+}
+.chat-activity.waiting .chat-activity-summary {
+  color: var(--status-warn-ink);
+}
+.chat-activity-summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+.chat-activity-summary svg,
+.chat-tool svg {
+  flex: none;
+}
+.chat-activity-chevron {
+  transition: transform 120ms ease;
+}
+.chat-activity[open] > summary .chat-activity-chevron {
+  transform: rotate(90deg);
+}
+.chat-activity-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chat-activity-count,
+.chat-activity-failed {
+  flex: none;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.chat-activity-count {
+  margin-left: auto;
+}
+.chat-activity-failed {
+  color: var(--destructive);
+}
+.chat-activity-list {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 4px 0 0 20px;
+  padding: 0;
+}
+.chat-activity-list .chat-activity-label small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+/* A folded batch still says what it did and which models it touched. */
+.chat-activity-digest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 4px 20px;
+}
+.chat-activity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.chat-activity-chip b {
+  color: var(--foreground);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Another pack the batch read or copied from, shown as that pack. */
+.chat-activity-source {
+  gap: 5px;
+  padding-left: 3px;
+}
+.chat-activity-source .chat-tool-pack {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+}
+.chat-tool-thumb .model-thumbnail--empty span {
+  display: none;
+}
+.chat-activity-models {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+}
+.chat-activity-models .model-thumbnail {
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  border: 2px solid var(--background);
+  border-radius: var(--radius-md);
+}
+.chat-activity-models .model-thumbnail:first-child {
+  margin-left: 0;
+}
+.chat-activity-models em {
+  margin-left: 4px;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.chat-tool.failed {
+  color: var(--destructive);
+}
+/* Why it failed, on its own line under the row, quiet beside the red mark. */
+.chat-tool:has(> .chat-tool-error) {
+  flex-wrap: wrap;
+}
+.chat-tool-error {
+  flex: 1 0 100%;
+  min-width: 0;
+  /* Lines up with the label past the 22px icon and the 8px gap. */
+  padding: 0 0 4px 30px;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-tool.waiting {
+  color: var(--status-warn-ink);
+}
+.chat-tool-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex: none;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.chat-tool.done .chat-tool-state {
+  color: var(--status-ready-ink);
+}
+
+/* Each call leads with its tool icon, or a thumbnail of the model or image it touched. */
+.chat-tool-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.chat-tool .chat-tool-icon {
+  width: 28px;
+  height: 28px;
+}
+.chat-activity-summary .chat-tool-icon.done {
+  color: var(--status-ready-ink);
+}
+.chat-activity-summary .chat-tool-icon.failed,
+.chat-tool.failed .chat-tool-icon {
+  color: var(--destructive);
+}
+.chat-tool-visual {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.chat-tool-thumb.model-thumbnail,
+.chat-tool-thumb {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.chat-tool-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chat-tool-thumb.model-thumbnail img {
+  object-fit: contain;
+}
+.chat-tool-thumb.model-thumbnail span {
+  display: none;
+}
+.chat-tool-image {
+  cursor: zoom-in;
+}
+.chat-tool-image:hover {
+  border-color: var(--muted-foreground);
+}
+.chat-tool-image:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.chat-tool-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: var(--muted-foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+.chat-tool-badge svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* Independent reviews: verdict, findings and the renders the reviewer judged. */
+.chat-review {
+  --review-tone: var(--muted-foreground);
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 2px;
+  padding: 8px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--review-tone);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-xs);
+}
+.chat-review,
+.chat-review-board {
+  --review-ready: var(--status-ready-ink);
+  --review-revise: var(--status-warn-ink);
+}
+.chat-review.ready,
+.chat-review-board .ready {
+  --review-tone: var(--review-ready);
+}
+.chat-review.revise,
+.chat-review-board .revise {
+  --review-tone: var(--review-revise);
+}
+.chat-review.unavailable,
+.chat-review-board .unavailable {
+  --review-tone: var(--destructive);
+}
+.chat-review-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+.chat-review-thumb-link {
+  display: grid;
+  flex: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.chat-review-thumb-link:hover .chat-review-thumb {
+  border-color: var(--ring);
+}
+.chat-review-thumb-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.chat-review-thumb.model-thumbnail,
+.chat-review-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.chat-review-thumb.model-thumbnail span {
+  display: none;
+}
+.chat-review-icon {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.chat-review-title {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.chat-review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.chat-review-title strong {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.chat-review-verdict {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 7px;
+  color: var(--review-tone);
+  background: color-mix(in srgb, var(--review-tone) 10%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--review-tone) 30%, var(--background));
+  border-radius: 999px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chat-review-reason,
+.chat-review-consulted {
+  margin: 0;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.chat-review-consulted {
+  font-size: var(--text-2xs);
+}
+.chat-review-defects {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.chat-review-defects li::marker {
+  color: var(--muted-foreground);
+}
+.chat-review-more summary {
+  width: fit-content;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.chat-review-more summary:hover {
+  color: var(--foreground);
+}
+.chat-review-more[open] summary {
+  margin-bottom: 4px;
+}
+.chat-review-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-review-image {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: zoom-in;
+}
+.chat-review-image:hover {
+  border-color: var(--muted-foreground);
+}
+.chat-review-image:focus-visible,
+.chat-review-more summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.chat-review-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Many reviews from one batch: counts, a grid of reviewed models and the selected review. */
+.chat-review-board {
+  --review-tone: var(--muted-foreground);
+  container-type: inline-size;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 2px;
+  padding: 10px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-xs);
+}
+.chat-review-board-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.chat-review-board-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.chat-review-board-title svg {
+  color: var(--muted-foreground);
+}
+.chat-review-board-meta {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  overflow-wrap: anywhere;
+}
+.chat-review-board-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chat-review-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  color: var(--review-tone);
+  background: color-mix(in srgb, var(--review-tone) 10%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--review-tone) 30%, var(--background));
+  border-radius: 999px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chat-review-chip-mark {
+  font-weight: 800;
+}
+.chat-review-board-progress {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  background: var(--muted);
+  border-radius: 999px;
+}
+.chat-review-board-progress span {
+  background: var(--review-tone);
+  transition: width 240ms var(--ease-out);
+}
+.chat-review-board-row {
+  display: grid;
+  gap: 4px;
+}
+.chat-review-board-family {
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.chat-review-board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 8px 6px;
+}
+.chat-review-tile {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.chat-review-tile-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  max-width: 56px;
+}
+.chat-review-tile-thumb.model-thumbnail,
+.chat-review-tile-thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.chat-review-tile-thumb.model-thumbnail span {
+  display: none;
+}
+.chat-review-tile:hover .chat-review-tile-thumb {
+  border-color: var(--muted-foreground);
+}
+.chat-review-tile[aria-pressed="true"] {
+  color: var(--foreground);
+}
+.chat-review-tile[aria-pressed="true"] .chat-review-tile-thumb {
+  border-color: var(--review-tone);
+  box-shadow: 0 0 0 1px var(--review-tone);
+}
+.chat-review-tile:focus-visible {
+  outline: none;
+}
+.chat-review-tile:focus-visible .chat-review-tile-thumb {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.chat-review-tile.running .chat-review-tile-thumb img {
+  opacity: 0.55;
+}
+.chat-review-tile-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--background);
+  background: var(--review-tone);
+  border: 1.5px solid var(--background);
+  border-radius: 999px;
+  font-size: var(--text-micro);
+  font-weight: 800;
+  line-height: 1;
+}
+.chat-review-tile.running .chat-review-tile-badge,
+.chat-review-tile.done .chat-review-tile-badge {
+  color: var(--muted-foreground);
+  background: var(--background);
+  border-color: var(--border);
+}
+.chat-review-tile.done .chat-review-tile-badge {
+  display: none;
+}
+/* A verdict carried over from an unchanged earlier review. */
+.chat-review-tile.carried .chat-review-tile-thumb {
+  border-style: dashed;
+}
+.chat-review-tile-carried {
+  position: absolute;
+  bottom: -4px;
+  left: -4px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: var(--muted-foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.chat-review-tile-label {
+  overflow: hidden;
+  max-width: 56px;
+  font-size: var(--text-micro);
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-review-board-detail {
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 8px 10px;
+  background: var(--muted);
+  border-left: 3px solid var(--review-tone);
+  border-radius: var(--radius-md);
+}
+.chat-review-board-detail strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chat-review-board-others {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.chat-review-board-others button {
+  padding: 0;
+  color: var(--foreground);
+  background: none;
+  border: none;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.chat-review-board-others button:hover {
+  text-decoration-color: currentColor;
+}
+.chat-review-board-others button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-activity .spin,
+  .chat-review-board .spin,
+  .chat-review .spin {
+    animation: none;
+  }
+  .chat-activity-chevron,
+  .chat-review-board-progress span {
+    transition: none;
+  }
+}
+
+/* A wider chat gives the review board bigger tiles. */
+@container (min-width: 480px) {
+  .chat-review-board-grid {
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  }
+  .chat-review-tile-frame {
+    max-width: 76px;
+  }
+}

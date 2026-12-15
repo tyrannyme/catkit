@@ -1,0 +1,289 @@
+.project-manager-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.42);
+}
+
+.project-manager {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: min(640px, calc(100vh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.18);
+}
+
+.project-manager-header,
+.project-manager-footer {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 16px 20px;
+}
+
+.project-manager-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.project-manager-header h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.project-manager-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.project-manager-close:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.project-manager-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.project-manager-unreadable {
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+  font-size: var(--text-md);
+}
+
+.project-manager-unreadable h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--status-warn-ink);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.project-manager-unreadable ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.project-manager-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 12px;
+}
+
+.project-manager-item {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.project-manager-card {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: var(--card);
+  text-align: left;
+}
+
+.project-manager-card:hover {
+  border-color: var(--ring);
+}
+.project-manager-card:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.project-manager-card.is-active {
+  border-color: var(--foreground);
+}
+
+.project-manager-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
+.project-manager-preview > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-manager-card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 38px 12px 12px;
+}
+
+.project-manager-card-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-manager-card-meta {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.project-manager-check {
+  position: absolute;
+  right: 12px;
+  bottom: 28px;
+}
+
+.project-manager-favorite {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--muted-foreground);
+  background: var(--background);
+  opacity: 0;
+}
+
+.project-manager-item:hover .project-manager-favorite,
+.project-manager-favorite:focus-visible,
+.project-manager-favorite.is-favorite {
+  opacity: 1;
+}
+
+.project-manager-favorite:hover {
+  color: var(--foreground);
+}
+
+.project-manager-favorite.is-favorite {
+  color: var(--status-warn-ink);
+}
+
+.project-manager-favorite.is-favorite > svg {
+  fill: currentColor;
+}
+
+.project-manager-footer {
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+}
+.project-manager-footer button {
+  flex: none;
+  white-space: nowrap;
+}
+.project-manager-error {
+  margin: 0 auto 0 0;
+  color: var(--destructive);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+.project-manager-busy {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-manager-restore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.project-manager-restore:hover:not(:disabled) {
+  background: var(--accent);
+}
+.project-manager-restore:disabled {
+  opacity: 0.55;
+}
+.project-manager-create:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.project-manager-create {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-lg);
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.project-manager-create:hover {
+  opacity: 0.88;
+}
+
+.project-manager-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 0;
+  color: var(--muted-foreground);
+}
+
+.project-manager-empty p {
+  margin: 0;
+}

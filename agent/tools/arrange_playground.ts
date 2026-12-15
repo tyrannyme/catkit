@@ -1,0 +1,671 @@
+import { sceneLightSchema, sceneLightsSchema } from "../../src/shared/scene-lights.ts";
+import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
+import { sceneParticlesSchema } from "../../src/shared/scene-particles.ts";
+import crypto from "node:crypto";
+import { toolOutput } from "eve/tools";
+import { defineTool } from "../lib/define-tool.ts";
+import { z } from "zod";
+import {
+  getPack,
+  importHdri,
+  readAssetBytes,
+  removeHdri,
+  updateScene,
+} from "../../src/main/store.ts";
+import { selectedRevision, type Pack, type SceneObject } from "../../src/shared/pack.ts";
+import {
+  hexColorSchema,
+  instanceColorSchema,
+  mergeInstanceColors,
+  type ColorSlot,
+} from "../../src/shared/instance-colors.ts";
+import { modelColorSlots } from "../../src/main/color-slots.ts";
+import {
+  applySceneEnvironment,
+  environmentPatchSchema,
+  terrainSchema,
+  waterSchema,
+  withHdriSun,
+} from "../../src/shared/scene-environment.ts";
+import { writablePack } from "../lib/pack-access.ts";
+import { objectSchema } from "../lib/tool-schema.ts";
+import { sentAs, uuid, vector3 } from "../../src/shared/schema-json.ts";
+import { inspectGlbComplexity } from "../../src/shared/glb-complexity.ts";
+import {
+  alignObjects,
+  arrayJitterSchema,
+  arrayLayoutFields,
+  arrayObjects,
+  arrayTransforms,
+  checkArrayLayout,
+  distributeObjects,
+  objectBox,
+  type Box,
+} from "../../src/shared/scene-arrange.ts";
+import type { ModelProvenance } from "../../src/shared/project-exports.ts";
+import {
+  addToGroup,
+  copyGroups,
+  groupMembers,
+  groupObjects,
+  renameGroup,
+  selectionCenter,
+  setObjectsHidden,
+  tidyGroups,
+  transformObjects,
+  ungroupObjects,
+} from "../../src/shared/scene-groups.ts";
+
+/** The most objects one arrange_playground call may add, arrays included. */
+export const maxCreatedObjects = 1000;
+/** The most new objects whose transforms a result repeats; the rest are IDs only. */
+const createdObjectsShown = 50;
+
+const vector = vector3();
+const color = z.union([hexColorSchema, instanceColorSchema]);
+// A slot's value as zod spells it, flattened to one anyOf. The record around it is
+// sent without zod's key limits, which are explained once in the tool's description.
+const { anyOf: colorBranches } = z.toJSONSchema(color, { io: "input" });
+const colors = sentAs(z.record(z.string().trim().min(1).max(100), color.nullable()).nullable(), {
+  type: ["object", "null"],
+  additionalProperties: { anyOf: [...colorBranches!, { type: "null" }] },
+}).optional();
+const transform = {
+  position: vector.optional(),
+  rotation: vector.optional(),
+  scale: z.number().finite().positive().optional(),
+  hidden: z.boolean().optional(),
+  colors,
+};
+
+// One light object with every field, rather than a point and a spot that repeat the
+// shared ones; zod still checks each type's own fields.
+const { $schema: _, ...light } = objectSchema(z.toJSONSchema(sceneLightSchema, { io: "input" }));
+// The model sees target, angle and penumbra on every light, so a point light may
+// carry them, say when it was a spot. Drop them here; a stored scene stays strict.
+const pointLightsOnly = (value: unknown) =>
+  Array.isArray(value)
+    ? value.map((light) => {
+        if (light?.type !== "point") return light;
+        const { target: _t, angle: _a, penumbra: _p, ...point } = light;
+        return point;
+      })
+    : value;
+const lights = sentAs(z.preprocess(pointLightsOnly, sceneLightsSchema.nullable()), {
+  anyOf: [{ type: "array", items: light, maxItems: 12 }, { type: "null" }],
+});
+
+export const arrangementSchema = z
+  .object({
+    packId: uuid(),
+    sceneId: uuid().optional(),
+    additions: z
+      .array(z.object({ modelId: uuid(), ...transform, position: vector }))
+      .min(1)
+      .optional(),
+    updates: z
+      .array(
+        z
+          .object({ objectId: uuid(), ...transform })
+          .refine(
+            (update) =>
+              update.position !== undefined ||
+              update.rotation !== undefined ||
+              update.scale !== undefined ||
+              update.hidden !== undefined ||
+              update.colors !== undefined,
+            "An object update must include a position, rotation, scale, visibility, or colors.",
+          ),
+      )
+      .min(1)
+      .optional(),
+    duplicates: z
+      .array(z.object({ objectId: uuid(), ...transform }))
+      .min(1)
+      .optional()
+      .describe(
+        'Copy objects, starting from their transform and colours. Copies of a whole group form a new group ("Stall copy"); copies of some members join theirs.',
+      ),
+    arrays: z
+      .array(
+        z
+          .object({
+            ...arrayLayoutFields,
+            modelId: uuid().optional().describe("New objects of this model."),
+            objectIds: z
+              .array(uuid())
+              .min(1)
+              .max(200)
+              .optional()
+              .describe(
+                "Or copies of these objects as one set (a table with its chairs), which stay as the first of count.",
+              ),
+            position: vector.optional().describe("modelId only, required: the centre."),
+            rotation: vector.optional().describe("modelId only."),
+            scale: z.number().finite().positive().optional().describe("modelId only."),
+            colors,
+            jitter: arrayJitterSchema.optional().describe("Seeded variation for natural rows."),
+            group: z
+              .union([z.literal(true), z.string().trim().min(1).max(80)])
+              .optional()
+              .describe('A new group for the array, named, or true for "Barrel row".'),
+          })
+          .superRefine(checkArrayLayout)
+          .refine(
+            (array) => (array.modelId === undefined) !== (array.objectIds === undefined),
+            "An array needs exactly one of modelId (new objects) or objectIds (copies).",
+          )
+          .refine(
+            (array) => array.modelId === undefined || array.position !== undefined,
+            "An array of new objects needs its centre position.",
+          )
+          .refine(
+            (array) => array.objectIds === undefined || array.count >= 2,
+            "count includes the source set, so copying needs count of at least 2.",
+          ),
+      )
+      .min(1)
+      .max(50)
+      .optional()
+      .describe(
+        `Rows, grids or circles of one model instead of typed positions. World axes; spacing is between origins. After additions; at most ${maxCreatedObjects} new objects per call.`,
+      ),
+    align: z
+      .array(
+        z.object({
+          objectIds: z.array(uuid()).min(2),
+          axis: z.enum(["x", "y", "z"]),
+          to: z.enum(["min", "center", "max"]),
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe("Line up objects' bounds on one axis; y min levels their bottoms."),
+    distribute: z
+      .array(
+        z.object({
+          objectIds: z.array(uuid()).min(2),
+          axis: z.enum(["x", "y", "z"]),
+          gap: z
+            .number()
+            .finite()
+            .min(0)
+            .optional()
+            .describe("Metres between bounds; omit to keep the ends and even the gaps."),
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe("Space objects evenly along an axis in their order, after align."),
+    removals: z.array(uuid()).min(1).optional(),
+    clear: z
+      .literal(true)
+      .optional()
+      .describe("Remove every object first, to lay the scene out anew."),
+    groups: z
+      .array(
+        z
+          .object({
+            groupId: uuid().optional().describe("Omit, with objectIds, for a new group."),
+            name: z.string().trim().min(1).max(80).optional(),
+            objectIds: z.array(uuid()).min(1).optional(),
+            hidden: z.boolean().optional(),
+            move: vector.optional(),
+            rotate: vector.optional(),
+            scale: z.number().finite().positive().optional(),
+            ungroup: z.literal(true).optional(),
+          })
+          .refine(
+            (group) => group.groupId !== undefined || group.objectIds !== undefined,
+            "A new group needs objectIds; give groupId to change an existing one.",
+          )
+          .refine(
+            (group) => !group.ungroup || group.groupId !== undefined,
+            "Ungroup needs the groupId.",
+          ),
+      )
+      .min(1)
+      .optional()
+      .describe(
+        "Make, change or dissolve groups; objectIds leave their old group. rotate and scale act about the members' centre. Applied last; objects added in this call have no IDs yet.",
+      ),
+    background: z.enum(["cream", "sky", "slate"]).optional(),
+    ground: z.enum(["plain", "grid"]).optional(),
+    lighting: z.enum(["studio", "warm", "dusk"]).optional(),
+    environment: environmentPatchSchema
+      .nullable()
+      .optional()
+      .describe(
+        "Merges; null resets it, HDRI included. A preset resets its own overrides; this batch's overrides win. A new or turned HDRI moves the sun unless this batch sets it.",
+      ),
+    hdriFile: z
+      .object({
+        path: z.string().min(1).describe("A polyhaven_download HDRI path, or another .hdr/.exr."),
+        name: z.string().trim().min(1).max(120).optional(),
+        provenance: z
+          .object({
+            author: z.string().trim().min(1).max(200).optional(),
+            license: z.string().trim().min(1).max(200).optional(),
+            sourceUrl: z.string().url().max(500).optional(),
+          })
+          .strict()
+          .optional()
+          .describe("Not needed for Poly Haven."),
+      })
+      .strict()
+      .optional()
+      .describe(
+        "Copy an HDRI file (64 MB at most) into the pack and light with it. For the pack's own HDRIs, use environment.hdri.",
+      ),
+    terrain: terrainSchema
+      .nullable()
+      .optional()
+      .describe(
+        "Replaces the terrain base, or null removes it: width X, depth Z, center [X,Z], top at Y=0, thickness below it; a disc may be elliptical. Place objects on playground_context groundHeight.",
+      ),
+    water: waterSchema
+      .nullable()
+      .optional()
+      .describe("Replaces the still water surface, or null removes it; a disc may be elliptical."),
+    postprocessing: postprocessingSchema
+      .nullable()
+      .optional()
+      .describe(
+        "Merges; enabled:true turns on bloom, AO, vignette and grading; null removes them.",
+      ),
+    lights: lights
+      .optional()
+      .describe(
+        "Replaces the point and spot lights, or null removes them; keep their IDs. target, angle and penumbra are for spots only, which need them. At most 4 shadow-casting lights and 12 shadow views (point 6, spot 1). No visible bulb.",
+      ),
+    particles: sceneParticlesSchema
+      .nullable()
+      .optional()
+      .describe("Replaces the particle emitters, or null removes them: up to 8, 4000 particles."),
+    camera: vector.optional().describe("Position only; prefer set_playground_camera."),
+  })
+  .refine(
+    (input) =>
+      Object.entries(input).some(
+        ([key, value]) => key !== "packId" && key !== "sceneId" && value !== undefined,
+      ),
+    "Provide at least one scene change.",
+  )
+  .refine(
+    (input) => !(input.hdriFile && input.environment === null),
+    "hdriFile lights the scene with the HDRI, so it can't come with environment: null. Reset the environment in a call of its own.",
+  );
+
+export default defineTool({
+  description:
+    "Change a playground scene in one atomic batch: add models, arrays, transform, visibility and colour updates, duplicates, removals, groups, align, distribute and the environment. Y-up; rotations are XYZ Euler radians; scale multiplies the GLB's native size and positions place its origin, so ground objects from their bounds. colors recolours one copy by playground_context modelColors slot (a material, or a palette colour name): a hex or {color, shadow?, highlight?}, a palette entry's tones to match it. It merges; a null slot resets it, colors:null all. Show one model in several colours as copies with their own colors, never as model variants. Groups (scene.groups, objects' groupId) are named sets the user sees as one row in the Objects list; move, turn, scale or hide one with a groups entry. Changes are saved, not rendered: SEE them with playground_context. Omitted sceneId uses the first scene.",
+  inputSchema: arrangementSchema,
+  execute(input) {
+    writablePack(input.packId);
+    // Imported before the scene's lock is taken, since the import takes the pack's own.
+    // A new HDRI is removed again if the batch then fails, so the pack only gains
+    // HDRIs its scenes use.
+    const known = new Set((getPack(input.packId).hdris ?? []).map((item) => item.path));
+    const imported = input.hdriFile
+      ? importHdri(input.packId, input.hdriFile.path, {
+          ...(input.hdriFile.name ? { name: input.hdriFile.name } : {}),
+          ...(input.hdriFile.provenance
+            ? { provenance: input.hdriFile.provenance as ModelProvenance }
+            : {}),
+        }).hdri
+      : undefined;
+    const environment = imported
+      ? { ...input.environment, hdri: { ...input.environment?.hdri, path: imported.path } }
+      : input.environment;
+    try {
+      return arrangeScene(input, environment);
+    } catch (cause) {
+      if (imported && !known.has(imported.path)) {
+        try {
+          removeHdri(input.packId, imported.path);
+        } catch {
+          // Another conversation lit a scene with it meanwhile; it stays.
+        }
+      }
+      throw cause;
+    }
+  },
+  // The agent sent the changes, so it gets back only what it can't know: the new
+  // objects' IDs and the scene's size. Echoing the whole scene added up to 14K
+  // tokens per call in large scenes, and every new object and group member grew it
+  // past the result cap (1,000 grouped objects were 297K characters).
+  toModelOutput({ scene, createdObjectIds, hdriChanged, changedGroupIds, createdGroupIds }) {
+    const environment = scene.environment;
+    const created = new Set(createdObjectIds);
+    const changed = new Set(changedGroupIds);
+    const members = new Map<string, number>();
+    for (const object of scene.objects)
+      if (object.groupId && changed.has(object.groupId))
+        members.set(object.groupId, (members.get(object.groupId) ?? 0) + 1);
+    return toolOutput.json({
+      sceneId: scene.id,
+      objectCount: scene.objects.length,
+      ...(createdObjectIds.length
+        ? {
+            createdObjectIds,
+            createdObjects: scene.objects
+              .filter((object) => created.has(object.id))
+              .slice(0, createdObjectsShown),
+          }
+        : {}),
+      ...(createdObjectIds.length > createdObjectsShown
+        ? {
+            createdObjectsOmitted: `${createdObjectIds.length - createdObjectsShown} more; playground_context objectIds reads their transforms.`,
+          }
+        : {}),
+      // The HDRI and the sun it placed, which the agent didn't send.
+      ...(hdriChanged && environment?.hdri
+        ? {
+            hdri: environment.hdri,
+            sun: {
+              sunAzimuth: environment.sunAzimuth,
+              sunElevation: environment.sunElevation,
+              sunColor: environment.sunColor,
+              sunIntensity: environment.sunIntensity,
+            },
+          }
+        : {}),
+      // Only the groups this call made or changed, with their sizes.
+      ...(changed.size
+        ? {
+            createdGroupIds,
+            groups: (scene.groups ?? [])
+              .filter((group) => changed.has(group.id))
+              .map((group) => ({ ...group, count: members.get(group.id) ?? 0 })),
+          }
+        : {}),
+    });
+  },
+});
+
+/** Applies a batch to the scene inside the pack's lock, with `environment` as given. */
+function arrangeScene(
+  input: z.infer<typeof arrangementSchema>,
+  environment: z.infer<typeof arrangementSchema>["environment"],
+) {
+  // Read and saved inside the pack's lock: another conversation may arrange the
+  // same scene, and a whole-scene save from an earlier read would undo its batch.
+  // Counted before anything is made: 50 arrays of 200 would be 10,000 objects.
+  const creating =
+    (input.additions?.length ?? 0) +
+    (input.duplicates?.length ?? 0) +
+    (input.arrays ?? []).reduce(
+      (sum, array) =>
+        sum + (array.objectIds ? (array.count - 1) * array.objectIds.length : array.count),
+      0,
+    );
+  if (creating > maxCreatedObjects)
+    throw new Error(
+      `This call would add ${creating} objects; one call adds at most ${maxCreatedObjects}. Split it, or use fewer or smaller arrays.`,
+    );
+  return updateScene(input.packId, input.sceneId, (source, pack) => {
+    if (!source) throw new Error("Playground scene not found in this pack.");
+    let scene = structuredClone(source);
+    const original = new Map(source.objects.map((object) => [object.id, object]));
+    const touched = new Set<string>();
+    if (input.clear && input.removals)
+      throw new Error("clear removes every object: leave removals out.");
+    const removals = input.clear ? [...original.keys()] : (input.removals ?? []);
+    for (const objectId of [
+      ...removals,
+      ...(input.updates ?? []).map((update) => update.objectId),
+    ]) {
+      if (!original.has(objectId)) throw new Error(`Unknown scene object: ${objectId}`);
+      if (touched.has(objectId))
+        throw new Error(`Duplicate or conflicting operation for scene object: ${objectId}`);
+      touched.add(objectId);
+    }
+    const slots = colorSlots(pack);
+    const applyTransform = (
+      object: SceneObject,
+      update: z.infer<z.ZodObject<typeof transform>>,
+    ) => {
+      if (update.position !== undefined) object.position = update.position;
+      if (update.rotation !== undefined) object.rotation = update.rotation;
+      if (update.scale !== undefined) object.scale = update.scale;
+      if (update.hidden !== undefined) object.hidden = update.hidden;
+      if (update.colors !== undefined) {
+        const known = slots(object.modelId);
+        for (const [slot, value] of Object.entries(update.colors ?? {}))
+          if (value !== null && !known.some((item) => item.name === slot))
+            throw new Error(
+              `Model ${object.modelId} has no colour slot "${slot}". Its slots: ${
+                known.map((item) => item.name).join(", ") || "none"
+              }.`,
+            );
+        const next = mergeInstanceColors(object.colors, update.colors);
+        if (next) object.colors = next;
+        else delete object.colors;
+      }
+    };
+    const removed = new Set(removals);
+    scene.objects = scene.objects.filter((object) => !removed.has(object.id));
+    for (const update of input.updates ?? []) {
+      applyTransform(
+        scene.objects.find((object) => object.id === update.objectId)!,
+        update,
+      );
+    }
+    const createdObjectIds: string[] = [];
+    // The same rule as duplicating in the Objects list.
+    const { groups: withCopies, copiedGroups } = copyGroups(
+      source,
+      (input.duplicates ?? []).map((duplicate) => duplicate.objectId),
+    );
+    if (copiedGroups.size) scene.groups = withCopies;
+    for (const duplicate of input.duplicates ?? []) {
+      const sourceObject = original.get(duplicate.objectId);
+      if (!sourceObject) throw new Error(`Unknown scene object: ${duplicate.objectId}`);
+      const copy = structuredClone(sourceObject);
+      copy.id = crypto.randomUUID();
+      const copiedGroup = copy.groupId && copiedGroups.get(copy.groupId);
+      if (copiedGroup) copy.groupId = copiedGroup;
+      applyTransform(copy, duplicate);
+      scene.objects.push(copy);
+      createdObjectIds.push(copy.id);
+    }
+    for (const addition of input.additions ?? []) {
+      const model = pack.models.find((item) => item.id === addition.modelId);
+      if (!model || !selectedRevision(model))
+        throw new Error(`Model ${addition.modelId} has no selected GLB revision.`);
+      const object: SceneObject = {
+        id: crypto.randomUUID(),
+        modelId: addition.modelId,
+        position: addition.position,
+        rotation: [0, 0, 0],
+        scale: 1,
+      };
+      applyTransform(object, addition);
+      scene.objects.push(object);
+      createdObjectIds.push(object.id);
+    }
+    const createdGroupIds: string[] = [];
+    for (const array of input.arrays ?? []) {
+      const sources = (array.objectIds ?? []).map((id) => {
+        const source = scene.objects.find((object) => object.id === id);
+        if (!source) throw new Error(`Unknown scene object: ${id}`);
+        return source;
+      });
+      const modelId = sources[0]?.modelId ?? array.modelId!;
+      const model = pack.models.find((item) => item.id === modelId);
+      if (!model) throw new Error(`Unknown model: ${modelId}`);
+      const shape = { row: "row", grid: "grid", circle: "ring" }[array.shape];
+      const groupName =
+        array.group === true
+          ? `${(sources.length > 1 ? "Set" : model.name).slice(0, 70)} ${shape}`
+          : array.group;
+      if (sources.length) {
+        // Copies of a set extend from where it stands, like duplicates.
+        const result = arrayObjects(
+          scene,
+          sources.map((object) => object.id),
+          array,
+          { jitter: array.jitter, group: groupName },
+        );
+        scene = result.scene;
+        createdObjectIds.push(...result.ids);
+        if (result.groupId) createdGroupIds.push(result.groupId);
+        continue;
+      }
+      if (!selectedRevision(model))
+        throw new Error(`Model ${modelId} has no selected GLB revision.`);
+      const template: SceneObject = {
+        id: "",
+        modelId,
+        position: array.position!,
+        rotation: [0, 0, 0],
+        scale: 1,
+      };
+      applyTransform(template, { ...array, hidden: undefined });
+      const ids: string[] = [];
+      for (const transform of arrayTransforms(template, array, { jitter: array.jitter })) {
+        const object: SceneObject = {
+          ...structuredClone(template),
+          id: crypto.randomUUID(),
+          ...transform,
+        };
+        scene.objects.push(object);
+        createdObjectIds.push(object.id);
+        ids.push(object.id);
+      }
+      if (groupName !== undefined) {
+        let groupId: string;
+        ({ scene, groupId } = groupObjects(scene, ids, groupName));
+        createdGroupIds.push(groupId);
+      }
+    }
+    for (const change of input.groups ?? []) {
+      for (const id of change.objectIds ?? [])
+        if (!scene.objects.some((object) => object.id === id))
+          throw new Error(`Unknown scene object: ${id}`);
+      let groupId = change.groupId;
+      if (groupId === undefined) {
+        ({ scene, groupId } = groupObjects(scene, change.objectIds!, change.name));
+        createdGroupIds.push(groupId);
+      } else {
+        if (!scene.groups?.some((group) => group.id === groupId))
+          throw new Error(`Unknown group: ${groupId}`);
+        if (change.ungroup) {
+          const members = groupMembers(scene, groupId).map((object) => object.id);
+          scene = ungroupObjects(scene, members);
+          continue;
+        }
+        if (change.name) scene = renameGroup(scene, groupId, change.name);
+        if (change.objectIds) scene = addToGroup(scene, groupId, change.objectIds);
+      }
+      const members = groupMembers(scene, groupId);
+      if (change.hidden !== undefined)
+        scene = setObjectsHidden(
+          scene,
+          members.map((object) => object.id),
+          change.hidden,
+        );
+      if (change.move || change.rotate || change.scale !== undefined) {
+        const moved = new Map(
+          transformObjects(members, selectionCenter(members), {
+            ...(change.move ? { move: change.move } : {}),
+            ...(change.rotate ? { rotate: change.rotate } : {}),
+            ...(change.scale !== undefined ? { scale: change.scale } : {}),
+          }).map((object) => [object.id, object]),
+        );
+        scene = {
+          ...scene,
+          objects: scene.objects.map((object) => {
+            const next = moved.get(object.id);
+            return next
+              ? { ...object, position: next.position, rotation: next.rotation, scale: next.scale }
+              : object;
+          }),
+        };
+      }
+    }
+    if (input.align || input.distribute) {
+      const boxes = modelBoxes(pack);
+      const box = (object: SceneObject) => objectBox(object, boxes(object.modelId));
+      const known = (ids: string[]) => {
+        for (const id of ids)
+          if (!scene.objects.some((object) => object.id === id))
+            throw new Error(`Unknown scene object: ${id}`);
+      };
+      for (const { objectIds, axis, to } of input.align ?? []) {
+        known(objectIds);
+        scene = alignObjects(scene, objectIds, axis, to, box);
+      }
+      for (const { objectIds, axis, gap } of input.distribute ?? []) {
+        known(objectIds);
+        scene = distributeObjects(scene, objectIds, axis, box, gap);
+      }
+    }
+    applySceneEnvironment(scene, {
+      ...input,
+      environment: environment ? withHdriSun(source, environment, pack.hdris) : environment,
+    });
+    if (input.ground) scene.ground = input.ground;
+    if (input.camera) {
+      const target = scene.cameraTarget ?? [0, 0.7, 0];
+      if (input.camera.every((value, axis) => value === target[axis]))
+        throw new Error("Camera position must differ from its target.");
+      scene.camera = input.camera;
+    }
+    // A removal can leave a group empty; it goes with its last member.
+    scene = tidyGroups(scene);
+    const created = new Set(createdObjectIds);
+    return {
+      scene,
+      result: {
+        scene,
+        createdObjectIds,
+        hdriChanged: !!environment?.hdri,
+        // Groups made or edited, the ones objects left for them, and those copies landed in.
+        changedGroupIds: [
+          ...new Set([
+            ...createdGroupIds,
+            ...copiedGroups.values(),
+            ...(input.groups ?? []).flatMap((change) => [
+              ...(change.groupId ? [change.groupId] : []),
+              ...(change.objectIds ?? []).flatMap((id) => original.get(id)?.groupId ?? []),
+            ]),
+            ...scene.objects.flatMap((object) =>
+              object.groupId && created.has(object.id) ? [object.groupId] : [],
+            ),
+          ]),
+        ],
+        createdGroupIds: [...createdGroupIds, ...copiedGroups.values()],
+      },
+    };
+  }).result;
+}
+
+/** Each model's bounds in its own space, from its selected GLB, read once per call. */
+function modelBoxes(pack: Pack): (modelId: string) => Box | undefined {
+  const found = new Map<string, Box | undefined>();
+  return (modelId) => {
+    if (!found.has(modelId)) {
+      const model = pack.models.find((item) => item.id === modelId);
+      const revision = model && selectedRevision(model);
+      found.set(
+        modelId,
+        revision ? inspectGlbComplexity(readAssetBytes(pack.id, revision.path)).bounds : undefined,
+      );
+    }
+    return found.get(modelId);
+  };
+}
+
+/** Each model's colour slots, read from its selected GLB once per call. */
+export function colorSlots(pack: Pack): (modelId: string) => ColorSlot[] {
+  const found = new Map<string, ColorSlot[]>();
+  return (modelId) => {
+    let slots = found.get(modelId);
+    if (!slots) {
+      slots = modelColorSlots(pack, modelId).slots;
+      found.set(modelId, slots);
+    }
+    return slots;
+  };
+}

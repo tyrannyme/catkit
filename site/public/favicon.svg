@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>CatKit</title>
+  <defs>
+    <linearGradient id="blue" x2="0.15" y2="1">
+      <stop stop-color="#9daaff"/>
+      <stop offset="1" stop-color="#7783ff"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0.15" y2="1">
+      <stop stop-color="#ffea80"/>
+      <stop offset="1" stop-color="#ffb52c"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#191638" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#5141c4" d="M5 74Q5 70 10 68L40 53L110 56L118 61Q122 64 122 70V95Q122 101 117 104L87 120Q83 122 76 122H17Q5 122 5 110Z"/>
+    <path fill="#a8bfff" d="M8 70L42 51L108 56L118 64L83 82Z"/>
+    <path stroke="#38309a" d="M98 79V89M108 74V84"/>
+    <path fill="url(#blue)" d="M5 110V61Q5 53 12 58L33 74H59L79 58Q86 53 86 61V110Q86 122 74 122H17Q5 122 5 110Z"/>
+    <path fill="none" stroke="#becdff" stroke-width="3" d="M10 82V64L31 79H60L81 64"/>
+    <path fill="none" stroke-width="6" d="M18 100Q24 89 30 100M61 100Q67 89 73 100"/>
+    <path fill="#191638" d="M39 101H52Q51 110 45.5 110T39 101Z"/>
+    <path fill="#f17c24" d="M21 22L46 9Q51 6 56 6H112Q122 6 122 16V44Q122 50 117 53L95 64Q93 65 83 65H69Z"/>
+    <path fill="#fff1a1" stroke="none" d="M24 23L48 10Q51 8.25 56 8.25H112Q117 8.25 119 12L90 30L45 32Z"/>
+    <path stroke="#cd4a1f" stroke-width="5" d="M104 23V34M113 18V29"/>
+    <path fill="url(#gold)" d="M17 53V12Q17 4 24 9L42 22H70L88 9Q95 4 95 12V53Q95 65 83 65H29Q17 65 17 53Z"/>
+    <path stroke="#fff9bc" stroke-width="3" fill="none" d="M22 27V15L40 27H72L90 15"/>
+    <path stroke-width="9" d="M35 41V47M77 41V47"/>
+    <path fill="none" d="M46 47Q50 54 56 47Q62 54 66 47"/>
+  </g>
+</svg>

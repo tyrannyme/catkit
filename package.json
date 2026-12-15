@@ -1,0 +1,148 @@
+{
+  "name": "catkit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A local studio where you and your agents make 3D asset packs.",
+  "homepage": "https://catkit.tyranny.me",
+  "license": "MIT",
+  "author": "Tyranny",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tyrannyme/catkit.git"
+  },
+  "bin": {
+    "catkit": "bin/catkit.mjs"
+  },
+  "files": [
+    "THIRD_PARTY_NOTICES.md",
+    "agent/skills",
+    "bin/catkit.mjs",
+    "cli",
+    "fixtures",
+    "guide",
+    "scripts/*.gd",
+    "scripts/blender_*.py",
+    "scripts/install_blender_extra_mesh.py",
+    "src/renderer/assets/fonts/LICENSE.md",
+    "src/renderer/assets/oidn/LICENSE.txt",
+    "src/renderer/assets/spectrum-icons/LICENSE"
+  ],
+  "type": "module",
+  "main": ".vite/build/main.cjs",
+  "scripts": {
+    "dev": "electron-forge start -- --remote-debugging-port=0",
+    "eve": "eve dev",
+    "package": "pnpm build:cli && eve build && electron-forge package",
+    "make": "pnpm build:cli && eve build && electron-forge make",
+    "build:cli": "node scripts/build-cli.ts",
+    "build:page": "vite build -c vite.headless.config.mts --logLevel warn",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "node --test --test-global-setup=tests/global-setup.ts tests/*.test.ts src/main/*.test.ts src/engine/*.test.ts src/cli/*.test.ts",
+    "eval:agent": "node scripts/eval-agent.mjs",
+    "eval:review": "node scripts/eval-review.ts",
+    "eval:tool-use": "node scripts/eval-tool-use.mjs",
+    "eval:context": "node scripts/eval-context.ts",
+    "benchmark": "node scripts/benchmark.ts",
+    "ui-bench": "node scripts/ui-bench.mjs",
+    "render-bench": "node scripts/render-bench.ts",
+    "timing": "node scripts/run-timing.ts",
+    "run-report": "node scripts/run-report.ts",
+    "lint": "oxlint --deny-warnings --ignore-pattern site .",
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check .",
+    "check:versions": "node scripts/check-exact-versions.mjs",
+    "guide:helpers": "blender --background --factory-startup --python-exit-code 1 --python scripts/helper_guide.py -- guide/helpers.md",
+    "check": "pnpm check:versions && pnpm fmt:check && pnpm lint && pnpm typecheck",
+    "assets": "python3 scripts/reference_library.py install"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.87",
+    "@ai-sdk/openai-compatible": "3.0.77",
+    "@base-ui/react": "1.9.0",
+    "@modelcontextprotocol/sdk": "1.31.0",
+    "ai": "7.0.150",
+    "clsx": "2.1.1",
+    "eve": "1.0.0-rc.10",
+    "fflate": "0.8.3",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "jpeg-js": "0.4.4",
+    "just-bash": "3.6.0",
+    "mediabunny": "1.65.2",
+    "meshoptimizer": "1.3.0",
+    "oidn-web": "0.5.0",
+    "pdfjs-dist": "6.4.299",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-markdown": "10.1.0",
+    "react-resizable-panels": "4.14.1",
+    "remark-gfm": "4.0.1",
+    "scheduler": "0.28.0",
+    "tailwind-merge": "3.7.0",
+    "three": "0.186.1",
+    "three-gpu-pathtracer": "0.0.27",
+    "three-mesh-bvh": "0.9.16",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "7.11.2",
+    "@electron-forge/maker-base": "7.11.2",
+    "@electron-forge/maker-zip": "7.11.2",
+    "@electron-forge/plugin-fuses": "7.11.2",
+    "@electron-forge/plugin-vite": "7.11.2",
+    "@electron-forge/shared-types": "7.11.2",
+    "@electron/fuses": "1.8.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "26.6.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.186.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "app-builder-lib": "26.15.3",
+    "electron": "43.4.0",
+    "electron-updater": "6.8.10",
+    "gifenc": "1.0.3",
+    "jsdom": "30.0.1",
+    "oxfmt": "0.67.0",
+    "oxlint": "1.82.0",
+    "shadcn": "4.21.1",
+    "tailwindcss": "4.3.3",
+    "tw-animate-css": "1.4.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.2",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.4.1",
+  "build": {
+    "appId": "me.tyranny.catkit",
+    "productName": "CatKit",
+    "executableName": "catkit",
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "linux": {
+      "category": "Graphics",
+      "icon": "assets/icon.png",
+      "syncDesktopName": true
+    },
+    "appImage": {
+      "artifactName": "${productName}-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "${productName}-Setup.${ext}",
+      "include": "forge/installer.nsh"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "tyrannyme",
+      "repo": "catkit"
+    }
+  },
+  "desktopName": "me.tyranny.catkit.desktop",
+  "productName": "CatKit"
+}

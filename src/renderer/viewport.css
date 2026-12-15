@@ -1,0 +1,573 @@
+.viewport,
+.viewport-canvas {
+  position: absolute;
+  inset: 0;
+}
+.viewport-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.viewport-canvas canvas:active {
+  cursor: grabbing;
+}
+
+.viewport-drop-target {
+  position: absolute;
+  inset: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--background) 75%, transparent);
+  pointer-events: none;
+}
+
+.viewport-drop-target span {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+/* Floating bars (board 04): dark glass, 30px tall with 24px quiet buttons, grouped
+   by separators, with Spectrum's elevated shadow. */
+.viewport-tools,
+.viewport-navigation,
+.viewport-actions,
+.viewport-clips,
+.viewport-timeline,
+.selection-task-bar {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: var(--radius-md);
+  background: var(--glass);
+  box-shadow: var(--shadow-float);
+  color: var(--foreground);
+  backdrop-filter: blur(12px);
+}
+.viewport-tools {
+  top: 8px;
+  left: 8px;
+}
+/* The camera takes its own width. Everything beside it shares the remaining space. */
+.viewport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 8px;
+}
+.viewport-navigation {
+  position: relative;
+  grid-area: 1 / 2;
+}
+.viewport-clip-dock,
+.selection-task-bar,
+.viewport-empty-note {
+  position: relative;
+  grid-area: 1 / 1;
+  justify-self: center;
+  max-width: 100%;
+}
+.viewport-actions {
+  top: 8px;
+  right: 8px;
+}
+/* The clips, with the timeline under them once one is chosen, clear of the camera menu. */
+.viewport-clip-dock {
+  justify-self: start;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.viewport-clip-dock > .viewport-clips,
+.viewport-clip-dock > .viewport-timeline {
+  position: static;
+  max-width: 100%;
+}
+.viewport-clips {
+  overflow-x: auto;
+}
+.viewport-expressions-label {
+  flex: none;
+  padding: 0 6px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.viewport-timeline {
+  width: 700px;
+  height: auto;
+  padding-block: 3px;
+  flex-wrap: wrap;
+}
+.viewport-timeline > :not(.viewport-scrubber) {
+  flex: none;
+}
+/* Toggles that stay on (loop, ghosts) take Spectrum's selected action-button style:
+   the inverted neutral fill, which reads on the dark glass without borrowing the accent blue. */
+.viewport-timeline button[aria-pressed="true"],
+.viewport-timeline button[aria-pressed="true"]:hover {
+  background: var(--gray-800);
+  color: var(--gray-50);
+}
+.viewport-timeline .viewport-timeline-back svg {
+  transform: scaleX(-1);
+}
+.viewport-timeline-time {
+  flex: none;
+  min-width: 76px;
+  padding: 0 4px;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.viewport-timeline [data-slot="select-trigger"] {
+  width: auto;
+  max-width: min(150px, 100%);
+  padding: 0 4px 0 6px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+/* A playhead line over the track, the clips' keys as ticks under it and the crossfade as a band. */
+.viewport-scrubber {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 80px;
+  height: 26px;
+  margin: 0 6px;
+}
+.viewport-scrubber-track {
+  position: absolute;
+  top: 11px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.viewport-scrubber-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+.viewport-scrubber-fade {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--foreground) 30%, transparent) 0 2px,
+    transparent 2px 4px
+  );
+}
+.viewport-scrubber-tick {
+  position: absolute;
+  top: 7px;
+  width: 1px;
+  height: 3px;
+  background: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+.viewport-scrubber input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.viewport-scrubber input[type="range"]::-webkit-slider-runnable-track {
+  height: 26px;
+  background: transparent;
+}
+.viewport-scrubber input[type="range"]::-webkit-slider-thumb {
+  width: 3px;
+  height: 18px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--heading);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  appearance: none;
+}
+.viewport-scrubber input[type="range"]:focus-visible {
+  outline: none;
+}
+.viewport-scrubber input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--user-accent);
+}
+.viewport-tools button,
+.viewport-navigation button,
+.viewport-help summary,
+.viewport-actions button,
+.viewport-capture [data-slot="select-trigger"],
+.viewport-clips button,
+.viewport-timeline button,
+.viewport-timeline [data-slot="select-trigger"],
+.selection-task-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.viewport-tools button:hover:not(:disabled),
+.viewport-navigation button:hover,
+.viewport-help summary:hover,
+.viewport-actions button:hover,
+.viewport-capture [data-slot="select-trigger"]:hover,
+.viewport-clips button:hover,
+.viewport-timeline button:hover,
+.viewport-timeline [data-slot="select-trigger"]:hover,
+.selection-task-bar button:hover {
+  background: var(--gray-200);
+  color: var(--heading);
+}
+.viewport-tools button[aria-pressed="true"],
+.viewport-actions button[aria-pressed="true"],
+.viewport-clips button[aria-pressed="true"] {
+  background: var(--gray-300);
+  color: var(--heading);
+}
+.viewport-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.viewport-text-button {
+  padding: 0 7px;
+}
+.viewport-tools .viewport-wireframe-button span,
+.viewport-tools button span {
+  color: inherit;
+  font-size: var(--text-xs);
+}
+.viewport-clips svg {
+  color: var(--muted-foreground);
+}
+.viewport-capture {
+  display: flex;
+  align-items: center;
+}
+/* The resolution sits beside Capture as a quiet label that opens the size menu. */
+.viewport-capture [data-slot="select-trigger"] {
+  width: auto;
+  padding: 0 4px 0 6px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.viewport-tool-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--gray-400);
+}
+.viewport-camera-trigger {
+  padding: 0 6px;
+}
+.viewport-camera-icon {
+  width: 14px;
+  height: 10px;
+  margin-right: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.8;
+}
+.viewport-camera-menu {
+  width: 240px;
+}
+
+/* The axis gizmo, under the Annotate and Capture bar. */
+.viewport-gizmo {
+  position: absolute;
+  z-index: 1;
+  top: 48px;
+  right: 12px;
+  width: 72px;
+  height: 72px;
+}
+.viewport-gizmo svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.viewport-gizmo-backdrop {
+  fill: rgb(0 0 0 / 0);
+}
+.viewport-gizmo:hover .viewport-gizmo-backdrop {
+  fill: rgb(255 255 255 / 0.08);
+}
+.viewport-gizmo-line {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.viewport-gizmo-end {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  translate: -50% -50%;
+  border: 0;
+  border-radius: 50%;
+  color: rgb(17 17 17);
+  font:
+    700 10px/1 "Source Sans 3",
+    sans-serif;
+  cursor: pointer;
+}
+.viewport-gizmo-end:not(.positive) {
+  width: 11px;
+  height: 11px;
+  opacity: 0.55;
+}
+.viewport-gizmo-end:hover {
+  outline: 2px solid white;
+}
+.axis-x {
+  stroke: rgb(255 103 86);
+  background: rgb(255 103 86);
+}
+.axis-y {
+  stroke: rgb(14 175 98);
+  background: rgb(14 175 98);
+}
+.axis-z {
+  stroke: rgb(105 149 254);
+  background: rgb(105 149 254);
+}
+
+@container viewport (width < 440px) {
+  .selection-task-bar {
+    height: auto;
+    padding-block: 3px;
+    flex-wrap: wrap;
+  }
+}
+.selection-task-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: var(--text-xs);
+}
+.selection-task-name strong {
+  overflow: hidden;
+  color: var(--heading);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selection-task-thumb.model-thumbnail {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--tile);
+}
+@container viewport (width < 540px) {
+  .viewport-actions > button > span,
+  .viewport-capture > button:first-child > span,
+  .viewport-capture .ck-select-value {
+    display: none;
+  }
+}
+@container viewport (width < 350px) {
+  .viewport-actions {
+    top: 48px;
+  }
+}
+@container viewport (width < 640px) {
+  .selection-task-label {
+    display: none;
+  }
+}
+
+.viewport-canvas canvas {
+  cursor: default;
+}
+.viewport-canvas canvas:active {
+  cursor: default;
+}
+.viewport-canvas canvas:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.viewport-help summary {
+  list-style: none;
+}
+.viewport-help summary::-webkit-details-marker {
+  display: none;
+}
+.viewport-help > div {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  font-size: var(--text-2xs);
+}
+.viewport-help strong {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.viewport-help dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 7px 18px;
+  margin: 12px 0 0;
+}
+.viewport-help dd {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.viewport-error {
+  top: 52px;
+  right: 12px;
+}
+.viewport-drop-model {
+  border: 0;
+  background: transparent;
+  place-items: end start;
+  padding: 8px;
+}
+.viewport-drop-model span {
+  font-size: var(--text-xs);
+}
+
+/* A fresh scene waits behind a frosted veil, which clears as its objects grow in.
+   The short delay keeps quick loads from flashing it. */
+.viewport-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  backdrop-filter: blur(14px);
+  color: var(--foreground);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 420ms ease,
+    visibility 0s linear 420ms;
+}
+.viewport-loading.is-open {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 240ms ease 150ms,
+    visibility 0s;
+}
+.viewport-loading strong {
+  max-width: min(320px, 100%);
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewport-loading small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.viewport-loading-bar {
+  position: relative;
+  width: 180px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.viewport-loading-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--foreground) 22%, transparent),
+    transparent
+  );
+}
+/* Only while loading: a hidden veil's endless sweep would keep the page drawing. */
+.viewport-loading.is-open .viewport-loading-bar::after {
+  animation: viewport-loading-sweep 1.2s ease-in-out infinite;
+}
+.viewport-loading-bar span {
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  transform-origin: left;
+  transition: transform 260ms ease;
+}
+@keyframes viewport-loading-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewport-loading-bar::after {
+    animation: none;
+  }
+}
+
+/* A hint in the viewport's glass, where the selection's task bar sits: nothing to
+   click or dismiss, so not a card in the middle of the scene. */
+.viewport-empty-note {
+  z-index: 1;
+  margin: 0;
+  padding: 5px 12px;
+  color: var(--foreground);
+  background: var(--glass);
+  border-radius: 999px;
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+}

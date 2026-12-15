@@ -1,0 +1,262 @@
+.library-panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.library-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.library-scroll:hover {
+  scrollbar-color: var(--scrollbar-thumb-hover) transparent;
+}
+
+.library-section + .library-section {
+  margin-top: 26px;
+}
+.reference-section + .library-section {
+  margin-top: 26px;
+}
+.context-inspector + .library-section {
+  margin-top: 20px;
+}
+
+.library-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+
+.library-section-heading h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.library-icon-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.library-icon-button:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.library-style-copy {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.library-style-copy:hover {
+  border-color: var(--ring);
+}
+
+.library-style-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 130px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.library-empty-action {
+  width: 100%;
+  padding: 14px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--muted-foreground);
+  background: transparent;
+  text-align: left;
+}
+
+.library-empty-action:hover {
+  border-color: var(--ring);
+  color: var(--foreground);
+}
+
+.library-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.library-button {
+  min-height: var(--control-s);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.library-button:hover {
+  background: var(--accent);
+}
+
+.library-button-primary {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.library-button-primary:hover {
+  background: color-mix(in srgb, var(--primary) 86%, white);
+}
+
+.library-provider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  background: transparent;
+  text-align: left;
+}
+
+button.library-provider:hover {
+  background: var(--accent);
+}
+
+.library-provider-logo {
+  display: block;
+  max-width: min(140px, 70%);
+  height: 22px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.library-blender-logo {
+  height: 25px;
+}
+
+.library-provider-status {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.library-provider-status.is-connected {
+  color: var(--foreground);
+}
+
+.library-error {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--destructive);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.library-error span {
+  flex: 1;
+}
+
+.library-error button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.library-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@container (max-width: 220px) {
+  .library-scroll {
+    padding-inline: 10px;
+  }
+}
+
+.library-pack-heading {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 22px;
+}
+.library-pack-heading strong {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.library-pack-heading span {
+  font-size: var(--text-2xs);
+  color: var(--muted-foreground);
+}
+.library-style-copy {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--text-xs);
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.library-style-copy:hover {
+  color: var(--foreground);
+}

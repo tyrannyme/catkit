@@ -1,0 +1,346 @@
+import path from "node:path";
+import { z } from "zod";
+import {
+  recordVerdicts,
+  reviewRubric,
+  type ModelReview,
+  type ReviewImage,
+} from "../../../agent/lib/ready-review.ts";
+import review from "../../../agent/tools/review.ts";
+import { packFile } from "../../main/store.ts";
+import { CatkitError } from "../../shared/errors.ts";
+import { faceFeatures } from "../../shared/model-review.ts";
+import { currentInvocation, runInvocation } from "../context.ts";
+import { findNamed } from "../names.ts";
+import { operation, type Output, type Run } from "../operation.ts";
+import type { PendingReview } from "../reviews.ts";
+import { rolesFor } from "../settings.ts";
+import { inWorker } from "../worker.ts";
+
+/** The saved review images, by the end of their file's name. */
+const views = ["review", "contacts", "expressions", "portrait", "playback"] as const;
+const shows = (image: ReviewImage, modelId: string, view: string) =>
+  image.modelId === modelId && image.path.endsWith(`-${view}.png`);
+
+/** The call that answers a review, with a place for everything it asks about each model. */
+function answering({ id, candidates, briefs }: PendingReview): string {
+  const verdicts = candidates.map(({ modelId, portrait }) => {
+    const { name, findings = [] } = briefs.find((item) => item.id === modelId)!;
+    return {
+      model: name,
+      verdict: "ready or revise",
+      defects: ["what is wrong, and where; none for ready"],
+      ...(findings.length && {
+        previous: findings.map((_, index) => ({ finding: index + 1, status: "fixed or present" })),
+      }),
+      ...(portrait && {
+        face: Object.fromEntries(faceFeatures.map((key) => [key, "clean, or defect: what"])),
+      }),
+    };
+  });
+  return `submit_review { reviewId: "${id}", verdicts: ${JSON.stringify(verdicts)} }`;
+}
+
+/** The renders of a review, its rubric and what each model is held to. */
+async function handOver(pending: PendingReview, run: Run): Promise<Output> {
+  const { id, packId, candidates, images, briefs, mode } = pending;
+  const file = (relative: string) => packFile(packId, relative);
+  const sheets = candidates.flatMap(
+    ({ modelId }) => images.find((image) => shows(image, modelId, "review")) ?? [],
+  );
+  let shown: { path: string; shows: string }[];
+  if (candidates.length === 1)
+    shown = images.slice(0, 6).map(({ path, label }) => ({ path: file(path), shows: label }));
+  else {
+    const sheet = path.join(run.folder, "review.png");
+    await inWorker("sheet", [
+      sheets.map((image) => file(image.path)),
+      sheet,
+      {
+        columns: 2,
+        width: 768,
+        height: 512,
+      },
+    ]);
+    shown = [{ path: sheet, shows: "Each model's review sheet, numbered as in models" }];
+  }
+  return {
+    data: {
+      reviewId: id,
+      ...(pending.by === "person"
+        ? {
+            next: `A person decides this one: \`catkit review approve ${id}\`, or with --defects what to change.`,
+          }
+        : {
+            next: "Judge the renders against each brief by the rubric, or better, have a fresh subagent that didn't build them do it. Then send the answer with your verdicts filled in.",
+            answer: answering(pending),
+            rubric: reviewRubric(
+              mode,
+              candidates.some(({ portrait }) => portrait),
+            ),
+          }),
+      ...(pending.scope && { scope: pending.scope }),
+      models: candidates.map(({ modelId, measured, portrait }, index) => {
+        const { name, brief, measurements, contacts, findings } = briefs.find(
+          (item) => item.id === modelId,
+        )!;
+        return {
+          number: index + 1,
+          modelId,
+          name,
+          brief,
+          ...measurements,
+          size: measurements.size.map((metres) => +metres.toFixed(3)),
+          ...(contacts?.length && {
+            closeUps: contacts.map(({ kind, parts }) => `${kind}: ${parts.join(" / ")}`),
+          }),
+          ...(findings?.length && { lastFindings: findings }),
+          ...(measured.length && { measuredDefects: measured }),
+          ...(portrait && { needsFace: true }),
+          views: views.filter((view) => images.some((image) => shows(image, modelId, view))),
+        };
+      }),
+      images: shown.map((image) => image.shows),
+      ...(candidates.length > 1 && {
+        larger:
+          "review_view { reviewId, model, view } shows one model's sheet or close-ups in full.",
+      }),
+    },
+    images: shown.map(({ path }) => ({ path })),
+  };
+}
+
+/** Removes what only the studio shows: image paths, and checks that passed. */
+const outcome = ({ checks, clips: _clips, ...review }: ModelReview) => ({
+  ...review,
+  ...(checks?.status === "fail" && { checks }),
+});
+
+const person = (owner: string) => `${owner === "shell" ? "The person" : owner}, by hand`;
+
+export const reviewOperations = [
+  operation({
+    name: "review",
+    summary: "Render finished models for a review, which makes them ready",
+    description:
+      "Start a review of built models, the only way they become ready. Automatic checks run first, and models that fail them come back with their defects. The rest come back as a numbered sheet with the rubric and a reviewId: judge them, or have a fresh subagent do it, then call submit_review.",
+    kind: "review",
+    listed: true,
+    cli: { path: "review start", positional: ["models"] },
+    input: z.object({
+      packId: z.string().uuid(),
+      models: z.array(z.string().uuid()).min(1).max(12).describe("Names or IDs."),
+      scope: z.string().max(2000).default("").describe("What changed and where to look."),
+      mode: z
+        .enum(["ready", "blockout"])
+        .default("ready")
+        .describe("blockout judges only the rough shape and its plan, and changes no status."),
+      by: z
+        .enum(["agent", "model", "person", "off"])
+        .optional()
+        .describe("Who judges; the person's setting if left out, which is agent at first."),
+    }),
+    async run({ by: chosen, ...input }, run) {
+      const { services, owner, signal } = run;
+      const settings = services.settings();
+      const by = chosen ?? settings.review.by;
+      let opened: string | undefined;
+      const { openReview: _none, ...invocation } = currentInvocation()!;
+      const judged = await runInvocation(
+        {
+          ...invocation,
+          roles: rolesFor(settings, by),
+          ...((by === "agent" || by === "person") && {
+            openReview: (...[review, candidates, images]) =>
+              (opened = services.reviews.open(review, candidates, images, { by, owner })),
+          }),
+        },
+        () => review.execute(input, { abortSignal: signal } as never),
+      );
+      const { reviews, family } = judged as { reviews: ModelReview[]; family?: string[] };
+      const settled = reviews.filter(({ awaiting }) => !awaiting).map(outcome);
+      const revise = settled.some(({ verdict }) => verdict !== "ready");
+      const pending = opened && (await handOver(services.reviews.read(opened), run));
+      return {
+        passed: !revise,
+        data: {
+          ...(pending && (pending.data as object)),
+          ...(settled.length && { settled }),
+          ...(family?.length && { family }),
+        },
+        ...(pending && { images: pending.images }),
+      } as Output;
+    },
+  }),
+  operation({
+    name: "submit_review",
+    summary: "Give the verdicts of a review",
+    description:
+      "Give the verdict on models from review. Approved ones become ready; the others stay in progress with their defects. A model changed since its renders is refused: review it again.",
+    kind: "write",
+    listed: true,
+    annotations: { destructiveHint: false },
+    cli: { path: "review submit", positional: ["reviewId"] },
+    examples: {
+      verdicts: [
+        { model: "Crate", verdict: "ready" },
+        { model: "Barrel", verdict: "revise", defects: ["The top hoop floats off the staves."] },
+      ],
+    },
+    input: z.object({
+      reviewId: z.string(),
+      verdicts: z
+        .array(
+          z.object({
+            model: z.string().describe("Name or ID."),
+            verdict: z.enum(["ready", "revise"]),
+            defects: z
+              .array(z.string().max(600))
+              .max(12)
+              .default([])
+              .describe("Every defect you see, each with where it is. None for ready."),
+            previous: z
+              .array(z.object({ finding: z.number().int(), status: z.enum(["fixed", "present"]) }))
+              .optional()
+              .describe("For each of lastFindings, by number, whether it is fixed."),
+            face: z
+              .object(Object.fromEntries(faceFeatures.map((key) => [key, z.string()])))
+              .optional()
+              .describe('For needsFace: "clean" or "defect: what is wrong" for each.'),
+          }),
+        )
+        .min(1)
+        .max(12),
+      independent: z
+        .boolean()
+        .default(false)
+        .describe("True only if you saw just the renders and didn't build these models."),
+    }),
+    targets: () => [],
+    run({ reviewId, verdicts, independent }, { services, owner }) {
+      const pending = services.reviews.read(reviewId);
+      if (pending.by === "person")
+        throw new CatkitError(
+          "needs_person",
+          "A person decides this review.",
+          `Ask them to run \`catkit review approve ${reviewId}\`.`,
+        );
+      const given = byModel(
+        pending,
+        verdicts.map(({ model, ...verdict }) => [model, verdict]),
+      );
+      const reviewer = `${owner}, ${independent ? "independent" : "who may have built it"}`;
+      return settle(services.reviews, pending, given, reviewer);
+    },
+  }),
+  operation({
+    name: "review_view",
+    summary: "See one image of a review at full size",
+    description: "One model's images from a review at full size: its sheet, close-ups or portrait.",
+    kind: "read",
+    cli: { path: "review view", positional: ["reviewId", "model", "view"] },
+    input: z.object({
+      reviewId: z.string(),
+      model: z.string().describe("Name or ID."),
+      view: z.enum(views).default("review"),
+    }),
+    run({ reviewId, model, view }, { services }) {
+      const { packId, images, briefs } = services.reviews.read(reviewId);
+      const { id, name } = findNamed(model, briefs, "model in this review");
+      const image = images.find((item) => shows(item, id, view));
+      if (!image)
+        throw new CatkitError(
+          "not_found",
+          `${name} has no ${view} image in this review.`,
+          `It has ${views.filter((item) => images.some((image) => shows(image, id, item))).join(", ")}.`,
+        );
+      return {
+        data: { modelId: id, name, view, path: image.path },
+        images: [{ path: packFile(packId, image.path) }],
+      };
+    },
+  }),
+  operation({
+    name: "list_reviews",
+    summary: "List reviews waiting for a verdict",
+    description: "List the reviews still waiting for a verdict.",
+    kind: "read",
+    cli: { path: "review list", positional: ["packId"] },
+    input: z.object({ packId: z.string().uuid().optional() }),
+    run: ({ packId }, { services }) => ({
+      data: {
+        reviews: services.reviews.list(packId).map(({ id, by, owner, createdAt, ...review }) => ({
+          reviewId: id,
+          by,
+          owner,
+          createdAt,
+          packId: review.packId,
+          models: review.briefs
+            .filter(({ id }) => review.candidates.some(({ modelId }) => modelId === id))
+            .map(({ name }) => name),
+        })),
+      },
+    }),
+  }),
+  operation({
+    name: "approve_review",
+    summary: "Decide a review yourself, as a person",
+    description: "Settle a review by hand: approve its models, or say what to change.",
+    kind: "write",
+    person: true,
+    cli: { path: "review approve", positional: ["reviewId", "models"] },
+    input: z.object({
+      reviewId: z.string(),
+      models: z.array(z.string()).optional().describe("Only these; all of them if left out."),
+      defects: z.array(z.string()).optional().describe("Send them back with these instead."),
+    }),
+    targets: () => [],
+    run({ reviewId, models, defects = [] }, { services, owner }) {
+      const pending = services.reviews.read(reviewId);
+      const named = models ?? pending.candidates.map(({ modelId }) => modelId);
+      // A person looking at the whole picture needn't fill in the reviewer's face form.
+      const face = Object.fromEntries(faceFeatures.map((key) => [key, "clean"]));
+      const given = byModel(
+        pending,
+        named.map((model) => [
+          model,
+          { verdict: defects.length ? "revise" : "ready", defects, face, previous: [] },
+        ]),
+      );
+      return settle(services.reviews, pending, given, person(owner));
+    },
+  }),
+];
+
+function byModel(
+  { briefs }: PendingReview,
+  verdicts: [model: string, verdict: Record<string, unknown>][],
+) {
+  return new Map(
+    verdicts.map(([model, verdict]) => [
+      findNamed(model, briefs, "model in this review").id,
+      verdict,
+    ]),
+  );
+}
+
+function settle(
+  reviews: Run["services"]["reviews"],
+  pending: PendingReview,
+  verdicts: Map<string, Record<string, unknown>>,
+  reviewer: string,
+): Output {
+  const outcomes = recordVerdicts(pending, verdicts, reviewer);
+  reviews.settle(
+    pending.id,
+    outcomes.map(({ modelId }) => modelId),
+  );
+  const waiting = pending.candidates.length - outcomes.length;
+  return {
+    passed: outcomes.every(({ verdict, superseded }) => verdict === "ready" && !superseded),
+    data: {
+      reviews: outcomes.map(outcome),
+      ...(waiting && { waiting, next: "Give the other models' verdicts with the same reviewId." }),
+    },
+  };
+}
