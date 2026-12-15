@@ -4,9 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { unzipSync } from "fflate";
+import { strFromU8, unzipSync } from "fflate";
 import { encodePng } from "../../agent/lib/image-limits.ts";
-import { getPack, packFile } from "../main/store.ts";
+import { getPack, packFile, setScene } from "../main/store.ts";
 import { parseGlb } from "../shared/glb.ts";
 import { showcasePicture } from "../shared/store-pack.ts";
 import { createEngine, type EngineOptions } from "./engine.ts";
@@ -181,6 +181,7 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, "crate.blend"), relati
 test("from an empty library to a release and a backup", { skip }, async (t) => {
   const drawn: string[] = [];
   let closed = 0;
+  let scenes = 0;
   const { folder, engine, use } = realEngine(t, {
     renderer: {
       plain: false,
@@ -212,7 +213,15 @@ test("from an empty library to a release and a backup", { skip }, async (t) => {
       },
       close: async () => void (closed += 1),
       film: async () => assert.fail("A release takes no films"),
-      showcase: async () => fs.readFileSync(new URL("../../fixtures/lantern.glb", import.meta.url)),
+      showcase: async (id, sceneId) => {
+        scenes += 1;
+        // Someone moves a model while the scene is drawn the first time.
+        const scene = getPack(id).scenes.find((item) => item.id === sceneId)!;
+        const [first, ...others] = scene.objects;
+        if (scenes === 1)
+          setScene(id, { ...scene, objects: [{ ...first!, position: [0, 0, 7] }, ...others] });
+        return fs.readFileSync(new URL("../../fixtures/lantern.glb", import.meta.url));
+      },
     },
   });
   const { data: pack } = await use("create_pack", { name: "Market props" });
@@ -269,12 +278,43 @@ def body(height):
       inside.some((name) => name.toLowerCase().endsWith(file)),
       `${file} in ${inside.join(", ")}`,
     );
+  assert.deepEqual(release.fbx, { made: 2, reused: 0 });
+  assert.equal(scenes, 2, "a scene that changed while it was drawn is drawn again");
+  const scene = JSON.parse(strFromU8(zip[inside.find((name) => /^Scenes.*json$/.test(name))!]!));
+  assert.deepEqual(scene.objects[0].position, [0, 0, 7]);
+
   const again = await engine.call("build_release", {
     input: { packId, to: "out", version: release.version },
     owner: "tester",
     cwd: folder,
   });
   assert.ok(!again.ok && again.error.code === "conflict");
+
+  await use("blender_refine_model", {
+    packId,
+    modelId: names[0],
+    note: "Wider",
+    code: 'catkit_scene.objects["Body"].scale.x = 1.5',
+    userPrompt: "Make it wider",
+    preview: false,
+  });
+  const drafts = { packId, to: "out", wip: true };
+  const { data: draft } = await use("build_release", { ...drafts, models: [names[0]] });
+  assert.match(draft.file, /-wip-partial\.zip$/);
+  assert.deepEqual([draft.models, draft.leftOut, draft.fbx], [1, 1, { made: 1, reused: 0 }]);
+  const { data: rest } = await use("build_release", drafts);
+  assert.deepEqual([rest.models, rest.leftOut, rest.fbx], [2, undefined, { made: 0, reused: 2 }]);
+  // Neither draft is a release, so the next one compares with the one before.
+  assert.deepEqual(
+    getPack(packId).releaseHistory?.map(({ version }) => version),
+    [release.version],
+  );
+  const some = await engine.call("build_release", {
+    input: { packId, to: "out", version: "2.0", models: [names[0]] },
+    owner: "tester",
+    cwd: folder,
+  });
+  assert.ok(!some.ok && some.error.code === "bad_input", JSON.stringify(some));
 
   const { data: backup } = await use("backup_pack", { packId, to: "backup" });
   const { data: restored } = await use("restore_pack", { file: backup.file });

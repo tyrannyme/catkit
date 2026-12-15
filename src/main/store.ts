@@ -73,6 +73,7 @@ import {
 import { describeLicense } from "../shared/licenses.ts";
 import { checkModelRules } from "../shared/model-rules.ts";
 import { effectiveTriangleBudget, parseTriangleBudget } from "../shared/triangle-budget.ts";
+import { fbxRecord, hasCurrentFbx } from "./fbx-copies.ts";
 import { convertModelFile } from "./model-convert.ts";
 import { maxModelBytes, requireWholeGlb } from "./glb-check.ts";
 import { discard, holds, placeFile, stageFile, sweepStaged, writeWhole } from "./whole-file.ts";
@@ -82,10 +83,12 @@ import { storePackFiles, type Showcase, type StoreFiles } from "./store-pack.ts"
 import { digestOf, type Digest } from "./zip.ts";
 import {
   fbxCopyPath,
+  fbxRecordPath,
   nextReleaseVersion,
   planStorePack,
   releaseChanges,
   validReleaseVersion,
+  type BuildChoice,
   type ReleaseCheck,
   type ReleaseProgress,
   type StorePiece,
@@ -3344,96 +3347,107 @@ export function releaseCheck(packId: string): ReleaseCheck {
 }
 
 /**
- * Checks every deliverable, converts missing FBX copies and reads the store ZIP's
- * files. Throws every problem at once, before anything is written. The renderer
+ * Checks every deliverable and reads the store ZIP's files. Throws every problem at once,
+ * before anything is written. The FBX copies and the previews have to be there. The renderer
  * assembles the showcase scene's GLB, since the terrain is built there, and draws it.
  * A `wip` build skips the problems of single pieces and lists them in the ZIP.
+ * `pack` is the pack as it was when the build began: versions never change, so others can
+ * go on working on it.
  */
 export async function prepareStorePack(
   packId: string,
-  showcase: Showcase,
+  showcase: Showcase | undefined,
   version = "1.0",
-  onProgress: (progress: ReleaseProgress) => Promise<void> = async () => {},
-  wip = false,
+  { pack = getPack(packId), wip, only }: BuildChoice & { pack?: Pack } = {},
 ): Promise<{ files: StoreFiles; pieces: StorePiece[] }> {
-  const { pack, pieces, scene, issues } = planBuild(packId, version, wip);
-  const { issues: validation } = await validateBytes(showcase.glb, { format: "glb", maxIssues: 0 });
-  // What makes the file unusable. A flaw in a model's own data, such as a tangent of no length,
-  // is in that model's checks and stops nothing.
-  const first = validation.messages.find(
-    ({ severity, code }) =>
-      severity === 0 && /^(GLB_|INVALID_|UNRESOLVED_|TYPE_MISMATCH)/.test(code),
-  );
-  if (first) {
-    throw new Error(`Invalid showcase scene GLB at ${first.pointer ?? "/"}: ${first.message}`);
-  }
-  if (showcase.picture[0] !== 0x89 || showcase.picture[1] !== 0x50)
-    throw new Error("The showcase scene could not be drawn.");
-  await makeFbxCopies(packId, pieces, onProgress);
-  const fileCount = pieces.reduce((sum, piece) => sum + piece.files.length, 0);
-  await onProgress({ label: `Reading ${fileCount} files and extracting the palette atlas` });
+  const { pieces, scene, issues, leftOut } = planBuild(pack, version, { wip, only });
+  if (showcase) await checkShowcase(showcase);
   return {
     pieces,
     files: storePackFiles(
       pack,
       packDir(packId),
       pieces,
-      scene,
-      showcase,
+      scene && showcase && { scene, showcase },
       version,
-      wip ? issues.filter((issue) => !issue.warning).map((issue) => issue.message) : undefined,
+      {
+        wip: wip
+          ? issues.filter((issue) => !issue.warning).map((issue) => issue.message)
+          : undefined,
+        leftOut,
+      },
     ),
   };
 }
 
-/** What a build of this version holds; throws every problem at once. */
-export function planBuild(packId: string, version: string, wip: boolean) {
-  if (!validReleaseVersion(version))
-    throw new Error("Use a version of dotted numbers, such as 1.0 or 1.2.1.");
-  const pack = getPack(packId);
-  const { pieces, scene, issues, errors } = planStorePack(pack, { wip });
-  if (errors.length || !scene) throw new Error(errors.join("\n"));
-  return { pack, pieces, scene, issues };
+async function checkShowcase({ glb, picture }: Showcase): Promise<void> {
+  const { issues } = await validateBytes(glb, { format: "glb", maxIssues: 0 });
+  // What makes the file unusable. A flaw in a model's own data, such as a tangent of no length,
+  // is in that model's checks and stops nothing.
+  const first = issues.messages.find(
+    ({ severity, code }) =>
+      severity === 0 && /^(GLB_|INVALID_|UNRESOLVED_|TYPE_MISMATCH)/.test(code),
+  );
+  if (first)
+    throw new Error(`Invalid showcase scene GLB at ${first.pointer ?? "/"}: ${first.message}`);
+  if (picture[0] !== 0x89 || picture[1] !== 0x50)
+    throw new Error("The showcase scene could not be drawn.");
 }
 
-/** Makes the FBX copy a release holds of a model's version, if it isn't beside the GLB yet. */
+/** What a build of this version holds; throws every problem at once. */
+export function planBuild(pack: Pack, version: string, choice: BuildChoice) {
+  if (!validReleaseVersion(version))
+    throw new Error("Use a version of dotted numbers, such as 1.0 or 1.2.1.");
+  const { errors, ...plan } = planStorePack(pack, choice);
+  if (errors.length || !(plan.scene || choice.only)) throw new Error(errors.join("\n"));
+  return plan;
+}
+
+/** Whether a model's version has the FBX copy that converting it now would give. */
+export const hasFbxCopy = (packId: string, glb: string): Promise<boolean> =>
+  hasCurrentFbx(fileInPack(packId, glb));
+
+/** Makes the FBX copy a release holds of a model's version, unless the one beside it is current. */
 export async function keepFbxCopy(packId: string, glb: string): Promise<void> {
-  const fbx = fbxCopyPath(glb);
-  if (fs.existsSync(fileInPack(packId, fbx))) return;
+  if (await hasFbxCopy(packId, glb)) return;
+  const source = projectFile(packDir(packId), glb);
   const folder = temporaryFolder("fbx");
   try {
-    const made = path.join(folder, path.basename(fbx));
-    await convertModelFile(projectFile(packDir(packId), glb), made);
-    saveFile(packId, fbx, fs.readFileSync(made));
+    const made = path.join(folder, path.basename(fbxCopyPath(glb)));
+    const { blender } = await convertModelFile(source, made);
+    const fbx = fs.readFileSync(made);
+    saveWithFiles(
+      packId,
+      [
+        [fbxCopyPath(glb), fbx],
+        [fbxRecordPath(glb), fbxRecord(fs.readFileSync(source), fbx, blender)],
+      ],
+      () => {},
+      withPackLock,
+    );
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
 }
 
-/** Makes the FBX copies these pieces don't have yet; throws every failure at once. */
+/** Makes the FBX copies these pieces need; throws every failure at once. */
 export async function makeFbxCopies(
   packId: string,
   pieces: StorePiece[],
   onProgress: (progress: ReleaseProgress) => Promise<void>,
 ): Promise<void> {
   const errors: string[] = [];
-  const source = (piece: StorePiece, kind: "glb" | "fbx") =>
-    piece.files.find((file) => file.kind === kind)!.sourcePath;
-  const missing = pieces.filter(
-    (piece) => !fs.existsSync(fileInPack(packId, source(piece, "fbx"))),
-  );
-  for (const [index, piece] of missing.entries()) {
-    await onProgress({
-      label: `Converting ${piece.name} to FBX`,
-      done: index,
-      total: missing.length,
-    });
+  const missing: Array<{ name: string; glb: string }> = [];
+  for (const { name, files } of pieces) {
+    const glb = files.find((file) => file.kind === "glb")!.sourcePath;
+    if (!(await hasFbxCopy(packId, glb))) missing.push({ name, glb });
+  }
+  for (const [index, { name, glb }] of missing.entries()) {
+    await onProgress({ label: `Converting ${name} to FBX`, done: index, total: missing.length });
     try {
-      await keepFbxCopy(packId, source(piece, "glb"));
+      await keepFbxCopy(packId, glb);
     } catch (cause) {
-      errors.push(
-        `${piece.name} has no FBX: ${cause instanceof Error ? cause.message : String(cause)}`,
-      );
+      errors.push(`${name} has no FBX: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
   }
   if (errors.length) throw new Error(errors.join("\n"));

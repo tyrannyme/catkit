@@ -6,12 +6,15 @@ import {
   checkPack,
   findTurnaround,
   getPack,
+  hasFbxCopy,
   keepFbxCopy,
   releaseCheck,
   releaseSummary,
   saveTurnaround,
 } from "../../main/store.ts";
+import type { Showcase } from "../../main/store-pack.ts";
 import { CatkitError } from "../../shared/errors.ts";
+import { selectedRevision, type Pack } from "../../shared/pack.ts";
 import {
   nextReleaseVersion,
   planStorePack,
@@ -20,9 +23,10 @@ import {
   validReleaseVersion,
   type StoreIssue,
 } from "../../shared/store-pack.ts";
+import { inputHash } from "../jobs.ts";
 import { operation, refuseExisting } from "../operation.ts";
 import { plainPictures } from "../renderer.ts";
-import { inWorker, releaseContents } from "../worker.ts";
+import { inWorker } from "../worker.ts";
 
 const packId = z.string().uuid();
 const shown = 12;
@@ -76,6 +80,50 @@ function grouped(packId: string, issues: StoreIssue[], fixes: boolean) {
         ? { fix: fixFor(issue) }
         : issue.rule && ruleFixes[issue.rule] && { fix: ruleFixes[issue.rule] }),
   }));
+}
+
+/** The models a draft is of, by ID; undefined for the whole pack. */
+function chosenModels(
+  packId: string,
+  wip: boolean,
+  models?: string[],
+  folder?: string,
+): string[] | undefined {
+  if (!models && folder === undefined) return undefined;
+  if (!wip)
+    throw new CatkitError(
+      "bad_input",
+      "A release holds every deliverable. Only a draft can be of some models.",
+      'Add wip: true, or leave a model out of every release with edit_model { modelId, role: "scene-support" }.',
+    );
+  const deliverables = getPack(packId).models.filter(
+    ({ role = "deliverable" }) => role === "deliverable",
+  );
+  const inside = folder?.replace(/^\/+|\/+$/g, "");
+  const chosen = deliverables.filter(
+    (model) =>
+      models?.includes(model.id) ||
+      (inside !== undefined && `${model.folder ?? ""}/`.startsWith(inside && `${inside}/`)),
+  );
+  if (chosen.length) return chosen.map(({ id }) => id);
+  const folders = [...new Set(deliverables.map((model) => model.folder || "(none)"))].sort();
+  throw new CatkitError(
+    "not_found",
+    models
+      ? "None of those models is a deliverable, so there is nothing to release."
+      : `No deliverable is in the folder ${JSON.stringify(folder)}.`,
+    models ? undefined : `The folders are ${folders.slice(0, shown).join(", ")}.`,
+  );
+}
+
+/** What the renderer draws of a scene, to tell whether it changed meanwhile. */
+function sceneContents({ scenes, models }: Pack, sceneId: string): string {
+  const scene = scenes.find(({ id }) => id === sceneId);
+  const used = new Set(scene?.objects.map(({ modelId }) => modelId));
+  return inputHash([
+    scene,
+    models.filter(({ id }) => used.has(id)).map((model) => selectedRevision(model)?.id),
+  ]);
 }
 
 export const releaseOperations = [
@@ -144,7 +192,7 @@ export const releaseOperations = [
     name: "build_release",
     summary: "Build the pack's release ZIP",
     description:
-      "Build the release ZIP: every deliverable as GLB, FBX and Blender file with its preview, the showcase scene and the licence. wip: true builds a draft despite unfinished models and records no release.",
+      "Build the release ZIP: every deliverable as GLB, FBX and Blender file with its preview, the showcase scene and the licence. wip: true builds a draft despite unfinished models and records no release; with models or folder it holds only those.",
     kind: "build",
     listed: true,
     cli: { path: "pack release", positional: ["packId"] },
@@ -153,70 +201,109 @@ export const releaseOperations = [
       to: z.string().default(".").describe("Folder, or the ZIP file to write."),
       version: z.string().optional().describe("Such as 1.2; the next one if left out."),
       wip: z.boolean().default(false),
+      models: z.array(z.string().uuid()).min(1).max(500).optional().describe("For a draft."),
+      folder: z.string().max(240).optional().describe("For a draft: the models in this folder."),
       overwrite: z.boolean().default(false).describe("Replace the ZIP if it exists."),
     }),
     targets: () => [],
-    async run({ packId, to, wip, overwrite, ...given }, run) {
-      const pack = getPack(packId);
+    async run({ packId, to, wip, overwrite, models, folder, ...given }, run) {
+      const only = chosenModels(packId, wip, models, folder);
+      let pack = getPack(packId);
       const version = given.version ?? nextReleaseVersion(pack.releaseHistory);
       if (!validReleaseVersion(version))
         throw new CatkitError(
           "bad_input",
           "Use a version of dotted numbers, such as 1.0 or 1.2.1.",
         );
-      const { pieces, scene, errors } = planStorePack(pack, { wip });
-      if (errors.length || !scene)
-        throw new CatkitError(
-          "checks_failed",
-          `${errors.length} problem${errors.length === 1 ? "" : "s"} block this release. ${errors.slice(0, 5).join(" ")}`,
-          "prepare_release lists each with the call that fixes it.",
-        );
+      const plan = () => {
+        const { errors, ...planned } = planStorePack(pack, { wip, only });
+        if (errors.length || !(planned.scene || only))
+          throw new CatkitError(
+            "checks_failed",
+            `${errors.length} problem${errors.length === 1 ? "" : "s"} block this release. ${errors.slice(0, 5).join(" ")}`,
+            "prepare_release lists each with the call that fixes it.",
+          );
+        return planned;
+      };
+      let { pieces, scene, leftOut } = plan();
       const zip = /\.zip$/i.test(to)
         ? run.path(to)
-        : path.join(run.path(to), storePackFileName(pack.name, version, wip));
+        : path.join(run.path(to), storePackFileName(pack.name, version, { wip, only }));
       refuseExisting(zip, overwrite);
       const { scheduler, renderer } = run.services;
       const draw = (work: () => Promise<Uint8Array>) => scheduler.use("renderer", run.turn, work);
-      const glb = await draw(() => renderer.showcase(packId, scene.sceneId, run.signal));
-      const { base64 } = await callPlayground(
-        packId,
-        scene.sceneId,
-        { type: "capture", ...showcasePicture },
-        run.signal,
-      );
-      const showcase = { glb, picture: Buffer.from(base64, "base64") };
+      let showcase: Showcase | undefined;
+      // The renderer draws the pack as it is by then, and the release is of the pack it drew.
+      // From there on others can change the pack: the versions it ships stay as they are.
+      for (let tries = 1; scene && !showcase; tries += 1) {
+        const { sceneId } = scene;
+        const glb = await draw(() => renderer.showcase(packId, sceneId, run.signal));
+        const { base64 } = await callPlayground(
+          packId,
+          sceneId,
+          { type: "capture", ...showcasePicture },
+          run.signal,
+        );
+        const drawn = getPack(packId);
+        if (sceneContents(drawn, sceneId) === sceneContents(pack, sceneId))
+          showcase = { glb, picture: Buffer.from(base64, "base64") };
+        else if (tries === 3)
+          throw new CatkitError(
+            "conflict",
+            `The showcase scene ${scene.name} kept changing while it was being drawn, so nothing was written.`,
+            "Make the same call again when nobody is changing it or its models.",
+          );
+        else {
+          pack = drawn;
+          ({ pieces, scene, leftOut } = plan());
+        }
+      }
       let { plain } = renderer;
-      for (const [index, { modelId, revisionId, files }] of pieces.entries()) {
+      const work: Array<{ modelId: string; revisionId: string; glb?: string; name: string }> = [];
+      for (const { modelId, revisionId, files, name } of pieces) {
+        if (!findTurnaround(packId, modelId, revisionId)) work.push({ modelId, revisionId, name });
+        const glb = files.find(({ kind }) => kind === "glb")!.sourcePath;
+        if (!(await hasFbxCopy(packId, glb))) work.push({ modelId, revisionId, name, glb });
+      }
+      const total = pieces.reduce((sum, { files }) => sum + files.length, 0);
+      for (const [index, { modelId, revisionId, glb, name }] of work.entries()) {
         run.signal.throwIfAborted();
-        if (!findTurnaround(packId, modelId, revisionId)) {
+        const left = work.length - index;
+        run.progress(
+          total - left,
+          total,
+          `files ready, ${left} to make. Now ${name}'s ${glb ? "FBX" : "preview"}`,
+        );
+        // Blender's turn can't be taken from the worker thread that packs the ZIP.
+        if (glb) await keepFbxCopy(packId, glb);
+        else {
           const image = await draw(() =>
             renderer.turnaround(packId, modelId, revisionId, run.signal),
           );
           plain ||= renderer.plain;
           saveTurnaround(packId, modelId, revisionId, Buffer.from(image).toString("base64"));
         }
-        // Blender's turn can't be taken from the worker thread that packs the ZIP.
-        await keepFbxCopy(packId, files.find(({ kind }) => kind === "glb")!.sourcePath);
-        run.progress(index + 1, pieces.length, pack.models.find(({ id }) => id === modelId)!.name);
       }
       fs.mkdirSync(path.dirname(zip), { recursive: true });
-      const contents = releaseContents(pack, wip);
       const built = await inWorker(
         "release",
-        [{ packId, showcase, version, wip, zip, overwrite, contents }],
+        [{ pack, showcase, version, wip, only, zip, overwrite }],
         {
           signal: run.signal,
           onProgress: (done, total) => run.progress(done, total, "files packed"),
         },
       );
+      const made = work.filter(({ glb }) => glb).length;
       return {
         data: {
           file: zip,
           version,
           wip,
           models: pieces.length,
+          ...(leftOut && { partial: true, leftOut: leftOut.length }),
           files: built.files,
           bytes: built.bytes,
+          fbx: { made, reused: pieces.length - made },
           ...(plain && { pictures: plainPictures }),
         },
       };

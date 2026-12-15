@@ -29,6 +29,7 @@ import {
   createPack,
   getPack,
   importHdri,
+  makeFbxCopies,
   prepareStorePack as prepareFiles,
   recordRelease,
   releaseCheck,
@@ -147,10 +148,7 @@ test("a model that changes while its release is packed stops the release", async
 test("a broken showcase stops even a draft release", async () => {
   const pack = willowMarket();
   const broken = { ...showcase(), glb: showcase().glb.subarray(0, 24) };
-  await assert.rejects(
-    prepareStorePack(pack.id, broken, "1.0", undefined, true),
-    /showcase scene/i,
-  );
+  await assert.rejects(prepareStorePack(pack.id, broken, "1.0", { wip: true }), /showcase scene/i);
 });
 
 test("a scene that can't be used stops a release, a flaw in a model's data doesn't", async () => {
@@ -323,18 +321,6 @@ test("a piece built from voxels ships its MagicaVoxel file", async () => {
   assert.match(strFromU8(files["README.txt"]!), /VOX\/ {7}MagicaVoxel models/);
 });
 
-test("a build with every FBX copy present reports only reading the files", async () => {
-  const pack = willowMarket();
-  const reports: unknown[] = [];
-  const { pieces } = await prepareStorePack(pack.id, showcase(), "1.0", async (progress) => {
-    reports.push(progress);
-  });
-  const fileCount = pieces.reduce((sum, piece) => sum + piece.files.length, 0);
-  assert.deepEqual(reports, [
-    { label: `Reading ${fileCount} files and extracting the palette atlas` },
-  ]);
-});
-
 test("two builds from the same pieces are byte-identical", async () => {
   const pack = willowMarket();
   const first = path.join(dataDirectory, "first.zip");
@@ -402,7 +388,7 @@ test("a WIP build includes unfinished pieces, leaves out ones it can't build and
   );
   assert.ok(!plan.pieces.some((piece) => piece.modelId === empty.id));
 
-  const { files } = await prepareStorePack(pack.id, showcase(), "1.2", undefined, true);
+  const { files } = await prepareStorePack(pack.id, showcase(), "1.2", { wip: true });
   assert.ok(files["GLB/apothecary-stall.glb"]);
   assert.equal(files["Blend/apothecary-stall.blend"], undefined);
   const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
@@ -416,7 +402,55 @@ test("a WIP build includes unfinished pieces, leaves out ones it can't build and
   // The same pack still fails a real build, and a WIP build leaves History alone.
   await assert.rejects(prepareStorePack(pack.id, showcase(), "1.2"), /isn't accepted/);
   assert.equal(getPack(pack.id).releaseHistory, undefined);
-  assert.equal(storePackFileName("Willow Market", "1.2", true), "WillowMarket_v1.2-wip.zip");
+  assert.equal(
+    storePackFileName("Willow Market", "1.2", { wip: true }),
+    "WillowMarket_v1.2-wip.zip",
+  );
+});
+
+test("a draft of some models has only those, and says what it leaves out", async () => {
+  const pack = willowMarket();
+  const empty = addModel(pack.id, "Empty Crate");
+  const models = getPack(pack.id).models;
+  const only = [models.find(({ name }) => name === "Street Lantern")!.id, empty.id];
+  const { files, pieces } = await prepareStorePack(pack.id, undefined, "1.2", { wip: true, only });
+  assert.deepEqual(
+    pieces.map(({ name }) => name),
+    ["Street Lantern"],
+  );
+  assert.ok(!Object.keys(files).some((name) => /market-cart|^Scenes\/|^effects\//.test(name)));
+  const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
+  assert.equal(manifest.release, "1.2-wip-partial");
+  assert.equal(manifest.scene, undefined);
+  assert.deepEqual(manifest.partial, {
+    models: 1,
+    of: 3,
+    leftOut: ["Market Cart", "Empty Crate"],
+  });
+  // A problem of a model nobody asked for is no news.
+  assert.deepEqual(manifest.problems, [
+    "Empty Crate isn't accepted (Planned). Mark it Ready, or make it scene support.",
+    "Empty Crate has no GLB.",
+  ]);
+  const readme = strFromU8(files["README.txt"]!);
+  assert.match(readme, /^Willow Market\n\nONLY PART OF THE PACK\. This ZIP has 1 of its 3 models/);
+  assert.match(readme, /It leaves out:\n\n {2}Market Cart\n {2}Empty Crate\n/);
+  assert.doesNotMatch(readme, /Scenes\/|effects\//);
+  assert.equal(
+    storePackFileName("Willow Market", "1.2", { wip: true, only }),
+    "WillowMarket_v1.2-wip-partial.zip",
+  );
+});
+
+test("a build holds the pack as it was when it began", async () => {
+  const { id } = willowMarket();
+  const pack = getPack(id);
+  const cart = pack.models.find(({ name }) => name === "Market Cart")!;
+  addRevision(id, cart.id, glb("tree.glb"), "import", "Changed meanwhile");
+  updateModel(id, cart.id, { name: "Renamed" });
+  const { files, pieces } = await prepareStorePack(id, showcase(), "1.0", { pack });
+  assert.equal(pieces[0]!.revisionId, cart.selectedRevisionId);
+  assert.ok(files["GLB/market-cart.glb"]);
 });
 
 test("a WIP build still needs the license, a scene and one piece with a GLB", async () => {
@@ -425,7 +459,7 @@ test("a WIP build still needs the license, a scene and one piece with a GLB", as
   assert.deepEqual(planStorePack(getPack(pack.id), { wip: true }).errors, [
     "Give the pack a license: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, or the whole text of another. It becomes LICENSE.txt.",
   ]);
-  await assert.rejects(prepareStorePack(pack.id, showcase(), "1.0", undefined, true), /license/);
+  await assert.rejects(prepareStorePack(pack.id, showcase(), "1.0", { wip: true }), /license/);
 
   const bare = createPack("Bare");
   updatePack(bare.id, { license: "Terms" });
@@ -557,7 +591,7 @@ test("a piece whose FBX can't be converted fails the build", async () => {
   process.env.CATKIT_BLENDER = path.join(dataDirectory, "no-blender");
   try {
     await assert.rejects(
-      prepareStorePack(pack.id, showcase()),
+      makeFbxCopies(pack.id, planStorePack(getPack(pack.id)).pieces.slice(0, 1), async () => {}),
       /^Error: Market Cart has no FBX: Blender was not found\./,
     );
   } finally {

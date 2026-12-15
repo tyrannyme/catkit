@@ -23,7 +23,7 @@ import {
   releaseFile,
   saveTurnaround,
 } from "./store.ts";
-import { inWorker, releaseContents } from "../engine/worker.ts";
+import { inWorker } from "../engine/worker.ts";
 import {
   storePackFileName,
   type BuiltStorePack,
@@ -81,9 +81,9 @@ export function registerProjectIpc() {
       version: string,
       wip = false,
     ): Promise<BuiltStorePack | null> => {
-      const { pack, pieces } = planBuild(packId, version, wip);
-      const contents = releaseContents(pack, wip);
-      const fileName = storePackFileName(pack.name, version, wip);
+      const pack = getPack(packId);
+      const { pieces } = planBuild(pack, version, { wip });
+      const fileName = storePackFileName(pack.name, version, { wip });
       const report = async (progress: ReleaseProgress) =>
         event.sender.send("catkit:release-progress", progress);
       // The plan's checks and every FBX conversion run before asking where to save.
@@ -102,7 +102,7 @@ export function registerProjectIpc() {
         "release",
         [
           {
-            packId,
+            pack,
             showcase: {
               glb: Buffer.from(showcase.glb, "base64"),
               picture: Buffer.from(showcase.picture, "base64"),
@@ -111,7 +111,6 @@ export function registerProjectIpc() {
             wip,
             zip: filePath,
             overwrite,
-            contents,
           },
         ],
         { onProgress: (done, total) => void report({ label, done, total }) },

@@ -20,6 +20,8 @@ import { resolveEnvironment, sceneFloorHeight } from "./scene-environment.ts";
  * compared with their GLB apart from a plain `.fbx`, which is never used.
  */
 export const fbxCopyPath = (glbPath: string) => glbPath.replace(/\.glb$/i, ".checked.fbx");
+/** What that copy was made from and with, which says whether a release can use it again. */
+export const fbxRecordPath = (glbPath: string) => glbPath.replace(/\.glb$/i, ".checked.json");
 
 export type StoreFileKind = "glb" | "fbx" | "blend" | "vox" | "preview";
 
@@ -52,7 +54,7 @@ export interface StorePiece {
   collision?: GlbCollision;
 }
 
-/** What the last build step is doing right now; `done` and `total` count FBX conversions. */
+/** What the last build step is doing right now; `done` and `total` count files. */
 export interface ReleaseProgress {
   label: string;
   done?: number;
@@ -266,6 +268,13 @@ export interface StoreRelease {
   }>;
 }
 
+/** What a build holds: a draft, and of which models, by ID. */
+export interface BuildChoice {
+  wip?: boolean | undefined;
+  /** Every deliverable without it. Only a draft can leave some out. */
+  only?: readonly string[] | undefined;
+}
+
 /**
  * The store ZIP holds every deliverable, each accepted and in all three formats.
  * FBX copies and turnarounds are derived from the GLB, so their paths are known
@@ -274,13 +283,17 @@ export interface StoreRelease {
  * A work-in-progress plan (`wip`) keeps pieces that aren't Ready or have no Blend
  * file, leaves out the ones that can't be built (no GLB, an unusable folder, a
  * path another piece already takes) and doesn't count piece problems as errors.
+ *
+ * With `only`, the plan holds just those models: it has no scene, and names the
+ * deliverables it leaves out.
  */
 export function planStorePack(
   pack: Pack,
-  { wip = false }: { wip?: boolean } = {},
+  { wip = false, only }: BuildChoice = {},
 ): {
   pieces: StorePiece[];
   scene?: StoreScene;
+  leftOut?: string[];
   issues: StoreIssue[];
   /** The blocking issues' messages. */
   errors: string[];
@@ -288,9 +301,8 @@ export function planStorePack(
   const issues: StoreIssue[] = [];
   const pieces: StorePiece[] = [];
   const paths = new Set<string>();
-  const deliverables = pack.models.filter(
-    (model) => (model.role ?? "deliverable") === "deliverable",
-  );
+  const every = pack.models.filter((model) => (model.role ?? "deliverable") === "deliverable");
+  const deliverables = every.filter(({ id }) => !only || only.includes(id));
   const pieceIssue = (model: { id: string; name: string }, text: string, message: string) =>
     issues.push({ modelId: model.id, area: "piece", text, message: `${model.name} ${message}` });
   if (!deliverables.length)
@@ -391,7 +403,13 @@ export function planStorePack(
     ...(scene ? { scene } : {}),
     issues,
     errors: blockingIssues(issues, wip).map((issue) => issue.message),
+    ...(only && {
+      leftOut: every
+        .filter(({ id }) => !pieces.some(({ modelId }) => modelId === id))
+        .map(({ name }) => name),
+    }),
   });
+  if (only) return result();
   const chosen = showcaseScene(pack);
   if (!chosen) {
     issues.push({
@@ -485,9 +503,17 @@ export function packFileStem(packName: string): string {
   return words.map((word) => word[0]!.toUpperCase() + word.slice(1)).join("") || "Pack";
 }
 
+/** What a build calls its version: `1.0`, `1.0-wip`, or `1.0-wip-partial` with only some models. */
+export const buildVersion = (version: string, { wip, only }: BuildChoice = {}): string =>
+  `${version}${wip ? "-wip" : ""}${only ? "-partial" : ""}`;
+
 /** The ZIP's default name, e.g. `WillowMarket_v1.0.zip`; a work-in-progress build adds `-wip`. */
-export function storePackFileName(packName: string, version = "1.0", wip = false): string {
-  return `${packFileStem(packName)}_v${version}${wip ? "-wip" : ""}.zip`;
+export function storePackFileName(
+  packName: string,
+  version = "1.0",
+  choice: BuildChoice = {},
+): string {
+  return `${packFileStem(packName)}_v${buildVersion(version, choice)}.zip`;
 }
 
 export function storePackReadme(
@@ -499,6 +525,8 @@ export function storePackReadme(
   /** A work-in-progress build: the problems it was built despite. */
   wip?: readonly string[],
   omittedModels: readonly string[] = [],
+  /** A draft of some models: the names of those it leaves out. It has no showcase scene. */
+  leftOut?: readonly string[],
 ): string {
   const lit = hdri !== undefined;
   const hdriCredit =
@@ -605,6 +633,12 @@ colour; an engine's default material often doesn't.
   const embedded = textures === "none" ? "" : "embedded textures";
   const atlases =
     textures === "atlases" ? "  Textures/  the palette atlases the pieces are textured with\n" : "";
+  const partial = leftOut
+    ? `
+ONLY PART OF THE PACK. This ZIP has ${pieces.length} of its ${pieces.length + leftOut.length} models, and no showcase scene or
+effects.${leftOut.length ? ` It leaves out:\n\n${leftOut.map((name) => `  ${name}`).join("\n")}` : ""}
+`
+    : "";
   const unfinished = wip
     ? `
 WORK IN PROGRESS. This is not a release: pieces may be unfinished, and some files
@@ -613,17 +647,16 @@ described below may be missing.${wip.length ? `\nBuilt despite:\n\n${wip.map((pr
   const notes = pack.releaseNotes?.trim();
   const known = knownLicense(pack.license ?? "");
   return `${pack.name}
-${unfinished}${notes ? `\n${notes}\n` : ""}
+${partial}${unfinished}${notes ? `\n${notes}\n` : ""}
 ${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}, each in three formats:
 
   GLB/       glTF binary${embedded && ` with ${embedded}`}
   FBX/       converted from the GLB by Blender: Y-up, metres${embedded && `, ${embedded}`}
   Blend/     the editable Blender scene the piece was built in
 ${voxels}  Previews/  front, side, back and top views of each piece
-${atlases}  Scenes/    a showcase scene built from the pieces, as one GLB${lit ? ",\n             with a picture of it and the HDRI it is lit by" : "\n             with a picture of it"}
-
+${atlases}${leftOut ? "" : `  Scenes/    a showcase scene built from the pieces, as one GLB${lit ? ",\n             with a picture of it and the HDRI it is lit by" : "\n             with a picture of it"}\n`}
 ${
-  pack.effectSets?.some((s) => s.effects.length)
+  !leftOut && pack.effectSets?.some((s) => s.effects.length)
     ? `  effects/   Godot 4 scenes and their shared player and tables
 
 Copy effects/ as a unit anywhere in your Godot project. Drag a .tscn

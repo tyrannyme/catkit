@@ -53,8 +53,8 @@ opens and again after every change:
   piece's version. It doesn't block the build; **Check again** opens the check.
 
 **Build** stays disabled with the number of problems beside it until nothing blocks.
-It renders missing turnarounds, assembles the showcase scene, converts missing FBX
-copies, then asks where to save. A missing showcase HDRI stops the build before
+It renders missing turnarounds, assembles the showcase scene, makes the FBX
+copies it needs, then asks where to save. A missing showcase HDRI stops the build before
 CatKit writes the ZIP. FBX copies are Y-up, −Z forward, metre scale, with their textures inside; this
 was verified by Blender and Assimp round trips, not in Unity or Unreal themselves.
 Each conversion opens its FBX again and compares it with the GLB: triangles, size, node
@@ -62,10 +62,22 @@ names, clips, each material's textures and where they sit on it. A difference fa
 what FBX can't hold is listed as `leftOut`. An FBX doesn't say which UV map a texture uses and
 programs take the first, so the conversion puts the one the textures use there, tiling included.
 
+An FBX copy is made once for each version. Beside it, `….checked.json` has the hashes of the GLB, of
+the converter's scripts and of the copy, and Blender's version. While all four are the same, a
+release uses the copy again. Otherwise it converts the model anew, and so it does with a copy that
+has no such file. The GLBs, with their collision, are made anew for every ZIP, which takes
+milliseconds each.
+
 `catkit pack release`, or `build_release` for an MCP client, builds the same ZIP with no
 window open: a [headless browser](headless-renderer.md) draws the turnarounds and
 assembles the scene with the studio's code. `catkit pack check` lists what blocks it, and
 says what the ZIP will hold: the license, the showcase scene, and what each model collides as.
+
+While it runs, other agents go on working. A release takes a Blender for one conversion at a time
+and the renderer for one picture at a time, and whoever waits has their turn in between. It holds
+no lock on the pack: it ships the versions that were selected once the showcase scene was drawn,
+whatever is saved after that. Its progress counts the ZIP's files, those that are ready and those
+still to make, and its result says how many FBX copies were `made` and `reused`.
 
 **Export as WIP**, beside Build, builds despite the problems with single pieces, for
 sharing work in progress. The ZIP is named `…_v1.1-wip.zip`, and its README.txt,
@@ -77,6 +89,13 @@ folder, a path another piece already takes) are left out. The license and showca
 scene still have to be fine, and at least one piece needs a GLB. A WIP build is not a
 release: it isn't recorded in History, so the version isn't used up and the next
 suggestion is unchanged. Show in folder finds it until CatKit quits.
+
+From a terminal or an MCP client, a draft can be of some models only:
+`catkit pack release PACK --wip --folder Market`, or `--models` with their names. It holds
+those models' files, the license, the README and the manifest, without the showcase scene and the effects. The
+ZIP is named `…_v1.1-wip-partial.zip`, README.txt opens with "ONLY PART OF THE PACK" and the names of
+the models it leaves out, and `manifest.json` has them in `partial`. A real release always holds
+every deliverable, and is compared with the last real one.
 
 `manifest.json` records the version and lists every file with its size and SHA-256,
 the model, version and pack file it came from (for an atlas, the GLBs it was taken

@@ -615,5 +615,5 @@ try:
     result = {"ok": True, **main()}
 except Exception as error:  # Report every failure as a readable message.
     result = {"ok": False, "error": str(error)}
-print("CATKIT_RESULT " + json.dumps(result), flush=True)
+print("CATKIT_RESULT " + json.dumps({**result, "blender": bpy.app.version_string}), flush=True)
 sys.exit(0 if result["ok"] else 1)

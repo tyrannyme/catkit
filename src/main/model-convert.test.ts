@@ -15,11 +15,13 @@ import {
   createPack,
   getPack,
   importConverted,
+  makeFbxCopies,
   prepareStorePack,
   setScene,
   updateModel,
   updatePack,
 } from "./store.ts";
+import { planStorePack } from "../shared/store-pack.ts";
 import { writeStorePack } from "./store-pack.ts";
 
 // The textured lantern, a single palette-textured mesh.
@@ -71,6 +73,7 @@ test(
     );
 
     // The release converts the missing FBX copy with headless Blender.
+    await makeFbxCopies(pack.id, planStorePack(getPack(pack.id)).pieces, async () => {});
     const { files, pieces } = await prepareStorePack(
       pack.id,
       { glb: fixture, picture: Buffer.from([0x89, 0x50]) },

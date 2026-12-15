@@ -17,6 +17,7 @@ import { inspectGlbTextures } from "../shared/glb-textures.ts";
 import { releaseSlug, type ModelProvenance } from "../shared/project-exports.ts";
 import {
   STORE_FILE_LABELS,
+  buildVersion,
   storePackReadme,
   type StoreFileKind,
   type StorePiece,
@@ -104,11 +105,17 @@ export function storePackFiles(
   pack: Pack,
   directory: string,
   pieces: StorePiece[],
-  scene: StoreScene,
-  showcase: Showcase,
+  shown: { scene: StoreScene; showcase: Showcase } | undefined,
   version = "1.0",
-  /** A work-in-progress build: the problems it was built despite. */
-  wip?: readonly string[],
+  {
+    wip,
+    leftOut,
+  }: {
+    /** A work-in-progress build: the problems it was built despite. */
+    wip?: readonly string[] | undefined;
+    /** A draft of some models, without the scene and the effects: the names of the others. */
+    leftOut?: readonly string[] | undefined;
+  } = {},
 ): StoreFiles {
   const files: StoreFiles = {};
   const manifest: ManifestFile[] = [];
@@ -210,17 +217,23 @@ export function storePackFiles(
     files[path] = inMemory(new Uint8Array());
     manifest.push({ path, ...digest(files[path]), kind: "godot-ignore" });
   }
-  files[scene.glbPath] = inMemory(showcase.glb);
-  files[scene.picturePath] = inMemory(showcase.picture);
-  files[scene.settingsPath] = inMemory(`${JSON.stringify(scene.settings, null, 2)}\n`);
-  for (const [path, kind] of [
-    [scene.glbPath, "scene"],
-    [scene.picturePath, "scene-picture"],
-    [scene.settingsPath, "scene-settings"],
-  ] as const)
-    manifest.push({ path, ...digest(files[path]!), kind });
-  const hdri = scene.settings.hdri;
-  if (hdri && scene.hdriSourcePath) {
+  const scene = shown?.scene;
+  for (const [path, kind, contents] of shown
+    ? ([
+        [shown.scene.glbPath, "scene", shown.showcase.glb],
+        [shown.scene.picturePath, "scene-picture", shown.showcase.picture],
+        [
+          shown.scene.settingsPath,
+          "scene-settings",
+          `${JSON.stringify(shown.scene.settings, null, 2)}\n`,
+        ],
+      ] as const)
+    : []) {
+    files[path] = inMemory(contents);
+    manifest.push({ path, ...digest(files[path]), kind });
+  }
+  const hdri = scene?.settings.hdri;
+  if (hdri && scene?.hdriSourcePath) {
     let source: string;
     try {
       source = projectFile(directory, scene.hdriSourcePath);
@@ -244,7 +257,7 @@ export function storePackFiles(
     files[file] = stored;
     manifest.push({ path: file, ...digest(stored), kind });
   }
-  for (const entry of pack.effectSets ?? []) {
+  for (const entry of leftOut ? [] : (pack.effectSets ?? [])) {
     const { set, restore } = effectEditSchema.parse({ set: entry.name, restore: entry.version });
     const bytes = fs.readFileSync(
       projectFile(directory, `effects/versions/${set}/${restore}.fx.json`),
@@ -293,7 +306,8 @@ effect = "${name}"
       atlases.size ? "atlases" : embedded ? "embedded" : "none",
       hdri ? (hdri.provenance ?? true) : undefined,
       wip,
-      scene.omittedModels,
+      scene?.omittedModels,
+      leftOut,
     ) + (mounts.length ? `\nEffect mounts at size 1000\n\n${mounts.join("\n")}\n` : ""),
   );
   for (const [path, kind] of [
@@ -308,20 +322,25 @@ effect = "${name}"
         format: "catkit-store-pack",
         version: 1,
         pack: pack.name,
-        release: wip ? `${version}-wip` : version,
+        release: buildVersion(version, { wip: Boolean(wip), only: leftOut }),
         ...(wip ? { wip: true, problems: wip } : {}),
+        ...(leftOut && {
+          partial: { models: pieces.length, of: pieces.length + leftOut.length, leftOut },
+        }),
         ...(effectSets.length && { effectSets, effectPlayer: "effects/godot_effects.gd" }),
         pieces: pieces.map(({ files: pieceFiles, ...piece }) => ({
           ...piece,
           files: pieceFiles.map((file) => file.path),
         })),
-        scene: {
-          name: scene.name,
-          glb: scene.glbPath,
-          picture: scene.picturePath,
-          settings: scene.settingsPath,
-          ...(scene.omittedModels.length ? { omittedModels: scene.omittedModels } : {}),
-        },
+        ...(scene && {
+          scene: {
+            name: scene.name,
+            glb: scene.glbPath,
+            picture: scene.picturePath,
+            settings: scene.settingsPath,
+            ...(scene.omittedModels.length ? { omittedModels: scene.omittedModels } : {}),
+          },
+        }),
         files: manifest.sort((a, b) => byPath(a.path, b.path)),
       },
       null,

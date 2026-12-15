@@ -4,18 +4,10 @@ import { decodePng } from "../../agent/lib/glb-palette.ts";
 import { encodePng, shrink } from "../../agent/lib/image-limits.ts";
 import type { ArchiveRun } from "../main/project-archives.ts";
 import { writeStorePack, type Showcase } from "../main/store-pack.ts";
-import {
-  exportBackup,
-  getPack,
-  prepareStorePack,
-  recordRelease,
-  restoreBackup,
-} from "../main/store.ts";
+import { exportBackup, prepareStorePack, recordRelease, restoreBackup } from "../main/store.ts";
 import { digestOf } from "../main/zip.ts";
 import { CatkitError, errorInfo, type ErrorInfo } from "../shared/errors.ts";
 import type { Pack } from "../shared/pack.ts";
-import { planStorePack } from "../shared/store-pack.ts";
-import { inputHash } from "./jobs.ts";
 
 /** Digits as three columns by five rows, so a sheet's cells can be numbered without a font. */
 const digitRows: Record<string, number[]> = {
@@ -72,13 +64,6 @@ function numberedSheet(images: Uint8Array[], layout: SheetLayout): Uint8Array {
   return encodePng(pixels, { width, height });
 }
 
-/** What a release is made of, to tell whether it changed between rendering and packing. */
-export function releaseContents(pack: Pack, wip: boolean): string {
-  const { pieces, scene } = planStorePack(pack, { wip });
-  const objects = pack.scenes.find(({ id }) => id === scene?.sceneId);
-  return inputHash([pieces.map(({ revisionId, files }) => [revisionId, files]), objects]);
-}
-
 /** Work that would hold up every other caller: zips, hashes and large images. */
 const tasks = {
   async backup(run: ArchiveRun, packId: string, destination: string, overwrite: boolean) {
@@ -92,27 +77,27 @@ const tasks = {
   async release(
     run: ArchiveRun,
     request: {
-      packId: string;
-      showcase: Showcase;
+      /** The pack as it was when the build began. */
+      pack: Pack;
+      /** Absent from a draft of some models. */
+      showcase?: Showcase | undefined;
       version: string;
       wip: boolean;
+      only?: string[] | undefined;
       zip: string;
       overwrite: boolean;
-      contents: string;
     },
   ) {
-    const { packId, showcase, version, wip, zip, overwrite, contents } = request;
-    const { files, pieces } = await prepareStorePack(packId, showcase, version, undefined, wip);
-    if (releaseContents(getPack(packId), wip) !== contents)
-      throw new CatkitError(
-        "conflict",
-        "The pack changed while its release was being built, so nothing was written.",
-        "Make the same call again.",
-      );
+    const { pack, showcase, version, wip, only, zip, overwrite } = request;
+    const { files, pieces } = await prepareStorePack(pack.id, showcase, version, {
+      pack,
+      wip,
+      only,
+    });
     await writeStorePack(files, pieces, zip, { ...run, overwrite });
     const digest = digestOf(zip);
     // A draft isn't a release: History, and the version it suggests next, stay as they were.
-    if (!wip) recordRelease(packId, version, zip, files, pieces, digest);
+    if (!wip) recordRelease(pack.id, version, zip, files, pieces, digest);
     return { files: Object.keys(files).length, ...digest };
   },
   sheet: (_run: ArchiveRun, images: string[], destination: string, layout: SheetLayout) => {

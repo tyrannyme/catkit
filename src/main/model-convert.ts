@@ -15,6 +15,8 @@ export interface ConvertResult {
   clips: string[];
   /** Maps of the model's materials that an FBX has no place for, such as "Iron: Metallic, Roughness". */
   leftOut: string[];
+  /** The version of the Blender that converted it. */
+  blender?: string;
   /** For a .vox input: how many voxels, the extent in voxels (x, y, z) and colours. */
   voxels?: { count: number; size: number[]; colors: number };
 }
@@ -72,6 +74,7 @@ export function convertModel(
             missingTextures?: string[];
             clips?: string[];
             leftOut?: string[];
+            blender?: string;
             voxels?: ConvertResult["voxels"];
           })
         : null;
@@ -80,6 +83,7 @@ export function convertModel(
           missingTextures: result.missingTextures ?? [],
           clips: result.clips ?? [],
           leftOut: result.leftOut ?? [],
+          ...(result.blender && { blender: result.blender }),
           ...(result.voxels && { voxels: result.voxels }),
         });
       else if (signal === "SIGKILL") reject(new Error("Blender model conversion timed out."));

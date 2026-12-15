@@ -344,7 +344,9 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
             aria-invalid={!validVersion}
             onChange={(event) => setVersion(event.target.value.trim())}
           />
-          <span className="release-file">{storePackFileName(pack.name, target || "1.0", wip)}</span>
+          <span className="release-file">
+            {storePackFileName(pack.name, target || "1.0", { wip })}
+          </span>
           <span className="release-since">
             {wip
               ? "WIP build: not recorded in History"
@@ -1062,7 +1064,7 @@ function BuildingPage({
               )}
               <span>
                 {index === 2
-                  ? `Converting FBX copies and writing ${storePackFileName(packName, version, wip)}`
+                  ? `Converting FBX copies and writing ${storePackFileName(packName, version, { wip })}`
                   : label}
               </span>
               {state === "current" && build.total > 0 && (
