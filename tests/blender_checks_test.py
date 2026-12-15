@@ -170,6 +170,34 @@ class CheckFactTests(unittest.TestCase):
         (found,) = facts()["overlaps"]
         self.assertGreater(found["samples"], 100)
 
+    def test_the_space_beside_a_swept_fin_a_leaf_or_a_limb_is_no_slit(self):
+        def sheet(name, corners, thickness):
+            mesh = bpy.data.meshes.new(name)
+            mesh.from_pydata(corners, [], [range(len(corners))])
+            obj = bpy.data.objects.new(name, mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            solid = obj.modifiers.new("Solid", "SOLIDIFY")
+            solid.thickness, solid.offset = thickness, 0
+
+        # A fin that joins the body along its root and hangs beside it below that.
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=.2, depth=1.6, location=(0, 0, 1))
+        sheet("Fin", [(.19, 0, .9), (.19, 0, .5), (.48, 0, 0), (.48, 0, .3)], .03)
+        self.assertEqual(facts()["gaps"], [])
+        # An arm held up, its flat end in a round hand.
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        box("Body", (0, 0, .7), (.3, .46, 1.4))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.1, depth=.6, location=(0, .25, 1.6))
+        bpy.context.object.name = "Arm"
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.1, location=(0, .25, 1.96))
+        bpy.context.object.name = "Hand"
+        self.assertEqual(facts()["gaps"], [])
+        # A post that stops short of the slab it should carry is still found.
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        box("Back", (0, 1.4, 1), (3, .15, 2))
+        box("Slab", (0, 0, 2.05), (3, 3, .1))
+        box("Post", (-1.3, -1.3, .97), (.4, .4, 1.94))
+        self.assertEqual([gap["parts"] for gap in facts()["gaps"]], [["Post", "Slab"]])
+
     def test_a_small_coincident_face_on_a_long_one_is_found(self):
         # The end of a stake, between the points a long board's own face is sampled at.
         for names in (("Bed", "Stake"), ("Plank", "Leg")):

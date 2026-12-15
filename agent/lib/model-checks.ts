@@ -392,7 +392,7 @@ export function evaluateChecks(
   );
   for (const gap of gaps.slice(0, 3))
     notes.push(
-      `${place("gap", gap.parts, gap, `Gap: ${named(gap.parts)} leave a ${length(gap.width)} slit between panels${where(gap.at)}`, doubtful)}; close it, or name one of them in acceptance separateParts if it is intended.`,
+      `${place("gap", gap.parts, gap, `Gap: ${named(gap.parts)} leave a ${length(gap.width)} slit between panels${where(gap.at)}`, doubtful)}; close it. If it is meant, or the close-up shows none, name one of them in acceptance separateParts: it then counts as a part that stands apart.`,
     );
   const degenerate = facts.objects.filter((object) => object.degenerate);
   if (degenerate.length)

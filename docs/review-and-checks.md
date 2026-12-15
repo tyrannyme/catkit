@@ -130,6 +130,11 @@ degree aren't reported: they flicker in a strip a few pixels wide where they mee
 simulated 24-bit depth buffer the strip was one to three pixels from 5 to 40 m away. Two
 curved surfaces that cross again and again, such as tubes of one radius, are.
 
+A gap is a panel's edge, or the end of a post, that runs along another part without reaching it. Sides more
+than 15° apart are a shape and not a slit, as under a swept fin or between leaves, and so is the air beside
+a limb or a block. If a gap is meant, name a part in `separateParts`: no gap is then noted at
+that part, and it may stand apart from the rest.
+
 A review that an outside agent or a person judges comes back as pictures. One model brings all of
 its own. Several bring a numbered sheet of their review sheets, then their clips, portraits,
 expressions and close-ups and the references, each at full size, up to six pictures in all.

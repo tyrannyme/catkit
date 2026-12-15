@@ -111,12 +111,12 @@ def _paint(mesh):
 
 def _construction_part(name, verts, polys):
     points = numpy.array([tuple(v) for v in verts])
-    thin = None
+    thin = long = None
     if len(verts) > 3:
         _, axes = numpy.linalg.eigh(numpy.cov(points.T))
         projected = (points - points.mean(0)) @ axes
         dims = sorted((projected.max(0) - projected.min(0)).tolist())
-        thin = Vector(axes[:, 0].tolist())
+        thin, long = Vector(axes[:, 0].tolist()), Vector(axes[:, 2].tolist())
     else:
         dims = sorted((points.max(0) - points.min(0)).tolist())
     normals = [(verts[p[1]] - verts[p[0]]).cross(verts[p[-1]] - verts[p[0]]).normalized()
@@ -130,7 +130,7 @@ def _construction_part(name, verts, polys):
     rim = {edge for edge, faces in edge_faces.items()
            if len(faces) != 2 or normals[faces[0]].dot(normals[faces[1]]) < .7}
     return {
-        "name": name, "verts": verts, "polys": polys, "dims": dims, "rim": rim, "thin": thin,
+        "name": name, "verts": verts, "polys": polys, "dims": dims, "rim": rim, "thin": thin, "long": long,
         "normals": normals, "edge_faces": edge_faces,
         "min": Vector(points.min(0).tolist()), "max": Vector(points.max(0).tolist()),
         "bvh": BVHTree.FromPolygons(verts, polys),
@@ -281,10 +281,30 @@ def _outward(part, step):
     return normals, False
 
 
-def _gaps(parts, everything, radius, big):
-    """Places where a panel's edge stops just short of another panel.
+# A slit's sides run along each other, within about 15 degrees. A swept fin's edge leaves the
+# body it stands on far faster, and so does a leaf's from the next one: that is their shape.
+_SLIT_SPREAD = math.tan(math.radians(15))
 
-    Rays continue each panel past its rim, in its own plane, so a wall top finds
+
+def _panel(part):
+    return part["thin"] is None or part["dims"][0] <= .5 * part["dims"][1]
+
+
+def _ends(part, directions):
+    """The directions in which a part is meant to reach another: a panel's in its own plane, a
+    post's or a beam's along its length. A block or a limb has air beside it in any sound model."""
+    if part["thin"] is None:
+        return directions
+    if _panel(part):
+        return [d for d in directions if abs(d.dot(part["thin"])) < .5]
+    _, width, length = part["dims"]
+    return [d for d in directions if abs(d.dot(part["long"])) > .9] if length >= 1.5 * width else []
+
+
+def _gaps(parts, everything, radius, big):
+    """Places where a panel's edge, or a post's end, stops just short of another part.
+
+    Rays continue each part past its rim, in its own plane, so a wall top finds
     the roof above it while trim laid over a face finds nothing.
     """
     widest, narrowest = radius * .06, max(2e-3, radius * 1e-3)
@@ -294,6 +314,8 @@ def _gaps(parts, everything, radius, big):
         if not big(b) or b.get("card"):
             continue
         normals, closed = _outward(b, radius * 1e-4)
+        panel = _panel(b)
+        heart = sum(b["verts"], Vector()) / len(b["verts"])
         for u, v in b["rim"]:
             start, end = b["verts"][u], b["verts"][v]
             length = (end - start).length
@@ -307,21 +329,27 @@ def _gaps(parts, everything, radius, big):
                 middle = sum((b["verts"][k] for k in polygon), Vector()) / len(polygon)
                 beyond = edge.cross(normals[faces[0]])
                 directions = [beyond if beyond.dot(start - middle) > 0 else -beyond]
-            if b["thin"] is not None:
-                directions = [d for d in directions if abs(d.dot(b["thin"])) < .5]
+            directions = _ends(b, directions)
             if not closed:
                 directions += [-d for d in directions]
+            if not directions:
+                continue
             steps = max(2, int(length / (radius * .02)))
             for t in range(steps):
                 point = start.lerp(end, (t + .5) / steps)
                 for direction in directions:
-                    hit, _, polygon, distance = everything.bvh.ray_cast(point + direction * 1e-4, direction, widest)
-                    if hit is None or distance < narrowest:
+                    hit, facing, polygon, distance = everything.bvh.ray_cast(point + direction * 1e-4, direction, widest)
+                    if hit is None or distance < narrowest or (
+                            abs(facing.dot(edge)) > _SLIT_SPREAD * abs(facing.dot(direction))):
                         continue
                     j = everything.owner[polygon]
                     # A point buried in the other part is a joint, not a gap.
                     if j == i or not big(parts[j]) or parts[j].get("card") or all(
                             parts[j]["bvh"].ray_cast(point, axis)[0] is not None for axis in _AXES):
+                        continue
+                    # So is the end of a limb sunk in a rounder part, as an arm's in its hand: its
+                    # rim stands off that part all round.
+                    if not panel and _inside(parts[j], heart + direction * (point - heart).dot(direction)):
                         continue
                     # A slit with a surface just behind it, like a window head under
                     # a beam with plaster behind both, is not a hole.
