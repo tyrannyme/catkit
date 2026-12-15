@@ -205,7 +205,12 @@ test(
     const { min: _min, max: _max, ...leaf } = checked!.collision!.moving![0]!;
     assert.deepEqual(
       { ...checked!.collision, moving: [leaf] },
-      { shape: "trimesh", triangles: 36, moving: [{ part: "leaf", shape: "convex", points: 16 }] },
+      {
+        shape: "trimesh",
+        node: "Collision",
+        triangles: 36,
+        moving: [{ part: "leaf", node: "leaf collision", shape: "convex", points: 16 }],
+      },
     );
     assert.deepEqual(
       checked!.issues.filter((issue) => /collision/i.test(issue)),

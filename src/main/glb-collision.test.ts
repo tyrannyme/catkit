@@ -103,11 +103,43 @@ type Glb = {
 };
 const manifest = (bytes: Uint8Array) => parseGlb(bytes).document as Glb;
 
-/** A piece's collision without the boxes its moving shapes are held to. */
-const plain = (collision: ReturnType<typeof addGlbCollision>["collision"]) =>
-  collision?.moving
-    ? { ...collision, moving: collision.moving.map(({ min: _min, max: _max, ...rest }) => rest) }
-    : collision;
+/** A piece's collision without its nodes' names or the boxes its moving shapes are held to. */
+const plain = (collision: ReturnType<typeof addGlbCollision>["collision"]) => {
+  const { node: _node, ...still } = collision ?? {};
+  return collision?.moving
+    ? {
+        ...still,
+        moving: collision.moving.map(({ node: _name, min: _min, max: _max, ...rest }) => rest),
+      }
+    : still;
+};
+
+test("a piece's collision names each node that carries a shape, as the GLB has it", () => {
+  for (const [glb, nodes] of [
+    [boxesGlb([crate]), [["Collision", undefined]]],
+    [
+      doorGlb,
+      [
+        ["Collision", undefined],
+        ["leaf collision", "leaf"],
+      ],
+    ],
+    [worm, [["Collision", undefined]]],
+  ] as const) {
+    const { bytes, collision } = addGlbCollision(glb);
+    const told = [
+      ...(collision!.shape ? [[collision!.node, undefined]] : []),
+      ...(collision!.moving ?? []).map(({ node, part }) => [node, part]),
+    ];
+    assert.deepEqual(told, nodes);
+    assert.deepEqual(
+      told.map(([node]) => node),
+      manifest(bytes)
+        .nodes.filter((node) => node.extensions?.OMI_physics_body)
+        .map(({ name }) => name),
+    );
+  }
+});
 
 /** The GLB with one more clip: two keys on one node, half a second apart. */
 function withClip(
@@ -172,7 +204,7 @@ const steps: Box[] = [
 
 test("a solid crate collides as its box, centred on it", () => {
   const { bytes, collision } = addGlbCollision(boxesGlb([crate]));
-  assert.deepEqual(collision, { shape: "box" });
+  assert.deepEqual(plain(collision), { shape: "box" });
   const glb = manifest(bytes);
   assert.deepEqual(glb.extensionsUsed, ["OMI_physics_shape", "OMI_physics_body"]);
   assert.deepEqual(glb.extensions?.OMI_physics_shape?.shapes, [
@@ -188,7 +220,7 @@ test("a solid crate collides as its box, centred on it", () => {
 
 test("a flat decal collides as a box with some thickness", () => {
   const { bytes, collision } = addGlbCollision(boxesGlb([{ min: [-1, 0, -1], max: [1, 0, 1] }]));
-  assert.deepEqual(collision, { shape: "box" });
+  assert.deepEqual(plain(collision), { shape: "box" });
   assert.deepEqual(
     manifest(bytes).extensions?.OMI_physics_shape?.shapes[0]?.box?.size,
     [2, 0.01, 2],
@@ -367,7 +399,7 @@ const crown: Box = { min: [-1, 1.5, -1], max: [1, 3, 1] };
 
 test("cutout cards are left out of the shape that fits: a tree collides as its trunk", () => {
   const tree = addGlbCollision(cardsGlb([trunk, crown], [1]));
-  assert.deepEqual(tree.collision, { shape: "box", fitted: trunk });
+  assert.deepEqual(plain(tree.collision), { shape: "box", fitted: trunk });
   assert.deepEqual(manifest(tree.bytes).extensions?.OMI_physics_shape?.shapes, [
     { type: "box", box: { size: [0.25, 2, 0.25] } },
   ]);
@@ -375,7 +407,7 @@ test("cutout cards are left out of the shape that fits: a tree collides as its t
   const grass = addGlbCollision(cardsGlb([crown], [0]));
   assert.equal(grass.collision, undefined);
   assert.match(grass.without!, /cutout cards/);
-  assert.deepEqual(addGlbCollision(cardsGlb([trunk, crown], [1]), "box").collision, {
+  assert.deepEqual(plain(addGlbCollision(cardsGlb([trunk, crown], [1]), "box").collision), {
     shape: "box",
   });
 });
@@ -384,7 +416,7 @@ test("a cutout that isn't a card material is solid: a PS1 atlas with a hole stil
   // catkit_psx_material exports double-sided MASK as soon as its atlas has a hole, on
   // crates and gates that are solid; only catkit_cutout_material's cards are left out.
   const crateOnHoledAtlas = cardsGlb([crown], [0], "PSX atlas");
-  assert.deepEqual(addGlbCollision(crateOnHoledAtlas).collision, { shape: "box" });
+  assert.deepEqual(plain(addGlbCollision(crateOnHoledAtlas).collision), { shape: "box" });
   const gate = addGlbCollision(cardsGlb([trunk, crown], [1], "PSX atlas"));
   assert.equal(gate.collision?.fitted, undefined);
   assert.deepEqual(
@@ -401,7 +433,7 @@ test("a piece whose clips move nothing collides as a static piece", () => {
       skins: [{ joints: [0] }],
     }),
   );
-  assert.deepEqual(collision, { shape: "box" });
+  assert.deepEqual(plain(collision), { shape: "box" });
 });
 
 test("a door's frame stays a static shape and its leaf's shape swings on the hinge", () => {
@@ -433,7 +465,7 @@ test("a part a clip scales to nothing gets no shape, and neither does what rides
   // A leaf that pops in from nothing: its body would have no size.
   const pop = withClip(doorGlb, "leaf_joint", "scale", [0, 0, 0], [1, 1, 1]);
   const { bytes, collision } = addGlbCollision(pop);
-  assert.deepEqual(collision, { shape: "trimesh", triangles: 36, vanishing: ["leaf"] });
+  assert.deepEqual(plain(collision), { shape: "trimesh", triangles: 36, vanishing: ["leaf"] });
   assert.ok(!manifest(bytes).nodes.some((node) => node.name === "leaf collision"));
   // A squash that only resizes it keeps its shape.
   const squash = withClip(doorGlb, "leaf_joint", "scale", [1, 1, 1], [1.2, 0.8, 1.2]);

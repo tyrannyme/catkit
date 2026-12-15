@@ -142,6 +142,11 @@ in a glTF mesh that no node draws. The revision in the pack is unchanged: `src/m
 shape when a release is built, after [each moving part became one node](animation.md#jointed-animation), so a GLB in a release differs from its revision, and
 `manifest.json` and History hash the one in the ZIP. FBX and Blend files have no collision.
 
+In `manifest.json`, a piece's `collision` names the GLB node of each shape: `node` beside `shape`
+for the parts that never move, and in `moving` a `node` with the `part` it follows, such as
+`"leaf collision"` and `"leaf"`. A skinned piece's body follows no part, so it has no `part`. Godot
+writes `_` for characters its node names can't hold, such as a point.
+
 A model is named after its file in an engine. A part with that same name gets `_part` added in the release,
 because Godot would call the model `crate2` otherwise. The revision keeps its names.
 

@@ -31,6 +31,8 @@ const GROUND_HEIGHT = 0.25;
 const GROUND_WIDTH = 1;
 /** Thinner than this along an axis, in metres, a piece is flat and has no hull. */
 const FLAT = 0.001;
+/** The node of a piece's one shape, or of the shape of what doesn't move. */
+const BODY = "Collision";
 /** The most points a hull keeps. */
 const HULL_POINTS = 64;
 /** Above this many vertices, a hull is taken from one vertex per cell of a fine grid. */
@@ -674,9 +676,11 @@ export function addGlbCollision(bytes: Uint8Array, setting?: ModelCollision): Gl
     if (mesh?.cards && !mesh.triangles.length) return { bytes, without: cardsOnly };
     if (!mesh?.triangles.length) return unreadable;
     const { shape, info, at } = addShape(mesh, true, true);
-    collision.moving = [{ shape: shape as MovingShape, ...info, ...boundsOf(mesh.positions) }];
+    collision.moving = [
+      { node: BODY, shape: shape as MovingShape, ...info, ...boundsOf(mesh.positions) },
+    ];
     added.push({
-      name: "Collision",
+      name: BODY,
       ...placement(IDENTITY, at),
       extensions: {
         OMI_physics_body: { motion: { type: "kinematic" }, collider: { shape: 0 } },
@@ -730,12 +734,13 @@ export function addGlbCollision(bytes: Uint8Array, setting?: ModelCollision): Gl
       if (carrier < 0) {
         Object.assign(collision, {
           shape: shape as CollisionShape,
+          node: BODY,
           ...info,
           // What the pack check holds a shape fitted without its cards to, such as a trunk.
           ...(mesh.cards ? { fitted: boundsOf(mesh.positions) } : {}),
         });
         added.push({
-          name: "Collision",
+          name: BODY,
           // A box always carries where it is, as it always has: releases of pieces
           // that don't move keep their bytes.
           ...(shape === "box" ? { translation: at } : {}),
@@ -749,6 +754,7 @@ export function addGlbCollision(bytes: Uint8Array, setting?: ModelCollision): Gl
       const name = partOf(carrier);
       (collision.moving ??= []).push({
         part: name,
+        node: `${name} collision`,
         shape: shape as MovingShape,
         ...info,
         ...boundsOf(mesh.positions),

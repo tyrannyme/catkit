@@ -33,6 +33,8 @@ export const COLLISION_GODOT_CLASSES: Record<CollisionShape | MovingShape, strin
 export interface MovingCollision {
   /** The jointed part it follows through the clips; absent for a skinned piece's body on its root. */
   part?: string;
+  /** The GLB node that carries it. Records made before it was kept have none. */
+  node?: string;
   shape: MovingShape;
   /** The convex hull's points. */
   points?: number;
@@ -45,6 +47,8 @@ export interface MovingCollision {
 export interface GlbCollision {
   /** The static shape, for every part that never moves; absent when every part moves. */
   shape?: CollisionShape;
+  /** The GLB node that carries the static shape. Records made before it was kept have none. */
+  node?: string;
   /** The convex hull's points. */
   points?: number;
   /** The triangle mesh's triangles. */

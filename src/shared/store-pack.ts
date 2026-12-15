@@ -569,7 +569,8 @@ any piece inside a body of your own, such as a CharacterBody3D, delete the piece
 first, or the two push each other.
 
 Other engines ignore the extensions and see empty nodes: one named Collision, and one on
-each moving part. The FBX and Blend files have no collision.
+each moving part. In manifest.json, each piece's "collision" names those nodes and the part
+each one follows. The FBX and Blend files have no collision.
 `
     : "";
   const animated = pieces.some((piece) => piece.clips?.length)
