@@ -13,7 +13,7 @@ import { flagFor } from "./arguments.ts";
  */
 const explains = new Set(
   (
-    "message next error reason detail fix change replace answer larger picture godot verification " +
+    "message next error reason detail fix change replace answer call larger picture godot verification " +
     "outdatedNext clipsNext expressionsNext objectsNote workCheckpointNote allImporters " +
     "objectsOmitted createdObjectsOmitted"
   ).split(" "),
@@ -98,17 +98,20 @@ export function shellWording(operations: OperationInfo[]) {
   const command = (operation: OperationInfo, given?: string): string => {
     const { cli } = operation;
     const said = [`catkit ${cli.path}`];
+    const places: string[] = [];
     for (const part of given === undefined ? [] : parts(given)) {
       const [, field = part, value] = /^(\w+)\s*(?::\s*([\s\S]*))?$/.exec(part) ?? [];
       const schema = fieldsOf(operation)[field];
       const name = flagFor(field, fieldsOf(operation)).toUpperCase();
       const id = /Ids?$/.test(field) && !cli.positional.includes(field) ? "ID" : name;
       const place = value === undefined ? id : argument(value);
-      if (cli.positional.includes(field) && field !== "packId") said.splice(1, 0, place);
+      if (cli.positional.includes(field) && field !== "packId")
+        places[cli.positional.indexOf(field)] = place;
       else if (value !== undefined || schema?.type === "boolean")
         said.push(flag(operation, field, value));
       else said.push(`--${flagFor(field, fieldsOf(operation))} ${id}`);
     }
+    said.splice(1, 0, ...places.filter(Boolean));
     return said.join(" ");
   };
 

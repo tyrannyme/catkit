@@ -63,6 +63,10 @@ test("a call becomes its command, with its fields as flags and words", () => {
     ['get_job { jobId: "job-1a2b" }', "catkit job wait job-1a2b"],
     ['`guide { topic: "blender" }`', "`catkit guide blender`"],
     ['`build_models { module: "parts" }`', "`catkit model build-many --module parts`"],
+    [
+      'review_view { reviewId: "review-1", model: "Barrel", view: "contacts" }',
+      "catkit review view review-1 Barrel contacts",
+    ],
     ["Change it with blender_refine_model.", "Change it with `catkit model refine`."],
     ["`blender_refine_model { preview: false }`", "`catkit model refine --no-preview`"],
     ["`blender_refine_model` with `rebuild: true`", "`catkit model refine` with `--rebuild`"],

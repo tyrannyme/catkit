@@ -41,8 +41,8 @@ work and holds the skills; the server's instructions send the agent there first.
 - Wherever a tool asks for an ID, a name does.
 - Wherever a tool takes a script in `code`, `@crate.py` is a file: by its whole path, or from the
   folder the client started CatKit in.
-- A build's result carries its render as an image, and its path under `images`. Past 6 MB a result
-  has only the paths.
+- A build's result carries its render as an image, and its path under `images`. Pictures that
+  would take a result past 6 MB stay files, and `warning` says which.
 - Errors are JSON with a `code`, a `message` and often `next`, what to do about it.
 - A call waits up to 45 seconds. Work that takes longer goes on as a job: the result is a `jobId`,
   and `get_job` waits for what the call would have returned. `job_state` says at once how it stands.

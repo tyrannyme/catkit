@@ -123,6 +123,12 @@ the pack; a re-review gets the previous findings as a checklist, says which are
 fixed, and judges the images from scratch without seeing the earlier verdict: a
 reviewer told to keep its verdict drifts to approving models that blind reviews fail.
 
+A review that an outside agent or a person judges comes back as pictures. One model brings all of
+its own. Several bring a numbered sheet of their review sheets, then their clips, portraits,
+expressions and close-ups and the references, each at full size, up to six pictures in all.
+`shown` says what each picture is. `notShown` has the rest, each with the call that shows it, so
+twelve models can't flood a context and no picture goes missing unsaid.
+
 The reviewer is a short agent loop (up to six model calls) that loads the context
 it needs. It starts with the candidate's renders, its brief and latest request,
 the pack style, its previous findings, up to four references and a text index of

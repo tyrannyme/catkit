@@ -25,6 +25,10 @@ import { inWorker } from "../worker.ts";
 const views = ["review", "contacts", "expressions", "portrait", "playback"] as const;
 const shows = (image: ReviewImage, modelId: string, view: string) =>
   image.modelId === modelId && image.path.endsWith(`-${view}.png`);
+/** Pictures that come with a review. It names the call that shows each of the others. */
+const mostPictures = 6;
+/** What to send first of several models: what their sheets show least of. */
+const closer = ["playback", "portrait", "expressions", "contacts"] as const;
 
 /** The call that answers a review, with a place for everything it asks about each model. */
 function answering({ id, candidates, briefs }: PendingReview): string {
@@ -49,25 +53,44 @@ function answering({ id, candidates, briefs }: PendingReview): string {
 async function handOver(pending: PendingReview, run: Run): Promise<Output> {
   const { id, packId, candidates, images, briefs, mode } = pending;
   const file = (relative: string) => packFile(packId, relative);
-  const sheets = candidates.flatMap(
-    ({ modelId }) => images.find((image) => shows(image, modelId, "review")) ?? [],
-  );
-  let shown: { path: string; shows: string }[];
-  if (candidates.length === 1)
-    shown = images.slice(0, 6).map(({ path, label }) => ({ path: file(path), shows: label }));
-  else {
+  const nameOf = (modelId: string) => briefs.find((item) => item.id === modelId)!.name;
+  const several = candidates.length > 1;
+  const wanted = several
+    ? [
+        ...closer.flatMap((view) =>
+          candidates.flatMap(({ modelId }) =>
+            images.filter((image) => shows(image, modelId, view)),
+          ),
+        ),
+        ...images.filter(({ modelId }) => !modelId),
+      ]
+    : images;
+  const fits = several ? mostPictures - 1 : mostPictures;
+  const shown = wanted
+    .slice(0, fits)
+    .map((image) => ({ path: file(image.path), shows: image.label }));
+  if (several) {
     const sheet = path.join(run.folder, "review.png");
+    const sheets = candidates.flatMap(
+      ({ modelId }) => images.find((image) => shows(image, modelId, "review")) ?? [],
+    );
     await inWorker("sheet", [
       sheets.map((image) => file(image.path)),
       sheet,
-      {
-        columns: 2,
-        width: 768,
-        height: 512,
-      },
+      { columns: 2, width: 768, height: 512 },
     ]);
-    shown = [{ path: sheet, shows: "Each model's review sheet, numbered as in models" }];
+    shown.unshift({ path: sheet, shows: "Each model's review sheet, numbered as in models" });
   }
+  const { references, models } = getPack(packId);
+  const stored = [...references, ...models.flatMap((model) => model.references)];
+  /** The call that shows a picture which didn't come along. */
+  const callFor = ({ modelId, path }: ReviewImage): string => {
+    if (!modelId)
+      return `read_reference_image { packId: "${packId}", referenceId: "${stored.find((item) => item.path === path)?.id}" }`;
+    const view = views.find((item) => path.endsWith(`-${item}.png`));
+    return `review_view { reviewId: "${id}", model: ${JSON.stringify(nameOf(modelId))}, view: "${view}" }`;
+  };
+  const notShown = wanted.slice(fits);
   return {
     data: {
       reviewId: id,
@@ -76,7 +99,7 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
             next: `A person decides this one: \`catkit review approve ${id}\`, or with --defects what to change.`,
           }
         : {
-            next: "Judge the renders against each brief by the rubric, or better, have a fresh subagent that didn't build them do it. Then send the answer with your verdicts filled in.",
+            next: `${notShown.length ? "See the pictures in notShown as well: these are not all of them. " : ""}Judge the renders against each brief by the rubric, or better, have a fresh subagent that didn't build them do it. Then send the answer with your verdicts filled in.`,
             answer: answering(pending),
             rubric: reviewRubric(
               mode,
@@ -85,7 +108,7 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
           }),
       ...(pending.scope && { scope: pending.scope }),
       models: candidates.map(({ modelId, measured, portrait }, index) => {
-        const { name, brief, measurements, contacts, findings } = briefs.find(
+        const { name, brief, measurements, contacts, twinOf, findings } = briefs.find(
           (item) => item.id === modelId,
         )!;
         return {
@@ -98,16 +121,19 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
           ...(contacts?.length && {
             closeUps: contacts.map(({ kind, parts }) => `${kind}: ${parts.join(" / ")}`),
           }),
+          ...(twinOf && { closeUpsOf: `${twinOf}, which has the same geometry` }),
           ...(findings?.length && { lastFindings: findings }),
           ...(measured.length && { measuredDefects: measured }),
           ...(portrait && { needsFace: true }),
           views: views.filter((view) => images.some((image) => shows(image, modelId, view))),
         };
       }),
-      images: shown.map((image) => image.shows),
-      ...(candidates.length > 1 && {
-        larger:
-          "review_view { reviewId, model, view } shows one model's sheet or close-ups in full.",
+      shown: shown.map((image) => image.shows),
+      ...(notShown.length && {
+        notShown: notShown.map((image) => ({ shows: image.label, call: callFor(image) })),
+      }),
+      ...(several && {
+        larger: `The sheets are smaller here. review_view { reviewId: "${id}", model: ${JSON.stringify(nameOf(candidates[0]!.modelId))} } shows one in full.`,
       }),
     },
     images: shown.map(({ path }) => ({ path })),

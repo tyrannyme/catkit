@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -171,6 +173,30 @@ test("a result carries its picture, and the files' paths for other tools", async
   });
   assert.equal(failed.isError, true);
   assert.match(textOf(failed), /oldText was not found/);
+});
+
+test("pictures too big for one reply stay files, and the reply says which", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "catkit-test-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const images = [2, 5, 1].map((size, index) => {
+    const file = path.join(folder, `${index}.png`);
+    fs.writeFileSync(file, Buffer.alloc(size * 1024 * 1024));
+    return { path: file, mimeType: "image/png" };
+  });
+  const server = createRelay({
+    operations,
+    place: { library: folder, userData: folder },
+    client: {
+      call: async () => ({ ok: true, result: { data: { done: true }, images } }),
+      close: async () => {},
+    },
+  });
+  const client = new Client({ name: "tester", version: "1.0.0" });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  const result = (await client.callTool({ name: "create_pack", arguments: {} })) as CallToolResult;
+  assert.equal(result.content.length, 3);
+  assert.match(dataOf(result).warning, /Only 2 of the 3 files.*number 2\./);
 });
 
 test("calls of one client are one owner, named after it", async (t) => {

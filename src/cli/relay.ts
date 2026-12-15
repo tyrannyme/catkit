@@ -88,15 +88,20 @@ export function listedTools(operations: OperationInfo[], all = false): Tool[] {
   return [...offered.filter(({ listed }) => listed).map(brief), findTool, callTool];
 }
 
-function imageParts(result: Result): CallToolResult["content"] {
+/** The pictures that fit in a reply, in order, and which of them, counted from 1, stay files. */
+function imageParts({ images = [] }: Result) {
   let size = 0;
-  return (result.images ?? []).flatMap(({ path, mimeType }) => {
+  const left: number[] = [];
+  const parts: CallToolResult["content"] = images.flatMap(({ path, mimeType }, index) => {
     const bytes = fs.readFileSync(path);
+    if (size + bytes.length > largestImages) {
+      left.push(index + 1);
+      return [];
+    }
     size += bytes.length;
-    return size <= largestImages
-      ? [{ type: "image" as const, data: bytes.toString("base64"), mimeType }]
-      : [];
+    return [{ type: "image" as const, data: bytes.toString("base64"), mimeType }];
   });
+  return { parts, left };
 }
 
 const failure = (
@@ -119,9 +124,19 @@ function answer(reply: Reply): CallToolResult {
     const status = { jobId, state, ...how, next, ...repeated };
     return { content: [{ type: "text", text: JSON.stringify(status) }] };
   }
-  const value = resultValue(reply.result, { repeat });
+  const { parts, left } = imageParts(reply.result);
+  const { warning } = reply.result;
+  const tooBig =
+    left.length &&
+    `Only ${parts.length} of the ${reply.result.images!.length} files in images are in this reply, which can't hold more. Open the others: number ${left.join(", ")}.`;
+  const value = resultValue(
+    tooBig
+      ? { ...reply.result, warning: [warning, tooBig].filter(Boolean).join(" ") }
+      : reply.result,
+    { repeat },
+  );
   const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
-  return { content: [{ type: "text", text }, ...imageParts(reply.result)] };
+  return { content: [{ type: "text", text }, ...parts] };
 }
 
 export interface RelayOptions {

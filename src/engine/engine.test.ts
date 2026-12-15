@@ -5,7 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { testEngine } from "../../tests/fake-worker.ts";
-import { getPack } from "../main/store.ts";
+import { encodePng } from "../../agent/lib/image-limits.ts";
+import { addReference, getPack, updateModel } from "../main/store.ts";
 
 const build = (model: string, code = "box()", more: object = {}) => ({
   packId: "Market",
@@ -572,7 +573,14 @@ test("an agent reviews what was built, and only that makes it ready", async (t) 
     models.map((model: { name: string }) => model.name),
     ["Barrel", "Crate"],
   );
-  assert.equal(opened.result.images?.length, 1);
+  const { shown, notShown } = opened.result.data as Record<string, any>;
+  assert.deepEqual(shown, [
+    "Each model's review sheet, numbered as in models",
+    "Close-ups: Barrel",
+  ]);
+  assert.match(models[1].closeUpsOf, /^Barrel, /);
+  assert.equal(opened.result.images?.length, 2);
+  assert.equal(notShown, undefined);
   // The call that answers it names every model, and is refused until the verdicts are filled in.
   const [, id, given] = /^submit_review \{ reviewId: "(.+?)", verdicts: (.+) \}$/.exec(answer)!;
   assert.equal(id, reviewId);
@@ -611,6 +619,33 @@ test("an agent reviews what was built, and only that makes it ready", async (t) 
       .code,
     "not_found",
   );
+});
+
+test("a review of many models sends six pictures, and the call that shows each of the others", async (t) => {
+  const names = Array.from({ length: 12 }, (_, index) => `Crate ${index + 1}`);
+  const { call, ok, packId, ids } = await market(t, names);
+  await ok("build_models", { packId, models: names.map((model) => ({ model, code: "a()" })) });
+  // A character is judged by its portrait too.
+  for (const modelId of Object.values(ids)) updateModel(packId, modelId, { tags: ["character"] });
+  const png = encodePng(new Uint8Array(8 * 8 * 4).fill(90), { width: 8, height: 8 });
+  addReference(packId, "Harbour", Buffer.from(png).toString("base64"), "image/png");
+  const opened = await call("review", { packId, models: names });
+  assert.ok(opened.ok && "result" in opened, JSON.stringify(opened));
+  const { data, images } = opened.result;
+  const { shown, notShown, next } = data as Record<string, any>;
+  assert.equal(images?.length, 6);
+  assert.equal(shown.length, 6);
+  assert.match(next, /^See the pictures in notShown/);
+  // Twelve portraits, the one set of close-ups they share and the reference, less the five here.
+  assert.equal(notShown.length, 12 + 1 + 1 - 5);
+  for (const { shows, call: text } of notShown) {
+    const [, name, input] = /^(\w+) \{ (.+) \}$/.exec(text)!;
+    const fields = JSON.parse(`{${input!.replace(/(\w+): "/g, '"$1": "')}}`);
+    const seen = await call(name!, fields);
+    assert.ok(seen.ok && "result" in seen, `${shows}: ${JSON.stringify(seen)}`);
+    assert.equal(seen.result.images?.length, 1, shows);
+  }
+  assert.equal(notShown.at(-1).shows, "Reference: Harbour");
 });
 
 test("a person's review waits for them", async (t) => {

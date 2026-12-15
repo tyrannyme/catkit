@@ -14,7 +14,10 @@ export interface PendingReview extends OpenReview {
   /** Pack-relative images, each with what it shows. */
   images: ReviewImage[];
   /** What each candidate was held to, and measured at. */
-  briefs: (Pick<ReviewCandidate, "id" | "name" | "brief" | "measurements" | "contacts"> & {
+  briefs: (Pick<
+    ReviewCandidate,
+    "id" | "name" | "brief" | "measurements" | "contacts" | "twinOf"
+  > & {
     findings?: string[];
   })[];
 }
@@ -64,12 +67,13 @@ export function createReviews(library: string) {
         id,
         createdAt: new Date().toISOString(),
         images,
-        briefs: candidates.map(({ id, name, brief, measurements, contacts, previous }) => ({
+        briefs: candidates.map(({ id, name, brief, measurements, contacts, twinOf, previous }) => ({
           id,
           name,
           brief,
           measurements,
           ...(contacts && { contacts }),
+          ...(twinOf && { twinOf }),
           ...(previous?.defects.length && { findings: previous.defects }),
         })),
       } satisfies PendingReview);

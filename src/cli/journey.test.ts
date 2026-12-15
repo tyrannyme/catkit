@@ -61,7 +61,8 @@ box("Body", (0.8, 0.3, 0.4), (0, 0, 0), material("Wood", "#9a6a3c"))`;
     assert.equal(refined.json().geometry.bounds.size[2], 0.5, refined.out);
 
     const review = await ask("review", { packId, models: ["Crate", "Shelf", "Box"] });
-    assert.equal(review.images, 1);
+    // The numbered sheet, and each model's close-ups.
+    assert.equal(review.images, 4);
     const defects = ["The wood has no grain."];
     const { reviews } = await ask("submit_review", {
       reviewId: review.reviewId,
