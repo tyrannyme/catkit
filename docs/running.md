@@ -42,13 +42,13 @@ Install Blender 4.5 or newer. CatKit's [engine](cli.md#the-engine) starts its ow
 something to build, with factory settings and no window, add-on or fixed port, so each checkout has
 one to itself. To use one that already runs, start CatKit with its port:
 
-Blender, the browser that draws scenes and Godot run at low priority, so whatever else you do on
-the computer goes first. Pictures still use the graphics card.
-
 ```sh
 node bin/catkit.mjs blender serve --port 9877
 CATKIT_BLENDER_PORT=9877 pnpm dev
 ```
+
+Blender, the browser that draws scenes and Godot run at low priority, so whatever else you do on
+the computer goes first. Pictures still use the graphics card.
 
 [How CatKit drives Blender](blender.md) has the details. `python3
 scripts/install_blender_extra_mesh.py` installs the optional
