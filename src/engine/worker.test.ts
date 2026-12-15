@@ -97,7 +97,12 @@ test("a restore stops when a newer CatKit marks the library, before it or during
   const marker = path.join(library, "library.json");
   const contents = () => fs.readdirSync(library, { recursive: true }).sort();
   const before = contents();
-  const mark = () => fs.writeFileSync(marker, '{ "format": 2 }');
+  // The worker reads it at any moment, so it must never find half of it.
+  const written = path.join(directory, "newer-library.json");
+  const mark = () => {
+    fs.writeFileSync(written, '{ "format": 2 }');
+    fs.renameSync(written, marker);
+  };
   for (const when of ["during", "before"]) {
     if (when === "before") mark();
     await assert.rejects(inWorker("restore", [zip], { onProgress: mark }), {
