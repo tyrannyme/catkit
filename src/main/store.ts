@@ -96,6 +96,7 @@ import {
 } from "../shared/store-pack.ts";
 import { addGlbCollision } from "./glb-collision.ts";
 import { mergeGlbParts, restoreGlbRig } from "./glb-parts.ts";
+import { orderTextureSets } from "./glb-texture-sets.ts";
 import {
   COLLISION_LABELS,
   describeCollision,
@@ -3013,7 +3014,7 @@ export async function checkPack(packId: string): Promise<PackCheckReport> {
       try {
         const setting = pack.models.find((model) => model.id === piece.modelId)?.collision;
         const { bytes, collision } = addGlbCollision(
-          mergeGlbParts(fs.readFileSync(file), releaseSlug(piece.name)),
+          mergeGlbParts(orderTextureSets(fs.readFileSync(file)), releaseSlug(piece.name)),
           setting,
         );
         if (collision) piece.collision = collision;

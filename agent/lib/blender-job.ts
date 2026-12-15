@@ -4,6 +4,7 @@ import path from "node:path";
 import { requireWholeGlb } from "../../src/main/glb-check.ts";
 import type { ProjectPalette } from "../../src/shared/project-palette.ts";
 import { callBlender } from "./blender.ts";
+import { orderTextureSets } from "../../src/main/glb-texture-sets.ts";
 import type { PolyHavenUse } from "../../src/shared/polyhaven.ts";
 import { polyHavenRoot } from "./polyhaven.ts";
 import { temporaryFolder } from "../../src/main/temporary.ts";
@@ -246,7 +247,9 @@ export async function runBlenderJob(options: {
       if (fs.existsSync(filename)) artifacts[name] = fs.readFileSync(filename);
     }
     return {
-      ...(config.output ? { model: fs.readFileSync(config.output) } : {}),
+      ...(config.output
+        ? { model: Buffer.from(orderTextureSets(fs.readFileSync(config.output))) }
+        : {}),
       ...(config.source ? { sourceBlend: fs.readFileSync(config.source) } : {}),
       ...(config.vox && fs.existsSync(config.vox) ? { vox: fs.readFileSync(config.vox) } : {}),
       ...(fs.existsSync(path.join(work, "fit-check.png"))

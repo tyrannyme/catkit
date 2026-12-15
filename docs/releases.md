@@ -68,6 +68,13 @@ release uses the copy again. Otherwise it converts the model anew, and so it doe
 has no such file. The GLBs, with their collision, are made anew for every ZIP, which takes
 milliseconds each.
 
+In the GLBs, the texture coordinates a material uses come first: `TEXCOORD_0`, then `TEXCOORD_1` when
+it uses two, so engines that read only the first set find the palette. Blender writes the sets in the
+order of the mesh's UV maps, where an empty one can come before the palette's, so
+`src/main/glb-texture-sets.ts` puts the used ones first after the export, drops an empty map that no
+texture reads, and keeps one the model's maker put there behind them. A release does the same for
+versions saved without it, and leaves the versions themselves as they are.
+
 `catkit pack release`, or `build_release` for an MCP client, builds the same ZIP with no
 window open: a [headless browser](headless-renderer.md) draws the turnarounds and
 assembles the scene with the studio's code. `catkit pack check` lists what blocks it, and

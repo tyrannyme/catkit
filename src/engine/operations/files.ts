@@ -19,6 +19,7 @@ import {
 } from "../../main/store.ts";
 import { CatkitError } from "../../shared/errors.ts";
 import { mergeGlbParts } from "../../main/glb-parts.ts";
+import { orderTextureSets } from "../../main/glb-texture-sets.ts";
 import { inspectGlbComplexity } from "../../shared/glb-complexity.ts";
 import { selectedRevision } from "../../shared/pack.ts";
 import { releaseSlug } from "../../shared/project-exports.ts";
@@ -237,7 +238,7 @@ export const fileOperations = [
           } else {
             const bytes =
               format === "glb"
-                ? mergeGlbParts(readModelBytes(packId, id), stem)
+                ? mergeGlbParts(orderTextureSets(readModelBytes(packId, id)), stem)
                 : format === "blend"
                   ? revision.blendPath && readRevisionBlendBytes(packId, id, revision.id)
                   : readRevisionVoxBytes(packId, id, revision.id);

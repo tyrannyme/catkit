@@ -7,6 +7,7 @@ import fs from "node:fs";
 import type { Pack } from "../shared/pack.ts";
 import { addGlbCollision } from "./glb-collision.ts";
 import { mergeGlbParts } from "./glb-parts.ts";
+import { orderTextureSets } from "./glb-texture-sets.ts";
 import { licenseTexts } from "./license-texts.ts";
 import { knownLicense, knownLicenses } from "../shared/licenses.ts";
 import { glbClips, glbExpressions } from "../shared/glb-clips.ts";
@@ -136,7 +137,10 @@ export function storePackFiles(
       }
       const setting = pack.models.find((model) => model.id === piece.modelId)?.collision;
       const shipped = () =>
-        addGlbCollision(mergeGlbParts(fs.readFileSync(source), releaseSlug(piece.name)), setting);
+        addGlbCollision(
+          mergeGlbParts(orderTextureSets(fs.readFileSync(source)), releaseSlug(piece.name)),
+          setting,
+        );
       let bytes: Uint8Array = new Uint8Array();
       if (file.kind === "glb")
         try {
@@ -220,7 +224,7 @@ export function storePackFiles(
   const scene = shown?.scene;
   for (const [path, kind, contents] of shown
     ? ([
-        [shown.scene.glbPath, "scene", shown.showcase.glb],
+        [shown.scene.glbPath, "scene", orderTextureSets(shown.showcase.glb)],
         [shown.scene.picturePath, "scene-picture", shown.showcase.picture],
         [
           shown.scene.settingsPath,
