@@ -12,7 +12,9 @@ export function lowerPriority(child: ChildProcess): void {
   if (!child.pid) return;
   try {
     // Windows hardly runs its lowest class while anything else does.
-    os.setPriority(child.pid, process.platform === "win32" ? PRIORITY_BELOW_NORMAL : PRIORITY_LOW);
+    const low = process.platform === "win32" ? PRIORITY_BELOW_NORMAL : PRIORITY_LOW;
+    // Never above CatKit's own, which may have been started lower still.
+    os.setPriority(child.pid, Math.max(low, os.getPriority()));
   } catch {
     // It has ended already, which is for whoever started it to notice.
   }

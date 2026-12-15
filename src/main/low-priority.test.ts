@@ -8,7 +8,8 @@ test("a background program lets others go first, and one that never started is n
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
   t.after(() => child.kill());
   lowerPriority(child);
-  assert.ok(os.getPriority(child.pid) > os.getPriority());
+  const { PRIORITY_BELOW_NORMAL } = os.constants.priority;
+  assert.ok(os.getPriority(child.pid) >= Math.max(PRIORITY_BELOW_NORMAL, os.getPriority()));
   const missing = spawn("/no/such/program");
   const failed = new Promise((resolve) => missing.once("error", resolve));
   lowerPriority(missing);
