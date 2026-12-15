@@ -44,8 +44,12 @@ const findTools = "find_tools";
 /** A value in a call, as a shell takes it. */
 function argument(value: string): string {
   const text = value.trim();
-  const quoted = /^"([^"]*)"$/.exec(text);
-  if (quoted) return /^[\w./@:-]+$/.test(quoted[1]!) ? quoted[1]! : text;
+  if (/^"(?:[^"\\]|\\.)*"$/.test(text)) {
+    const words = JSON.parse(text) as string;
+    if (/^[\w./@:-]+$/.test(words)) return words;
+    // In double quotes a shell still reads these.
+    return /["\\$`]/.test(words) ? `'${words.replaceAll("'", `'\\''`)}'` : text;
+  }
   if (/^[\w.-]+$/.test(text)) return text;
   return `'${json(text).replaceAll("'", `'\\''`)}'`;
 }
@@ -70,7 +74,7 @@ function parts(text: string): string[] {
   const found = [""];
   let depth = 0;
   let quoted = false;
-  for (const letter of text) {
+  for (const [letter] of text.matchAll(/\\.|[^]/g)) {
     if (letter === '"') quoted = !quoted;
     if (!quoted && "[{(".includes(letter)) depth += 1;
     if (!quoted && "]})".includes(letter)) depth -= 1;
@@ -99,19 +103,24 @@ export function shellWording(operations: OperationInfo[]) {
     const { cli } = operation;
     const said = [`catkit ${cli.path}`];
     const places: string[] = [];
-    for (const part of given === undefined ? [] : parts(given)) {
-      const [, field = part, value] = /^(\w+)\s*(?::\s*([\s\S]*))?$/.exec(part) ?? [];
+    const fields = (given === undefined ? [] : parts(given)).map(
+      (part) => /^(\w+)\s*(?::\s*([\s\S]*))?$/.exec(part) ?? [part, part],
+    );
+    // A word's place says which field it is, so after one that is left out come flags.
+    const words = cli.positional.filter((field) => field !== "packId");
+    const without = words.findIndex((field) => !fields.some((item) => item[1] === field));
+    const placed = without < 0 ? words : words.slice(0, without);
+    for (const [, field, value] of fields as [string, string, string?][]) {
       const schema = fieldsOf(operation)[field];
       const name = flagFor(field, fieldsOf(operation)).toUpperCase();
       const id = /Ids?$/.test(field) && !cli.positional.includes(field) ? "ID" : name;
       const place = value === undefined ? id : argument(value);
-      if (cli.positional.includes(field) && field !== "packId")
-        places[cli.positional.indexOf(field)] = place;
+      if (placed.includes(field)) places[placed.indexOf(field)] = place;
       else if (value !== undefined || schema?.type === "boolean")
         said.push(flag(operation, field, value));
       else said.push(`--${flagFor(field, fieldsOf(operation))} ${id}`);
     }
-    said.splice(1, 0, ...places.filter(Boolean));
+    said.splice(1, 0, ...places);
     return said.join(" ");
   };
 
@@ -162,7 +171,7 @@ export function shellWording(operations: OperationInfo[]) {
           const operation = owner(field);
           return operation ? flag(operation, field, value) : whole;
         })
-        .replace(/(?<![\w`.{-])[a-z]+(?:[A-Z][a-z]+)+(?![\w`:[.(])/g, (field) => {
+        .replace(/(?<![\w`."{-])[a-z]+(?:[A-Z][a-z]+)+(?![\w`:[.(])/g, (field) => {
           const operation = owner(field);
           return operation ? `--${flagFor(field, fieldsOf(operation))}` : field;
         })

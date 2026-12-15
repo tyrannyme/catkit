@@ -126,7 +126,8 @@ reviewer told to keep its verdict drifts to approving models that blind reviews 
 A review that an outside agent or a person judges comes back as pictures. One model brings all of
 its own. Several bring a numbered sheet of their review sheets, then their clips, portraits,
 expressions and close-ups and the references, each at full size, up to six pictures in all.
-`shown` says what each picture is. `notShown` has the rest, each with the call that shows it, so
+`shown` says what each picture is. `notShown` has the rest by view, each with the `review_view`
+call that shows it for every model that has one, six pictures at a time, so
 twelve models can't flood a context and no picture goes missing unsaid.
 
 The reviewer is a short agent loop (up to six model calls) that loads the context

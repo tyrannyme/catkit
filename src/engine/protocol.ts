@@ -97,6 +97,9 @@ export interface ImageFile {
   mimeType: string;
 }
 
+/** An MCP reply goes into the caller's context whole, so pictures past this many bytes stay files. */
+export const replyPictureBytes = 6 * 1024 * 1024;
+
 export interface Result {
   data: unknown;
   /** Where a chat tool's result is, as JSON: with its images it can be megabytes. */

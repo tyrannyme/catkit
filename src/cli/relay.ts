@@ -11,7 +11,12 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { Client, Place } from "../engine/client.ts";
-import type { OperationInfo, Reply, Result } from "../engine/protocol.ts";
+import {
+  replyPictureBytes,
+  type OperationInfo,
+  type Reply,
+  type Result,
+} from "../engine/protocol.ts";
 import { CatkitError, errorInfo, type ErrorInfo } from "../shared/errors.ts";
 import { nearest } from "../shared/nearest.ts";
 import { commandProgram, install } from "./install.ts";
@@ -20,9 +25,6 @@ import { resultValue } from "./output.ts";
 
 const instructions =
   "CatKit makes 3D models and asset packs with Blender Python: plan models, build and refine them with scripts, look at the renders, review, and release. Call guide first. find_tools has the tools that aren't listed.";
-
-/** The whole reply goes into the caller's context, so big images stay files. */
-const largestImages = 6 * 1024 * 1024;
 
 const tool = (
   name: string,
@@ -94,7 +96,7 @@ function imageParts({ images = [] }: Result) {
   const left: number[] = [];
   const parts: CallToolResult["content"] = images.flatMap(({ path, mimeType }, index) => {
     const bytes = fs.readFileSync(path);
-    if (size + bytes.length > largestImages) {
+    if (size + bytes.length > replyPictureBytes) {
       left.push(index + 1);
       return [];
     }

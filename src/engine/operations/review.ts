@@ -16,6 +16,7 @@ import { CatkitError } from "../../shared/errors.ts";
 import { faceFeatures } from "../../shared/model-review.ts";
 import { currentInvocation, runInvocation } from "../context.ts";
 import { findNamed } from "../names.ts";
+import { replyPictureBytes } from "../protocol.ts";
 import { operation, type Output, type Run } from "../operation.ts";
 import type { PendingReview } from "../reviews.ts";
 import { rolesFor } from "../settings.ts";
@@ -25,10 +26,24 @@ import { inWorker } from "../worker.ts";
 const views = ["review", "contacts", "expressions", "portrait", "playback"] as const;
 const shows = (image: ReviewImage, modelId: string, view: string) =>
   image.modelId === modelId && image.path.endsWith(`-${view}.png`);
-/** Pictures that come with a review. It names the call that shows each of the others. */
+/** Pictures in one answer. It names the calls that show the rest. */
 const mostPictures = 6;
+/** How many of these files go in one answer, which has `taken` bytes of pictures already. */
+function fitting(files: string[], most: number, taken = 0): number {
+  let size = taken;
+  const over = files.findIndex(
+    (file) => (size += fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) > replyPictureBytes,
+  );
+  return Math.min(most, over < 0 ? files.length : over);
+}
 /** What to send first of several models: what their sheets show least of. */
 const closer = ["playback", "portrait", "expressions", "contacts"] as const;
+
+/** The call that shows one view of models in a review. */
+const viewCall = (reviewId: string, models: string[], view: string) =>
+  `review_view { reviewId: "${reviewId}", ${
+    models.length > 1 ? `models: ${JSON.stringify(models)}` : `model: ${JSON.stringify(models[0])}`
+  }, view: "${view}" }`;
 
 /** The call that answers a review, with a place for everything it asks about each model. */
 function answering({ id, candidates, briefs }: PendingReview): string {
@@ -53,7 +68,11 @@ function answering({ id, candidates, briefs }: PendingReview): string {
 async function handOver(pending: PendingReview, run: Run): Promise<Output> {
   const { id, packId, candidates, images, briefs, mode } = pending;
   const file = (relative: string) => packFile(packId, relative);
-  const nameOf = (modelId: string) => briefs.find((item) => item.id === modelId)!.name;
+  /** The name to call a model by, or its ID where two here share the name. */
+  const nameOf = (modelId: string) => {
+    const { name } = briefs.find((item) => item.id === modelId)!;
+    return briefs.filter((item) => item.name === name).length > 1 ? modelId : name;
+  };
   const several = candidates.length > 1;
   const wanted = several
     ? [
@@ -65,10 +84,7 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
         ...images.filter(({ modelId }) => !modelId),
       ]
     : images;
-  const fits = several ? mostPictures - 1 : mostPictures;
-  const shown = wanted
-    .slice(0, fits)
-    .map((image) => ({ path: file(image.path), shows: image.label }));
+  const shown: { path: string; shows: string }[] = [];
   if (several) {
     const sheet = path.join(run.folder, "review.png");
     const sheets = candidates.flatMap(
@@ -79,18 +95,38 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
       sheet,
       { columns: 2, width: 768, height: 512 },
     ]);
-    shown.unshift({ path: sheet, shows: "Each model's review sheet, numbered as in models" });
+    shown.push({ path: sheet, shows: "Each model's review sheet, numbered as in models" });
   }
+  const here = fitting(
+    wanted.map((image) => file(image.path)),
+    mostPictures - shown.length,
+    shown[0] && fs.statSync(shown[0].path).size,
+  );
+  shown.push(
+    ...wanted.slice(0, here).map((image) => ({ path: file(image.path), shows: image.label })),
+  );
+  const left = wanted.slice(here);
   const { references, models } = getPack(packId);
   const stored = [...references, ...models.flatMap((model) => model.references)];
-  /** The call that shows a picture which didn't come along. */
-  const callFor = ({ modelId, path }: ReviewImage): string => {
-    if (!modelId)
-      return `read_reference_image { packId: "${packId}", referenceId: "${stored.find((item) => item.path === path)?.id}" }`;
-    const view = views.find((item) => path.endsWith(`-${item}.png`));
-    return `review_view { reviewId: "${id}", model: ${JSON.stringify(nameOf(modelId))}, view: "${view}" }`;
-  };
-  const notShown = wanted.slice(fits);
+  const notShown = [
+    ...views.flatMap((view) => {
+      const names = candidates
+        .filter(({ modelId }) => left.some((image) => shows(image, modelId, view)))
+        .map(({ modelId }) => nameOf(modelId));
+      return names.length ? [{ view, models: names, call: viewCall(id, names, view) }] : [];
+    }),
+    ...left.flatMap(({ modelId, path, label }) => {
+      const reference = !modelId && stored.find((item) => item.path === path);
+      return reference
+        ? [
+            {
+              view: label,
+              call: `read_reference_image { packId: "${packId}", referenceId: "${reference.id}" }`,
+            },
+          ]
+        : [];
+    }),
+  ];
   return {
     data: {
       reviewId: id,
@@ -129,11 +165,13 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
         };
       }),
       shown: shown.map((image) => image.shows),
-      ...(notShown.length && {
-        notShown: notShown.map((image) => ({ shows: image.label, call: callFor(image) })),
-      }),
+      ...(notShown.length && { notShown }),
       ...(several && {
-        larger: `The sheets are smaller here. review_view { reviewId: "${id}", model: ${JSON.stringify(nameOf(candidates[0]!.modelId))} } shows one in full.`,
+        larger: `The sheets are smaller here. ${viewCall(
+          id,
+          candidates.map(({ modelId }) => nameOf(modelId)),
+          "review",
+        )} shows them in full.`,
       }),
     },
     images: shown.map(({ path }) => ({ path })),
@@ -317,28 +355,57 @@ export const reviewOperations = [
   }),
   operation({
     name: "review_view",
-    summary: "See one image of a review at full size",
-    description: "One model's images from a review at full size: its sheet, close-ups or portrait.",
+    summary: "See a review's images at full size",
+    description:
+      "A review's images at full size, up to six a call: the sheets, close-ups, expressions, portraits or clips of one model, of several, or of every model in it.",
     kind: "read",
     cli: { path: "review view", positional: ["reviewId", "model", "view"] },
     input: z.object({
       reviewId: z.string(),
-      model: z.string().describe("Name or ID."),
+      model: z.string().optional().describe("Name or ID."),
+      models: z
+        .array(z.string())
+        .min(1)
+        .max(12)
+        .optional()
+        .describe("Names or IDs; every model in the review without model or models."),
       view: z.enum(views).default("review"),
     }),
-    run({ reviewId, model, view }, { services }) {
+    run({ reviewId, model, models, view }, { services }) {
       const { packId, images, briefs } = services.reviews.read(reviewId);
-      const { id, name } = findNamed(model, briefs, "model in this review");
-      const image = images.find((item) => shows(item, id, view));
-      if (!image)
+      const named = [...(models ?? []), ...(model === undefined ? [] : [model])];
+      const wanted = named.length
+        ? named.map((name) => findNamed(name, briefs, "model in this review"))
+        : briefs;
+      const found = wanted.flatMap(({ id, name }) => {
+        const image = images.find((item) => shows(item, id, view));
+        return image ? [{ name, path: image.path }] : [];
+      });
+      const without = wanted
+        .map(({ name }) => name)
+        .filter((name) => !found.some((image) => image.name === name));
+      if (!found.length) {
+        const has = views.filter((item) =>
+          images.some((image) => wanted.some(({ id }) => shows(image, id, item))),
+        );
         throw new CatkitError(
           "not_found",
-          `${name} has no ${view} image in this review.`,
-          `It has ${views.filter((item) => images.some((image) => shows(image, id, item))).join(", ")}.`,
+          `${wanted.length > 1 ? "Those models have" : `${wanted[0]!.name} has`} no ${view} image in this review.`,
+          `There ${has.length === 1 ? "is" : "are"} ${has.join(", ")}.`,
         );
+      }
+      const files = found.map((image) => packFile(packId, image.path));
+      // One that is too large by itself still goes: its file is in the answer.
+      const here = Math.max(1, fitting(files, mostPictures));
+      const left = found.slice(here).map(({ name }) => name);
       return {
-        data: { modelId: id, name, view, path: image.path },
-        images: [{ path: packFile(packId, image.path) }],
+        data: {
+          view,
+          shown: found.slice(0, here).map(({ name }) => name),
+          ...(without.length && { without }),
+          ...(left.length && { notShown: left, next: viewCall(reviewId, left, view) }),
+        },
+        images: files.slice(0, here).map((path) => ({ path })),
       };
     },
   }),

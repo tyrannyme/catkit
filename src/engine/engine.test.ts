@@ -636,16 +636,35 @@ test("a review of many models sends six pictures, and the call that shows each o
   assert.equal(images?.length, 6);
   assert.equal(shown.length, 6);
   assert.match(next, /^See the pictures in notShown/);
-  // Twelve portraits, the one set of close-ups they share and the reference, less the five here.
-  assert.equal(notShown.length, 12 + 1 + 1 - 5);
-  for (const { shows, call: text } of notShown) {
+  // Twelve portraits, of which five are here, and the close-ups they share.
+  assert.deepEqual(
+    notShown.map(({ view, models = [] }: { view: string; models?: string[] }) => [
+      view,
+      models.length,
+    ]),
+    [
+      ["contacts", 1],
+      ["portrait", 7],
+      ["Reference: Harbour", 0],
+    ],
+  );
+  const ask = async (text: string) => {
     const [, name, input] = /^(\w+) \{ (.+) \}$/.exec(text)!;
-    const fields = JSON.parse(`{${input!.replace(/(\w+): "/g, '"$1": "')}}`);
+    const fields = JSON.parse(`{${input!.replace(/(\w+): (?=["[])/g, '"$1": ')}}`);
     const seen = await call(name!, fields);
-    assert.ok(seen.ok && "result" in seen, `${shows}: ${JSON.stringify(seen)}`);
-    assert.equal(seen.result.images?.length, 1, shows);
-  }
-  assert.equal(notShown.at(-1).shows, "Reference: Harbour");
+    assert.ok(seen.ok && "result" in seen, `${text}: ${JSON.stringify(seen)}`);
+    return { data: seen.result.data as Record<string, any>, images: seen.result.images };
+  };
+  for (const { call: text, view } of notShown) assert.ok((await ask(text)).images?.length, view);
+  // Six at a time, and the call for the rest.
+  const portraits = await ask(notShown[1].call);
+  assert.deepEqual([portraits.images?.length, portraits.data.notShown.length], [6, 1]);
+  const last = await ask(portraits.data.next);
+  assert.deepEqual([last.images?.length, last.data.next], [1, undefined]);
+  // Without models it is the whole review.
+  const { reviewId } = data as Record<string, any>;
+  const closeUps = await ask(`review_view { reviewId: "${reviewId}", view: "contacts" }`);
+  assert.deepEqual([closeUps.data.shown.length, closeUps.data.without.length], [1, 11]);
 });
 
 test("a person's review waits for them", async (t) => {

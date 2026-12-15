@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { testEngine } from "../../tests/fake-worker.ts";
 import { operations as definitions } from "../engine/operations.ts";
 import { studioOnly } from "../engine/operations/agent-tools.ts";
-import { flagFor } from "./arguments.ts";
+import type { JsonSchema } from "../engine/protocol.ts";
+import { flagFor, parseArguments, typesOf } from "./arguments.ts";
 import { operationHelp, ownCommands } from "./help.ts";
 import { loadOperations } from "./install.ts";
 import { doctorOperation, guideOperation, openOperation } from "./local.ts";
@@ -87,6 +88,47 @@ test("a call becomes its command, with its fields as flags and words", () => {
     ["```python\nplan_models\n```", "```python\nplan_models\n```"],
   ] as const)
     assert.equal(say(text), shell);
+});
+
+/** The words a POSIX shell makes of a command. */
+const shellWords = (command: string) =>
+  [...command.matchAll(/(?:'[^']*'|"[^"]*"|\\.|[^\s'"\\])+/g)].map(([word]) =>
+    word.replace(
+      /'([^']*)'|"([^"]*)"|\\(.)/g,
+      (_, single, double, escaped) => single ?? double ?? escaped,
+    ),
+  );
+
+test("every call's command gives back the call's input, in whatever order its fields came", () => {
+  const value = (field: string, schema: JsonSchema): unknown => {
+    const types = typesOf(schema);
+    if (schema.enum) return schema.enum[0];
+    if (types.includes("string")) return `it's ${field.length} "long"`;
+    if (types.includes("array"))
+      return [value(field, schema.items ?? {}), value(field, schema.items ?? {})];
+    if (types.includes("boolean")) return true;
+    if (types.includes("object")) return { [field]: [1, "two"] };
+    return 3;
+  };
+  for (const operation of operations) {
+    const properties = Object.entries(operation.inputSchema.properties ?? {});
+    const fields = properties
+      // The command line has flags of its own for these.
+      .filter(([field]) => field !== "waitSeconds" && field !== "timeoutSeconds")
+      .map(([field, schema]) => [field, value(field, schema)] as const);
+    const optional = fields.filter(([field]) => !operation.inputSchema.required?.includes(field));
+    for (const given of [
+      fields,
+      fields.toReversed(),
+      ...optional.map((left) => fields.filter((item) => item !== left)),
+    ]) {
+      const text = given.map(([field, item]) => `${field}: ${JSON.stringify(item)}`).join(", ");
+      const command = say(`${operation.name} { ${text} }`);
+      const words = shellWords(command).slice(1 + operation.cli.path.split(" ").length);
+      const { input } = parseArguments(words, operation);
+      assert.deepEqual(input, Object.fromEntries(given), command);
+    }
+  }
 });
 
 test("a call's JSON survives the shell's quotes", () => {
