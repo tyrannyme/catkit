@@ -1,4 +1,4 @@
-// Whether the entries `catkit setup` writes outlive an update: node test-setup.mjs <the unpacked package>
+// Whether the entries `catkit setup` writes outlive an update: node test-setup.mjs, after `pnpm build:cli`
 //
 // Installs the command globally with pnpm and npm, saves the entries for Claude Code, Cursor and
 // Codex, then updates the command, moves Node, and starts each entry as it was saved. Nobody can
@@ -15,12 +15,16 @@ import {
   StdioClientTransport,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-const unpacked = path.resolve(process.argv[2]);
 const windows = process.platform === "win32";
 // The spaces are part of the test.
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "cat kit "));
 const home = path.join(folder, "home");
 fs.mkdirSync(home);
+
+shell("npm", ["pack", "--silent", "--pack-destination", folder]);
+const [packed] = fs.readdirSync(folder).filter((name) => name.endsWith(".tgz"));
+execFileSync("tar", ["xzf", packed], { cwd: folder });
+const unpacked = path.join(folder, "package");
 
 /** The package as release.yml publishes it, under a version of its own. */
 function packageOf(version) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the `catkit` command and, on Linux, checks that what `catkit setup` saves outlives an update.
+# Builds the `catkit` command.
 # Then installs it as pnpm would, in a folder with a space and without node_modules, and uses it
 # on an empty library: a scene's picture and, with Blender, a release.
 set -euo pipefail
@@ -17,7 +17,6 @@ for file in gltf-validator/{LICENSE,NOTICES} eve/{LICENSE,NOTICE}; do
   cmp "node_modules/$file" "$folder/package/cli/licenses/$file"
 done
 python "$folder/package/scripts/install_blender_extra_mesh.py" --help
-if [[ "${OS:-}" != Windows_NT ]]; then node .github/scripts/test-setup.mjs "${folder}/package"; fi
 export CATKIT_USER_DATA="${folder}/user data"
 cd "${folder}"
 catkit() { node package/bin/catkit.mjs "$@"; }

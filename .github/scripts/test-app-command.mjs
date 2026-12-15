@@ -23,11 +23,22 @@ const catkit = (...words) =>
     stdio: ["ignore", "pipe", "inherit"],
   });
 
+/** Its exit code is 1 when something is missing. */
+function doctor() {
+  try {
+    return JSON.parse(catkit("doctor"));
+  } catch (error) {
+    return JSON.parse(error.stdout);
+  }
+}
+
 try {
   assert.match(catkit("--help"), /Start here: catkit guide/);
-  const { ok, checks } = JSON.parse(catkit("doctor"));
+  const { checks } = doctor();
   console.log(checks);
-  assert(ok, "doctor finds everything");
+  // Building models has tests of its own; a package starts without Blender.
+  const missing = checks.filter(({ name, ok }) => !ok && name !== "Blender");
+  assert.deepEqual(missing, [], "doctor finds everything else");
 
   catkit("setup", "claude", "--write");
   const { mcpServers } = JSON.parse(fs.readFileSync(path.join(folder, ".mcp.json"), "utf8"));

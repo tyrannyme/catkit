@@ -57,16 +57,18 @@ An AppImage in a folder CatKit can't write to doesn't look for updates. The code
 
 - [ci.yml](../.github/workflows/ci.yml) runs `pnpm check` and `pnpm test` on Linux unless
   only `site/`, `docs/` or top-level Markdown changed.
-- [packages.yml](../.github/workflows/packages.yml) builds and starts the packages on both
-  systems, and runs every test on Windows with real Blender and Godot. It is slow, so it runs
-  only when something the packages, Blender or Godot could notice changes, or by hand.
+- [blender.yml](../.github/workflows/blender.yml) runs every test on Windows with real Blender and
+  Godot, and the command with Blender on both systems. It is slow, so it runs only when something
+  Blender or Godot could notice changes, or by hand.
+- [packages.yml](../.github/workflows/packages.yml) builds, installs and starts the packages on both
+  systems, when something they hold changes, or by hand. It runs no tests.
 
 ## Releasing
 
-Push a `vX.Y.Z` tag. The tag is the version; `package.json`'s stays `0.0.0`.
+Push a `vX.Y.Z` tag on a commit that all three passed on `main`. The tag is the version; `package.json`'s stays `0.0.0`.
 
-[release.yml](../.github/workflows/release.yml) runs both workflows above, then publishes the
-GitHub release in one step. If anything fails before that, nothing is public. To look at the
+[release.yml](../.github/workflows/release.yml) builds the packages and the command, then publishes
+the GitHub release in one step. It doesn't run the tests again. If anything fails before that, nothing is public. To look at the
 packages first, give the repository's `release` environment a required reviewer: the run then
 waits for approval, with the files under its artifacts. Last, it pushes
 the `catkit` command, bundled, to the `cli` branch for `pnpx github:tyrannyme/catkit#cli`. The
@@ -76,7 +78,7 @@ What `catkit setup` saved stays in people's own files, where no release can corr
 working in every version: `catkit mcp` from pnpm, npm and the AppImage, and in the installed app
 `resources/cli/catkit.mjs mcp`, run by the app's program with `ELECTRON_RUN_AS_NODE=1`.
 `.github/scripts/test-setup.mjs` installs the command, saves the entries, updates it, moves Node and
-starts the entries as they were. The release runs it on Linux.
+starts the entries as they were. CI runs it on Linux.
 
 `.github/scripts/test-installer.ps1` installs, updates and uninstalls CatKit on Windows: silently, for
 one user, without touching their packs. It refuses to start if CatKit is installed or `%APPDATA%\CatKit`

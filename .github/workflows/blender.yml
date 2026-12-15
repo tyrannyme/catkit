@@ -1,0 +1,107 @@
+# Every test with real Blender and Godot, on Windows, and the `catkit` command with Blender on
+# Linux. It takes far longer than CI, so it runs only for changes that can break them.
+name: Blender
+
+on:
+  push:
+    branches: [main]
+    paths: &native
+      - ".github/actions/**"
+      - ".github/scripts/**"
+      - ".github/workflows/blender.yml"
+      - "agent/lib/**"
+      - "agent/tools/**"
+      - "bin/**"
+      - "fixtures/**"
+      - "guide/**"
+      - "package.json"
+      - "patches/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "scripts/*.gd"
+      - "scripts/build-cli.ts"
+      - "scripts/*.py"
+      - "src/cli/**"
+      - "src/engine/**"
+      - "src/headless/**"
+      - "src/main/**"
+      - "src/shared/**"
+      - "tests/**"
+      - "vite.headless.config.mts"
+  pull_request:
+    paths: *native
+  workflow_dispatch:
+
+concurrency:
+  group: blender-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The machines have no GPU.
+  CATKIT_CPU_PREVIEW: fast
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Keep the Blender download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/blender.tar.xz
+          key: linux-tools-${{ hashFiles('.github/scripts/install-linux-tools.sh') }}
+
+      - name: Install Blender
+        run: .github/scripts/install-linux-tools.sh
+
+      - name: Build and use the command
+        run: .github/scripts/test-command.sh
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Keep the Blender and Godot downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/catkit-tools/*.zip
+          key: windows-tools-${{ hashFiles('.github/scripts/install-windows-tools.ps1') }}
+
+      - name: Install Blender, Godot and the geometry generators
+        run: |
+          ./.github/scripts/install-windows-tools.ps1 `
+            -ToolsDirectory "$env:RUNNER_TEMP/catkit-tools" `
+            -EnvironmentFile $env:GITHUB_ENV
+
+      - name: Test with Blender and Godot
+        timeout-minutes: 25
+        run: |
+          pnpm test 2>&1 | Tee-Object -FilePath windows-tests.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Blender and Godot are installed here, so only another system's tests may be skipped.
+          $skipped = Get-Content windows-tests.log | Where-Object { $_ -match 'ms\) # (?!Linux only|Not on Windows)' }
+          if ($skipped) { throw "Skipped on Windows:`n$($skipped -join "`n")" }
+
+      - name: Build and use the command
+        shell: bash
+        run: .github/scripts/test-command.sh

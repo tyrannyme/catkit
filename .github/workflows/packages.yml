@@ -1,6 +1,5 @@
-# Builds the packages and starts each one. Windows also runs every test with real Blender and
-# Godot. It takes far longer than CI, so it runs only for changes that can break a package or
-# the Blender and Godot work. Release builds through it too.
+# Builds the packages, installs and starts each one, and updates and uninstalls the Windows one.
+# Release builds through it too, so no tests run here: CI and Blender (blender.yml) have those.
 name: Packages
 
 on:
@@ -10,8 +9,7 @@ on:
       - ".github/actions/**"
       - ".github/scripts/**"
       - ".github/workflows/packages.yml"
-      - "agent/lib/**"
-      - "agent/tools/**"
+      - "agent/**"
       - "assets/**"
       - "bin/**"
       - "fixtures/**"
@@ -31,7 +29,6 @@ on:
       - "src/main/**"
       - "src/preload/**"
       - "src/shared/**"
-      - "tests/**"
       - "vite.*.mts"
   pull_request:
     paths: *native
@@ -92,18 +89,6 @@ jobs:
           test ! -d "${folder}/squashfs-root/usr/lib"
           xvfb-run --auto-servernum "${folder}/CatKit-x86_64.AppImage" --smoke
 
-      - name: Keep the Blender download
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/blender.tar.xz
-          key: linux-tools-${{ hashFiles('.github/scripts/install-linux-tools.sh') }}
-
-      - name: Install Blender
-        run: .github/scripts/install-linux-tools.sh
-
-      - name: Build and use the command
-        run: .github/scripts/test-command.sh
-
       - name: Use the AppImage as the command
         timeout-minutes: 5
         env:
@@ -127,7 +112,7 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 20
     defaults:
       run:
         shell: pwsh
@@ -137,31 +122,6 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
-
-      - name: Keep the Blender and Godot downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/catkit-tools/*.zip
-          key: windows-tools-${{ hashFiles('.github/scripts/install-windows-tools.ps1') }}
-
-      - name: Install Blender, Godot and the geometry generators
-        run: |
-          ./.github/scripts/install-windows-tools.ps1 `
-            -ToolsDirectory "$env:RUNNER_TEMP/catkit-tools" `
-            -EnvironmentFile $env:GITHUB_ENV
-
-      - name: Test with Blender and Godot
-        timeout-minutes: 25
-        run: |
-          pnpm test 2>&1 | Tee-Object -FilePath windows-tests.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Blender and Godot are installed here, so only another system's tests may be skipped.
-          $skipped = Get-Content windows-tests.log | Where-Object { $_ -match 'ms\) # (?!Linux only|Not on Windows)' }
-          if ($skipped) { throw "Skipped on Windows:`n$($skipped -join "`n")" }
-
-      - name: Build and use the command
-        shell: bash
-        run: .github/scripts/test-command.sh
 
       - name: Set the version
         if: env.VERSION != ''

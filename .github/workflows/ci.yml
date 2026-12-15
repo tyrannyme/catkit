@@ -1,5 +1,5 @@
-# Formatting, lint, types and the tests that need neither Blender nor Godot. Packages
-# (packages.yml) covers those on Windows, when a change could affect them.
+# Formatting, lint, types and the tests that need neither Blender nor Godot. Blender
+# (blender.yml) has those.
 name: CI
 
 on:
@@ -8,10 +8,8 @@ on:
     paths-ignore: ["site/**", "docs/**", "*.md"]
   pull_request:
     paths-ignore: ["site/**", "docs/**", "*.md"]
-  workflow_call:
   workflow_dispatch:
 
-# Not github.workflow: called from Release, that names Release's own group.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -39,3 +37,6 @@ jobs:
 
       - name: Build and use the command
         run: .github/scripts/test-command.sh
+
+      - name: Update the command, with what `catkit setup` saved
+        run: node .github/scripts/test-setup.mjs

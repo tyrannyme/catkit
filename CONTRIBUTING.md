@@ -42,7 +42,7 @@ pnpm check   # exact versions, formatting, lint and types
 pnpm test
 ```
 
-`pnpm fmt` fixes formatting. Tests that need Blender or Godot are skipped when those aren't installed. [Packages](.github/workflows/packages.yml) builds and starts the app on Linux and Windows and runs the full suite on Windows.
+`pnpm fmt` fixes formatting. Tests that need Blender or Godot are skipped when those aren't installed. [Blender](.github/workflows/blender.yml) runs the full suite with both on Windows, and [Packages](.github/workflows/packages.yml) builds and starts the app on Linux and Windows.
 
 The [agent evaluations](docs/agent-evaluation.md) call models and cost tokens, so CI doesn't run them. For prompt, tool description or skill edits, include a case that fails before and passes after. If you lack model access, submit the case and ask a maintainer to run it before merging.
 

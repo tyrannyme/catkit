@@ -33,7 +33,7 @@ $env:CATKIT_GODOT = 'C:\Tools\Godot_v4.7.2-stable_win64_console.exe'
 ```
 
 Pack checks use temporary Windows application data; quitting CatKit stops the Eve process
-tree it owns, and the engine unless it has work. [CI on Windows](../.github/workflows/packages.yml) runs the test suite with pinned
+tree it owns, and the engine unless it has work. [CI on Windows](../.github/workflows/blender.yml) runs the test suite with pinned
 Blender, Godot and geometry generators, rejects skipped tests, then builds, installs and starts
 the packages.
 
