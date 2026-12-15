@@ -9,8 +9,21 @@ import { beginFrame, drawsInSoftware } from "./viewport-renderer.ts";
 import type { ViewportPathTracing } from "./viewport-path-tracing.ts";
 import { resolvePostprocessing, type ScenePostprocessing } from "../shared/scene-postprocessing.ts";
 
-const { Fn, clamp, dot, float, mix, renderOutput, smoothstep, texture, uniform, uv, vec3, vec4 } =
-  tsl;
+const {
+  Fn,
+  clamp,
+  dot,
+  float,
+  getViewPosition,
+  mix,
+  renderOutput,
+  smoothstep,
+  texture,
+  uniform,
+  uv,
+  vec3,
+  vec4,
+} = tsl;
 
 type Node = ShaderNode;
 type ViewCamera = THREE.PerspectiveCamera | THREE.OrthographicCamera;
@@ -88,6 +101,8 @@ export function createViewportPostprocessing(
 
   const uniforms = {
     occlusion: uniform(0),
+    /** How many pixels the occlusion's radius covers a metre from the eye. */
+    occlusionReach: uniform(0),
     vignette: uniform(0),
     saturation: uniform(1),
     contrast: uniform(1),
@@ -107,7 +122,18 @@ export function createViewportPostprocessing(
     node.samples.value = 16;
     const material = new THREE.NodeMaterial();
     const amount = (node.getTextureNode() as Node).sample(uv()).r;
-    material.fragmentNode = vec4(sceneColor.rgb.mul(mix(1, amount, u.occlusion)), sceneColor.a);
+    // Far away the radius covers less than a pixel, and what is left is the depth's rounding,
+    // drawn as streaks over flat ground.
+    const inverse = uniform(camera.projectionMatrixInverse) as unknown as Node;
+    const away =
+      "isPerspectiveCamera" in camera
+        ? (getViewPosition(uv(), sceneDepth.r, inverse as never) as unknown as Node).z.negate()
+        : float(1);
+    const visible = smoothstep(1, 3, u.occlusionReach.div(away));
+    material.fragmentNode = vec4(
+      sceneColor.rgb.mul(mix(1, amount, u.occlusion.mul(visible))),
+      sceneColor.a,
+    );
     return (occlusion = { camera, node, material });
   };
   const depthOfField = new ViewportDepthOfFieldPass();
@@ -196,6 +222,8 @@ export function createViewportPostprocessing(
         pass.node.resolutionScale = occlusionScale(width, height);
         pass.node.radius.value = settings.aoRadius;
         uniforms.occlusion.value = strength;
+        uniforms.occlusionReach.value =
+          (settings.aoRadius * camera.projectionMatrix.elements[5]! * height) / 2;
         fullscreen(pass.material, effects[spare]!);
         source = effects[spare]!;
         spare = 1 - spare;
