@@ -8,19 +8,23 @@ import {
   getPack,
   hasFbxCopy,
   keepFbxCopy,
+  packFile,
   releaseCheck,
   releaseSummary,
   saveTurnaround,
 } from "../../main/store.ts";
 import type { Showcase } from "../../main/store-pack.ts";
 import { CatkitError } from "../../shared/errors.ts";
+import { lacksPivot } from "../../shared/pack-check.ts";
 import { selectedRevision, type Pack } from "../../shared/pack.ts";
 import {
+  failuresShown,
   nextReleaseVersion,
   planStorePack,
   showcasePicture,
   storePackFileName,
   validReleaseVersion,
+  type ReleaseCheck,
   type StoreIssue,
 } from "../../shared/store-pack.ts";
 import { inputHash } from "../jobs.ts";
@@ -47,14 +51,32 @@ function fixFor({ area, text }: StoreIssue): string {
   return "edit_model { modelId, name, folder }";
 }
 
+const declarePivot =
+  'For a model that hangs, flies or turns elsewhere, say which point of its bounds is on the origin: edit_model { modelId, acceptance: {"pivot":{"x":"center","y":"center","z":"max","reason":"It hangs from its top"}} }. Each axis takes min, center, max or any, on Blender\'s axes (Z up, the front at -Y): z is max for what hangs, center for what flies and any where it doesn\'t matter. acceptance replaces all the criteria the model has, so send those along.';
+
 /** The call that answers a warning, where one does. */
 const ruleFixes: Partial<Record<NonNullable<StoreIssue["rule"]>, string>> = {
   triangles: "blender_refine_model to simplify it, or edit_model { modelId, triangleBudget }",
-  pivot:
-    'edit_model { modelId, acceptance: {"pivot":{"z":"any","reason":"…"}} } if it mounts or turns elsewhere, or blender_refine_model to move its origin',
+  pivot: `${declarePivot} Otherwise blender_refine_model moves its origin.`,
   grid: "blender_refine_model to fit whole cells, or edit_model { modelId, acceptance } without the grid",
   name: "edit_model { modelId, name }",
 };
+
+/** What the last check in Godot found, and where the rest of it is. */
+function godotFindings(packId: string, check: NonNullable<ReleaseCheck["godot"]>) {
+  const { checkedAt, checked, failing, changed, report } = check;
+  return {
+    checkedAt,
+    checked,
+    ...failuresShown(failing),
+    ...((failing.length > shown || failing.some(({ more }) => more)) && {
+      report: packFile(packId, report),
+      reportHolds: 'Every model under "pieces", with its "status" and "issues".',
+    }),
+    ...(failing.some(({ why }) => why.some(lacksPivot)) && { fix: declarePivot }),
+    changedSince: changed.length,
+  };
+}
 
 /** Each problem once, with the first models it applies to: a big pack shares most of them. */
 function grouped(packId: string, issues: StoreIssue[], fixes: boolean) {
@@ -150,6 +172,11 @@ export const releaseOperations = [
         issues.filter(({ warning }) => !warning),
         true,
       );
+      const warnings = grouped(
+        packId,
+        issues.filter(({ warning }) => warning),
+        false,
+      );
       return {
         passed: !blockers.length,
         data: {
@@ -165,21 +192,11 @@ export const releaseOperations = [
           models: pieces.length,
           readyModels: pieces.filter(({ status }) => status === "ready").length,
           blockers,
-          warnings: grouped(
-            packId,
-            issues.filter(({ warning }) => warning),
-            false,
-          ).slice(0, 20),
+          warnings: warnings.slice(0, 20),
+          ...(warnings.length > 20 && { moreWarnings: warnings.length - 20 }),
           ...(await releaseSummary(packId)),
           godot: checked
-            ? {
-                checkedAt: checked.checkedAt,
-                failing: checked.failing.slice(0, shown),
-                ...(checked.failing.length > shown && {
-                  moreFailing: checked.failing.length - shown,
-                }),
-                changedSince: checked.changed.length,
-              }
+            ? godotFindings(packId, checked)
             : "Not checked. prepare_release { godot: true } loads every model in Godot and measures its size, pivot, collision and clips there.",
           next: blockers.length
             ? "Fix the blockers, or build a draft with build_release { wip: true }."

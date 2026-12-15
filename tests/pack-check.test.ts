@@ -173,7 +173,9 @@ test("the base must be within 1 cm of the origin", () => {
   assert.equal(checkPiece(piece, measured({ min: [-0.5, -0.009, -0.4] })).status, "pass");
   const sunk = checkPiece(piece, measured({ min: [-0.5, -0.087, -0.4] }));
   assert.equal(sunk.status, "fail");
-  assert.deepEqual(sunk.issues, ["Base is 8.7 cm below the origin (limit 1.0 cm)."]);
+  assert.deepEqual(sunk.issues, [
+    "Base is 8.7 cm below the origin (limit 1.0 cm). It declares no pivot, so it is held to its bottom centre, as a piece that stands on the ground.",
+  ]);
   assert.match(checkPiece(piece, measured({ min: [-0.5, 0.02, -0.4] })).issues[0]!, /above/);
 });
 
@@ -182,7 +184,9 @@ test("the footprint centre must be within 1 cm unless the model declares its piv
   const result = checkPiece(piece, offset);
   assert.equal(result.status, "fail");
   assert.deepEqual(result.footprintCentre, [0.1, 0]);
-  assert.deepEqual(result.issues, ["Footprint centre is 10.0 cm from the origin (limit 1.0 cm)."]);
+  assert.deepEqual(result.issues, [
+    "Footprint centre is 10.0 cm from the origin (limit 1.0 cm). It declares no pivot, so it is held to its bottom centre, as a piece that stands on the ground.",
+  ]);
 
   const free = { x: "any", y: "any", z: "min", reason: "Arm reaches to one side." } as const;
   const declared = checkPiece({ ...piece, pivot: free }, offset);
@@ -243,7 +247,7 @@ test("a kit piece must span whole cells, read on Blender's axes", () => {
   const short = walls({ x: 2 }, { min: [0, 0, -0.2], max: [1.96, 3, 0] });
   assert.equal(short.status, "fail");
   assert.deepEqual(short.issues, [
-    "Kit grid: X is 1.960 m, 4.0 cm off 1 of its 2 m cell (limit 0.2 cm).",
+    "Kit grid: X is 1.960 m, 4.0 cm off 1 of its 2 m cell (limit 0.2 cm), on Blender's axes: Z up.",
   ]);
   assert.equal(
     walls({ x: 2 }, { min: [0, 0, -0.2], max: [2.0015, 3, 0] }).status,

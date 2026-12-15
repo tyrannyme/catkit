@@ -379,6 +379,10 @@ table with those pieces' thumbnails.
   skinned body's capsule, only its height), or a moving part's shape that far off what
   it covers. There are no per-piece size targets.
 
+`prepare_release` counts the pieces that failed and says why for the first twelve. It names up to a
+hundred more, and gives the path of the saved report, which has every reason for every piece. A piece that hangs, flies or turns
+elsewhere fails until its model declares that as its `pivot`, described below; the result says how.
+
 Godot measures each piece's GLB as a release ships it, with its collision added. A
 static shape must import on a `StaticBody3D`. A moving part's shape must import on one
 under that part, named after it. Godot finds that part's mesh by name and measures where

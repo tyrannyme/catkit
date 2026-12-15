@@ -3154,16 +3154,21 @@ export async function releaseSummary(packId: string) {
   };
 }
 
-export function latestPackCheck(packId: string): PackCheckReport | null {
+/** The newest report's path in the pack. */
+function latestPackCheckFile(packId: string): string | undefined {
   const directory = path.join(packDir(packId), "checks");
-  const latest = fs.existsSync(directory)
-    ? fs
-        .readdirSync(directory)
-        .filter((name) => /^godot-.*\.json$/.test(name))
-        .sort()
-        .at(-1)
-    : undefined;
-  return latest ? JSON.parse(fs.readFileSync(path.join(directory, latest), "utf8")) : null;
+  if (!fs.existsSync(directory)) return undefined;
+  const latest = fs
+    .readdirSync(directory)
+    .filter((name) => /^godot-.*\.json$/.test(name))
+    .sort()
+    .at(-1);
+  return latest && `checks/${latest}`;
+}
+
+export function latestPackCheck(packId: string): PackCheckReport | null {
+  const latest = latestPackCheckFile(packId);
+  return latest ? JSON.parse(fs.readFileSync(fileInPack(packId, latest), "utf8")) : null;
 }
 
 // The Releases dialog checks every piece on open and after each pack change, and parsing
@@ -3325,16 +3330,21 @@ export function releaseCheck(packId: string): ReleaseCheck {
     removed: changes?.removed ?? [],
     godot: report && {
       checkedAt: report.checkedAt,
+      report: latestPackCheckFile(packId)!,
+      checked: report.pieces.length,
       failing: report.pieces
         .filter((piece) => piece.status === "fail" && current.has(piece.modelId))
-        .map(({ modelId, name, issues, importErrors }) => ({
-          modelId,
-          name,
+        .map(({ modelId, name, issues, importErrors }) => {
           // Failures come before warnings; Godot's own errors say what an import error was.
-          why: [...issues.slice(0, 3), ...importErrors.slice(0, 2)].map((reason) =>
-            reason.length > 300 ? `${reason.slice(0, 299)}…` : reason,
-          ),
-        })),
+          const why = [...issues.slice(0, 3), ...importErrors.slice(0, 2)];
+          const more = issues.length + importErrors.length - why.length;
+          return {
+            modelId,
+            name,
+            why: why.map((reason) => (reason.length > 300 ? `${reason.slice(0, 299)}…` : reason)),
+            ...(more && { more }),
+          };
+        }),
       changed: planned
         .filter(
           (piece) =>

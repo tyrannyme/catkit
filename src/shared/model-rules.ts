@@ -65,7 +65,7 @@ export function pivotRule(pivot: Acceptance["pivot"], bounds: Bounds | undefined
       detail: issues.join(" "),
       shared: pivot
         ? "Move the origin to the declared pivot."
-        : "Move the origin to the bottom centre.",
+        : "Move the origin to the bottom centre, or declare the pivot of a piece that hangs, flies or turns elsewhere.",
     };
   return {
     ...rule,

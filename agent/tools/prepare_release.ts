@@ -1,6 +1,7 @@
 import { defineTool } from "../lib/define-tool.ts";
 import { z } from "zod";
 import { getPack, releaseCheck, releaseSummary } from "../../src/main/store.ts";
+import { failuresShown } from "../../src/shared/store-pack.ts";
 import { writablePack } from "../lib/pack-access.ts";
 
 const pieceLimit = 12;
@@ -66,10 +67,7 @@ export default defineTool({
       ...(await releaseSummary(packId)),
       godotCheck: check.godot && {
         checkedAt: check.godot.checkedAt,
-        failing: check.godot.failing.slice(0, pieceLimit),
-        ...(check.godot.failing.length > pieceLimit && {
-          moreFailing: check.godot.failing.length - pieceLimit,
-        }),
+        ...failuresShown(check.godot.failing),
         changed: check.godot.changed.slice(0, pieceLimit),
         ...(check.godot.changed.length > pieceLimit && {
           moreChanged: check.godot.changed.length - pieceLimit,

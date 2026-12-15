@@ -685,6 +685,19 @@ export interface GodotFailure {
   modelId: string;
   name: string;
   why: string[];
+  /** Reasons that `why` leaves out; the report has them all. */
+  more?: number;
+}
+
+/** The failures an agent is told of: the first dozen say why, the next hundred only their names. */
+export function failuresShown(failing: GodotFailure[]) {
+  const rest = failing.slice(12);
+  return {
+    failed: failing.length,
+    failing: failing.slice(0, 12),
+    ...(rest.length && { alsoFailing: rest.slice(0, 100).map(({ name }) => name) }),
+    ...(rest.length > 100 && { moreFailing: rest.length - 100 }),
+  };
 }
 
 /** What a release would hold now, and what stands in the way, without building anything. */
@@ -705,7 +718,15 @@ export interface ReleaseCheck {
   /** Pieces in the last release that this one leaves out, by name. */
   removed: string[];
   /** The latest Godot pack check, if any: pieces that failed, and pieces not checked at their current version. */
-  godot: { checkedAt: string; failing: GodotFailure[]; changed: string[] } | null;
+  godot: {
+    checkedAt: string;
+    /** The saved report, from the pack's folder. */
+    report: string;
+    /** How many pieces it checked. */
+    checked: number;
+    failing: GodotFailure[];
+    changed: string[];
+  } | null;
   /** Whether each History entry's ZIP is still where it was saved, in History order. */
   savedFiles: boolean[];
 }

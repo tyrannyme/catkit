@@ -158,8 +158,8 @@ export function partMatches(pattern: string, name: string): boolean {
 
 const point = (at: Point) =>
   `X=${at[0].toFixed(3)}, Y=${at[1].toFixed(3)}, Z=${at[2].toFixed(3)} m`;
-/** Where, in the metres a build script writes in. */
-const where = (at?: Point) => (at ? ` at ${point(at)}` : "");
+/** Where, in the metres and on the axes a build script writes in; the GLB itself has Y up. */
+const where = (at?: Point) => (at ? ` at ${point(at)} (Blender, Z up)` : "");
 
 /** What floats of the parts a group names, when it isn't all of them. */
 const loosePieces = ({ loose, nearest, parts }: NonNullable<CheckFacts["floating"]>[number]) =>
@@ -243,7 +243,7 @@ export function evaluateChecks(
           "floating",
           group.parts,
           group,
-          `Floating: ${loosePieces(group)}${quote(group.parts)}${group.partCount > group.parts.length ? ` and ${group.partCount - group.parts.length} more` : ""}${group.loose ? `, ${group.loose.material ? `"${group.loose.material}", ` : ""}${length(group.size)} across and centred${where(group.loose.centre)},` : ""} ${group.gap === null ? "is far from every other part" : `is ${length(group.gap)} from ${!group.nearest ? "the nearest part" : group.parts.includes(group.nearest) ? "the rest of it" : quote([group.nearest])}`}${where(group.at)}`,
+          `Floating: ${loosePieces(group)}${quote(group.parts)}${group.partCount > group.parts.length ? ` and ${group.partCount - group.parts.length} more` : ""}${group.loose ? `, ${group.loose.material ? `"${group.loose.material}", ` : ""}${length(group.size)} across and centred at ${point(group.loose.centre)},` : ""} ${group.gap === null ? "is far from every other part" : `is ${length(group.gap)} from ${!group.nearest ? "the nearest part" : group.parts.includes(group.nearest) ? "the rest of it" : quote([group.nearest])}`}${where(group.at)}`,
         )} and ${length(group.above)} above the ground, so nothing holds it up. Join it, or name it in acceptance separateParts if it is meant to stand apart.`,
     ),
     errors,
@@ -451,11 +451,11 @@ export function evaluateChecks(
     // Undeclared, these stay notes: a brief may still want another pivot.
     if (!grounded)
       notes.push(
-        `Base at Z=${minZ.toFixed(3)} m: CatKit expects it at Z=0 unless the brief needs another pivot.`,
+        `Base at Z=${minZ.toFixed(3)} m (Blender, Z up): the pack check and releases hold it to Z=0. Move it there, or declare acceptance.pivot if it hangs, flies or turns elsewhere.`,
       );
     if (!centred)
       notes.push(
-        `Footprint centred at X=${centre[0]!.toFixed(3)}, Y=${centre[1]!.toFixed(3)} m, not over the origin. The pack check and releases fail it past ${length(ORIGIN_TOLERANCE)}: centre it, or declare acceptance.pivot if it is meant.`,
+        `Footprint centred at X=${centre[0]!.toFixed(3)}, Y=${centre[1]!.toFixed(3)} m (Blender, Z up), not over the origin. The pack check and releases fail it past ${length(ORIGIN_TOLERANCE)}: centre it, or declare acceptance.pivot if it is meant.`,
       );
     if (grounded && centred) passed.push("ground and origin");
   }

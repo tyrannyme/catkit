@@ -99,7 +99,7 @@ export function declaredPivotIssues(
     const value = anchor === "min" ? low : anchor === "max" ? high : (low + high) / 2;
     return Math.abs(value) > ORIGIN_TOLERANCE
       ? [
-          `Declared pivot: the ${axis.toUpperCase()} ${anchor} is ${(Math.abs(value) * 100).toFixed(1)} cm from the origin (limit ${(ORIGIN_TOLERANCE * 100).toFixed(1)} cm).`,
+          `Declared pivot: the ${axis.toUpperCase()} ${anchor} is ${(Math.abs(value) * 100).toFixed(1)} cm from the origin (limit ${(ORIGIN_TOLERANCE * 100).toFixed(1)} cm), on Blender's axes: Z up, the front at -Y.`,
         ]
       : [];
   });
@@ -118,7 +118,7 @@ export function gridIssues(grid: KitGrid, bounds: { min: number[]; max: number[]
     const off = Math.abs(size - cells * cell);
     return off > GRID_TOLERANCE
       ? [
-          `Kit grid: ${axis.toUpperCase()} is ${size.toFixed(3)} m, ${(off * 100).toFixed(1)} cm off ${cells} of its ${cell} m ${cells === 1 ? "cell" : "cells"} (limit ${(GRID_TOLERANCE * 100).toFixed(1)} cm).`,
+          `Kit grid: ${axis.toUpperCase()} is ${size.toFixed(3)} m, ${(off * 100).toFixed(1)} cm off ${cells} of its ${cell} m ${cells === 1 ? "cell" : "cells"} (limit ${(GRID_TOLERANCE * 100).toFixed(1)} cm), on Blender's axes: Z up.`,
         ]
       : [];
   });

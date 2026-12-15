@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { testEngine } from "../../tests/fake-worker.ts";
 import {
@@ -7,9 +8,11 @@ import {
   addRevision,
   createPack,
   getPack,
+  packFile,
   savePackModule,
   setScene,
 } from "../main/store.ts";
+import { checkPiece, type PackCheckReport } from "../shared/pack-check.ts";
 import { describeOperation } from "./operation.ts";
 import { operations } from "./operations.ts";
 import { studioOnly } from "./operations/agent-tools.ts";
@@ -103,7 +106,45 @@ test("reads stay short and quick on a pack with hundreds of everything", async (
   await measure("list_claims", { packId: "Huge" }, 12_000);
   await measure("list_jobs", { packId: "Huge" }, 10_000);
   await measure("list_packs", {}, 2_000);
-  await measure("prepare_release", { packId: "Huge" }, 10_000);
+  // Every model failed in Godot: each failure is counted, and the report has them all.
+  const checks = path.join(path.dirname(packFile(pack.id, "pack.json")), "checks");
+  fs.mkdirSync(checks, { recursive: true });
+  const report: PackCheckReport = {
+    schemaVersion: 1,
+    packId: pack.id,
+    packName: pack.name,
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    godotVersion: "4.7",
+    skipped: [],
+    pieces: models.slice(0, 300).map(({ id, name }) =>
+      checkPiece(
+        {
+          modelId: id,
+          name,
+          revisionId: id,
+          file: `${id}.glb`,
+          triangleBudget: { triangles: 25_000, source: "default" },
+        },
+        { id, importErrors: [], triangles: 12, materials: 1, min: [0, -1, 0], max: [1, 0, 1] },
+      ),
+    ),
+  };
+  fs.writeFileSync(path.join(checks, "godot-1.json"), JSON.stringify(report));
+  await measure("prepare_release", { packId: "Huge" }, 14_000);
+  const { godot } = await ok("prepare_release", { packId: "Huge" });
+  assert.deepEqual(
+    [
+      godot.checked,
+      godot.failed,
+      godot.failing.length,
+      godot.alsoFailing.length,
+      godot.moreFailing,
+    ],
+    [300, 300, 12, 100, 188],
+  );
+  assert.match(godot.failing[0].why[0], /It declares no pivot/);
+  assert.match(godot.fix, /acceptance: /);
+  assert.equal(JSON.parse(fs.readFileSync(godot.report, "utf8")).pieces.length, 300);
   await measure(
     "blender_create_model",
     { packId: "Huge", modelId: "Prop 399", note: "x", code: "box()" },

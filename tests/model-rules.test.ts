@@ -61,7 +61,10 @@ test("the pivot rule uses the Godot check's base and footprint limits", () => {
   // The inn's porch pulls its footprint centre 35 cm forward.
   const inn = pivotRule(undefined, box([-2.56, 0, -2.2], [2.56, 5.18, 2.9]));
   assert.equal(inn.status, "fail");
-  assert.equal(inn.detail, "Footprint centre is 35.0 cm from the origin (limit 1.0 cm).");
+  assert.equal(
+    inn.detail,
+    "Footprint centre is 35.0 cm from the origin (limit 1.0 cm). It declares no pivot, so it is held to its bottom centre, as a piece that stands on the ground.",
+  );
 });
 
 test("a declared pivot replaces the bottom centre, and is still held", () => {
@@ -209,7 +212,9 @@ test("the Kenney cart fixture fails only its footprint", () => {
   assert.equal(check.status, "fail");
   assert.deepEqual(
     check.rules.filter((rule) => rule.status !== "pass").map((rule) => rule.detail),
-    ["Footprint centre is 2.5 cm from the origin (limit 1.0 cm)."],
+    [
+      "Footprint centre is 2.5 cm from the origin (limit 1.0 cm). It declares no pivot, so it is held to its bottom centre, as a piece that stands on the ground.",
+    ],
   );
 });
 

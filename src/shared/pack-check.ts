@@ -250,6 +250,12 @@ export function footprintIssue(centre: [number, number]): string | undefined {
     return `Footprint centre is ${cm(offset)} from the origin (limit ${cm(ORIGIN_TOLERANCE)}).`;
 }
 
+/** Ends what is wrong with the place of a model that declares no pivot. */
+const undeclaredPivot =
+  "It declares no pivot, so it is held to its bottom centre, as a piece that stands on the ground.";
+/** Whether an issue may go away by declaring where a model hangs, flies or turns. */
+export const lacksPivot = (issue: string): boolean => issue.endsWith(undeclaredPivot);
+
 /**
  * Where the origin misses the model's pivot: the bottom centre, or the pivot it
  * declares. `min` and `max` are the file's own Y-up bounds, whose Z is Blender's -Y.
@@ -265,7 +271,8 @@ export function pivotIssues(
       max: [max[0]!, -min[2]!, max[1]!],
     });
   const centre: [number, number] = [(min[0]! + max[0]!) / 2, (min[2]! + max[2]!) / 2];
-  return [baseIssue(min[1]!), footprintIssue(centre)].filter((issue) => issue !== undefined);
+  const issue = [baseIssue(min[1]!), footprintIssue(centre)].filter(Boolean).join(" ");
+  return issue ? [`${issue} ${undeclaredPivot}`] : [];
 }
 
 /** `min` and `max` are the file's own Y-up bounds, whose Z is Blender's -Y. */

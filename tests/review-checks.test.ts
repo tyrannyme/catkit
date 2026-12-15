@@ -205,7 +205,7 @@ test("a finding says where it is, and its place goes to the close-ups, errors fi
   );
   assert.match(
     checks.errors[0]!,
-    /^Floating: "Key" is 2\.9 cm from "Shelf" at X=1\.200, Y=0\.300, Z=0\.890 m and 89\.0 cm above/,
+    /^Floating: "Key" is 2\.9 cm from "Shelf" at X=1\.200, Y=0\.300, Z=0\.890 m \(Blender, Z up\) and 89\.0 cm above/,
   );
   // A loose piece of a part that is otherwise held is told apart from the part itself.
   const arm = evaluateChecks(
@@ -230,9 +230,12 @@ test("a finding says where it is, and its place goes to the close-ups, errors fi
   );
   assert.match(
     checks.errors[1]!,
-    /two pieces of "Room" share a plane with different colours at X=0\.312, Y=-0\.250, Z=0\.900 m and 3 more places, such as X=0\.500.*; X=0\.700.* m, which flickers/,
+    /two pieces of "Room" share a plane with different colours at X=0\.312, Y=-0\.250, Z=0\.900 m \(Blender, Z up\) and 3 more places, such as X=0\.500.*; X=0\.700.* m, which flickers/,
   );
-  assert.match(checks.notes.join(), /slit between panels at X=0\.000, Y=0\.000, Z=2\.000 m; close/);
+  assert.match(
+    checks.notes.join(),
+    /slit between panels at X=0\.000, Y=0\.000, Z=2\.000 m \(Blender, Z up\); close/,
+  );
   assert.deepEqual(
     places.map(({ kind }) => kind),
     ["floating", "overlap", "overlap", "overlap", "gap"],

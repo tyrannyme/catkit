@@ -847,6 +847,8 @@ test("the release check compares the pieces with the latest Godot check", () => 
   fs.writeFileSync(path.join(checks, "godot-2026-10-07.json"), JSON.stringify(report));
   assert.deepEqual(releaseCheck(pack.id).godot, {
     checkedAt: report.checkedAt,
+    report: "checks/godot-2026-10-07.json",
+    checked: report.pieces.length,
     failing: [
       {
         modelId: cart!.modelId,
@@ -882,13 +884,21 @@ test("prepare_release says why each piece failed in Godot, for the first dozen",
   );
   const operation = releaseOperations.find(({ name }) => name === "prepare_release")!;
   const { data } = await operation.run({ packId: pack.id, godot: false } as never, {} as never);
-  const { godot } = data as { godot: { failing: object[]; moreFailing: number } };
-  assert.equal(godot.failing.length, 12);
-  assert.equal(godot.moreFailing, 3);
+  const { godot } = data as {
+    godot: { failed: number; failing: object[]; alsoFailing: string[]; report: string };
+  };
+  assert.deepEqual([godot.failed, godot.failing.length], [15, 12]);
+  assert.deepEqual(
+    godot.alsoFailing,
+    pieces.slice(12).map(({ name }) => name),
+  );
+  // The report has every reason, also the ones a piece's entry leaves out.
+  assert.equal(JSON.parse(fs.readFileSync(godot.report, "utf8")).pieces[0].issues.length, 9);
   assert.deepEqual(godot.failing[0], {
     modelId: pieces[0]!.modelId,
     name: "Market Cart",
     why: [why, why, why],
+    more: 6,
   });
 });
 
