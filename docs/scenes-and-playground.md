@@ -136,3 +136,12 @@ rebuild leaves the scene in place for inspection. The scene tools report missing
 spots and joints off by more than 2 mm or 0.5°. They also look for nearly facing
 open ends of the same kind within 25 cm, including a ring's final joint. The first
 12 findings and the total count come back. Use `reseat` to fit the assembly again.
+
+## Ground maps
+
+A [map array](../guide/kits.md#ground-tiles) lays down ordinary objects on a
+square grid. The scene checks adjoining edges in their actual orientation,
+including their heights. A mismatch names both tiles by row and column, counted
+from one at the minimum X and Z of the visible tiles of that size. Maps at different
+heights are checked together. Ground lower than the scene's floor or terrain is reported
+too, with how far to raise it, because neither the window nor a capture shows it.

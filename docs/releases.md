@@ -449,6 +449,17 @@ The transforms already place the pieces, so apply them once. Hidden and scene-su
 objects have no entry. A link to an omitted object is left out. Fit warnings on
 the showcase scene appear in the release check.
 
+## Ground pieces
+
+A ground tile gets a box for flat or solid ground and the original triangles
+for uneven terrain. A hull would close over dips, so the only other collision setting
+that applies to a tile is `none`.
+For a square height field, the manifest piece carries `tile.size` in metres,
+`tile.quads` per side, `tile.edges`, integer `tile.heights` in sixteenths of a
+metre and `tile.kinds` with one material name per quad. Rows start at the front
+(+Z in glTF) and columns at the left (−X). The grid is omitted for steps,
+overhangs and other meshes that cannot be represented this way.
+
 ## Particle effects in a release
 
 Each nonempty set ships unchanged as `effects/<set>.fx.json`. The [version 1 format](effects.md) defines playback. For a whole pack import, `Blend/.gdignore` keeps Godot from trying to run Blender on the editable sources. Use the models in `GLB/`. The manifest's `effectSets` lists the set name, version, file and effect names with their scenes. The showcase settings list effect positions in metres and attachments by object ID and socket name. Attachments to hidden or omitted objects stay out of the release.

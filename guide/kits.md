@@ -1,4 +1,4 @@
-# Kits: pieces that snap together, with a grid, pivots, clean joints, hinges and a test build
+# Kits: pieces that snap together, with a grid, pivots, clean joints, hinges, a test build and ground tiles
 
 ## The grid and the pivot
 
@@ -185,3 +185,74 @@ The first piece starts at the given position. The chain repeats the run four tim
 then the second array fills each free matching spot on every Fence. A trailing
 `*` matches a prefix. Read `fit` in the result or in `playground_context` to check
 the joins. After changing a model's spots, use `catkit scene arrange Yard --pack Garden --reseat`.
+
+## Ground tiles
+
+Plan a square cell with `acceptance.grid` and name its sides in Blender axes.
+For an 8 m bank use the following acceptance criteria.
+
+```json
+{
+  "grid": { "x": 8, "y": 8 },
+  "edges": { "xMin": "rise", "xMax": "rise", "yMin": "low", "yMax": "high" }
+}
+```
+
+The origin is the cell centre at level zero, even for a raised tile.
+Rows run from −Y (front) to +Y (back), columns from −X to +X. For 8×8
+quads, give 9×9 corner heights in metres and 8×8 material keys. The helper
+rounds heights to sixteenths of a metre. For example, with the
+[material helper](blender.md) in scope, build the bank like this.
+
+```python
+stone = material("Stone", "#888888")
+rows = [[y / 8] * 9 for y in range(9)]
+catkit_tile("Bank", size=8, heights=rows, kinds=["s" * 8] * 8, materials={"s": stone})
+```
+
+For a game that has to be small, add `triangulate=True` to tiles with bent quads, if the game packs
+meshes in a format of its own and shades ground flat. Each triangle then has its own flat normal, so the format
+can leave normals out, work them out from the corners, and keep one vertex for each corner. Sixteen
+rolling tiles of 8×8 quads took 214 bytes each on average that way, against 615 with their normals
+stored, in a plain format with a byte for each coordinate, deflated tile by tile. Each bent quad
+shows its diagonal. It does nothing for flat tiles and even slopes, and makes the GLB about a tenth
+larger, so leave it out when the game loads the GLBs.
+
+You can also model a step or overhang by hand. Keep every border vertex on
+the cell boundary and on the 1/16 m grid. Give matching sides the same name
+and the same vertices, including on straight segments. A reversed sequence
+also passes the build. Different materials or smooth normals can show a seam.
+
+To lay out ground, pass a map to `catkit scene arrange` in `--arrays`. For a
+flat tile called Grass with low edges and the bank above, try the following.
+
+```json
+[
+  {
+    "shape": "map",
+    "position": [0, 0, 0],
+    "legend": { "g": "Grass", "b": "Bank" },
+    "rows": ["b b b .", "g g g .", "b2 b2 b2 ."]
+  }
+]
+```
+
+Use equal-length rows of space-separated symbols. Position is the first cell's
+centre. Columns go right (+X), rows toward the front (+Z). A dot leaves a hole.
+Append 1, 2 or 3 to turn a piece that many positive quarter turns around scene Y,
+which is counter-clockwise from above.
+
+- **Levels.** A raised side meets a flat tile of another map at that height, as long as one of
+  the two sides has no name. Leave `yMax` of a 1 m ledge unnamed, put dots where the upper
+  level goes, and lay that with a second map whose position has Y one metre higher. The same
+  flat tiles then serve every level.
+- **Paths and shores.** Give a side that a path crosses a name of its own, such as `path`, and the
+  check finds every place where a path ends at plain grass. A beach needs three tiles: straight, a
+  point where the land is one corner, and a bay where the water is.
+- **Ponds.** The scene has a floor of its own at level 0 that hides what lies lower. If the deepest
+  tile goes to −0.75, start the map at `[0, 0.75, 0]` and raise the water and the props with it.
+  `fit` says so when the floor hides ground.
+
+The map becomes ordinary objects. Use a following `spots` array to put lamps on
+the walls. The limit is 1,000 new objects per call, including the lamps.
+Read `fit` for seams, counted from row 1 and column 1 of the occupied grid.

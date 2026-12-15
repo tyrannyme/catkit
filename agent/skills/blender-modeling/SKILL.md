@@ -171,3 +171,12 @@ report when needed.
 Follow `blender-materials` or `blender-uv-texturing` where the requested finish
 requires them. A successful export creates an in-progress revision; apply
 `asset-review` before making a completion claim.
+
+## Ground tiles
+
+Use `catkit_tile("Bank", size=8, heights=rows, kinds=kinds, materials={"g":grass,"s":sand})`
+for square ground. For 8×8 quads supply 9×9 corner heights in metres and 8×8
+material keys, rows from −Y to +Y, columns from −X to +X. Declare
+`acceptance.grid: {x:8,y:8}` and `edges: {xMin:"rise",xMax:"rise",yMin:"low",yMax:"high"}`.
+The origin is the cell centre at level zero. Match every vertex of like edges
+on a 1/16 m grid, even on straight edges. Hand-build vertical steps.

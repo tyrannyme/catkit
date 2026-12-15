@@ -41,7 +41,7 @@ export const props = {
 } satisfies Record<string, Prop>;
 
 /** A placed copy of a prop: its id is `uuid(0x700 + n)`. */
-export type Placed = { n: number; prop: Prop; position: Vector };
+export type Placed = { n: number; prop: Prop; position: Vector; yaw?: number };
 
 export const sceneId = uuid(0x5c1);
 export const objectId = (n: number) => uuid(0x700 + n);
@@ -52,11 +52,11 @@ const boundsOf = ({ prop, position: [x, y, z] }: Placed) => ({
   max: [x + prop.size[0] / 2, y + prop.size[1], z + prop.size[2] / 2] as Vector,
 });
 
-const sceneObject = ({ n, prop, position }: Placed) => ({
+const sceneObject = ({ n, prop, position, yaw = 0 }: Placed) => ({
   id: objectId(n),
   modelId: uuid(prop.number),
   position,
-  rotation: [0, 0, 0],
+  rotation: [0, yaw, 0],
   scale: 1,
 });
 
@@ -76,9 +76,13 @@ function scene(placed: Placed[], lights?: unknown[]) {
 }
 
 /** What `playground_context` returns for the scene: the objects, their loaded bounds and colour slots. */
-function inspection(packId: string, placed: Placed[], lights?: unknown[]) {
+function inspection(
+  packId: string,
+  placed: Placed[],
+  lights?: unknown[],
+  models: Prop[] = Object.values(props),
+) {
   const boxes = placed.map(boundsOf);
-  const models = Object.values(props);
   return {
     packId,
     sceneId,
@@ -130,6 +134,7 @@ export function playgroundStubs(options: {
   placed: Placed[];
   /** The scene arrange_playground answers with. */
   after: Placed[];
+  models?: Prop[];
   modelSpots?: Array<{ modelId: string; count: number; names: string[] }>;
   /** The scene's lights after arranging, as the call is expected to add them. */
   lights?: unknown[];
@@ -139,7 +144,7 @@ export function playgroundStubs(options: {
   const look = (scenePlaced: Placed[], sceneLights?: unknown[]) => ({
     response: JSON.parse(
       JSON.stringify({
-        ...inspection(packId, scenePlaced, sceneLights),
+        ...inspection(packId, scenePlaced, sceneLights, options.models),
         modelSpots: options.modelSpots,
       }),
     ),
@@ -152,7 +157,7 @@ export function playgroundStubs(options: {
       packIndex({
         packId,
         name: "Market Props",
-        models: Object.values(props).map((prop) =>
+        models: (options.models ?? Object.values(props)).map((prop) =>
           modelEntry({
             modelNumber: prop.number,
             name: prop.name,

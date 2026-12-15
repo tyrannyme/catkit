@@ -211,3 +211,13 @@ the new piece's mating spot. For every copy, use one array
 A `chain` array repeats a `run` of modelId and count pairs, joining `spot` to
 `with` from the first position. Read `fit` for gaps and missing spots.
 Use `reseat:true` after rebuilding the mounts.
+
+## Ground maps
+
+Use one `arrange_playground` array for a text map, for example
+`{shape:"map",position:[0,0,0],legend:{g:grassModelId,b:bankModelId},rows:["g g b1 .","g b b1 ."]}`.
+Position is the first cell centre. Rows go +Z and columns +X. Append 1, 2 or 3
+for positive Y quarter turns. A dot skips a cell. Use tiles with the same square
+grid and named edges. Read `fit` for wrong turns by row and column. A following
+`spots` array can fill the wall mounts. The scene's floor hides ground below level 0:
+start the map as high as its deepest tile goes down, and raise the water with it.

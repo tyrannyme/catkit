@@ -24,9 +24,9 @@ is new gets one.
    Anything two models share goes in a `pack_module` first, so each script stays a few lines. Keep
    scripts in files where you can: `code: "@/path/to/crate.py"` reads one.
    Read `guide { topic: "blender" }` before your first script; `guide { topic: "helpers" }` lists
-   what a script can call. Pieces that snap together have rules of their own:
-   `guide { topic: "kits" }`. So do models for phones or crowds, and things a few centimetres long:
-   `guide { topic: "light" }`.
+   what a script can call. Pieces that snap together, and ground made of tiles, have
+   rules of their own: `guide { topic: "kits" }`. So do models for phones or crowds, and things a
+   few centimetres long: `guide { topic: "light" }`.
 4. Look at the render and the `checks` that come back. An error in `checks` must be fixed; a
    note may be intended. Change a model with `blender_refine_model` and `edits`, exact replacements
    in its saved script, rather than sending the whole script again.

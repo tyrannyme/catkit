@@ -248,3 +248,13 @@ mirroring, and note spots more than half a model span outside its bounds. The re
 manifest lists each piece's spots in model space, in metres and XYZW quaternions.
 The FBX exporter turns each Empty's local axes into the same frame. Check pack compares
 the imported GLB and FBX mounts in Godot within 2 mm and half a degree.
+
+## Ground tiles
+
+[Ground tiles](../guide/kits.md#ground-tiles) use `acceptance.edges` and a square
+X/Y grid. The pivot sits at the cell centre at level zero. The Blender helper
+`catkit_tile` makes an ordinary mesh from corner heights and one material per quad.
+Hand-built steps can have vertical faces. Each build checks border positions and
+1/16 m alignment, then compares sides with the same name on the selected versions
+in the pack, allowing reversal. Extra vertices can cause cracks even on a straight
+side. Different edge materials or smooth normals give a note.
