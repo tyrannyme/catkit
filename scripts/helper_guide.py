@@ -16,7 +16,7 @@ SCRIPTS = Path(__file__).parent
 GROUPS = {
     "surfaces": ("Edges, detail textures, decals and faces", "blender-materials"),
     "palette": ("Turned shapes and the shared palette", "stylized-low-poly"),
-    "shapes": ("Tubes and hair", "blender-modeling"),
+    "shapes": ("Tubes, hair and ground tiles", "blender-modeling"),
     "generators": ("Gears, beams, boxes and gems", "blender-generators"),
     "construction": ("Looking for joints", "blender-modeling"),
     "views": ("Building from a drawing, and joining parts", "reference-to-model"),

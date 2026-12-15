@@ -52,10 +52,11 @@ Skill: `stylized-low-poly`.
 - `catkit_replace_palette_color(objects, atlas, color_name, to=None)`: Move the faces on one palette colour to the colour around them, or to `to`.
 - `catkit_profile_mesh(name, rings, segments=10, cap=True)`: Z-up surface of revolution from (height, radius) rings along its outline: steps and recesses too.
 
-## Tubes and hair
+## Tubes, hair and ground tiles
 
 Skill: `blender-modeling`.
 
+- `catkit_tile(name, size, heights, kinds, materials, *, triangulate=False)`: Square ground tile.
 - `catkit_sweep(name, points, width, thickness=None, up=(0, 0, 1), sides=12, samples=48, caps=('round', 'point'), closed=False)`: A smooth tube through `points` (at least two world positions), about 2 x sides x samples triangles (1,200 by default).
 - `catkit_center()`: Move the whole model so its footprint is centred on the origin and its lowest point is at Z=0.
 - `catkit_hair(name, center, radius, length, wave=0.6, flare=0.35, clumps=16, bangs=7, bang_length=0.85, front_locks=1, part=0.0, seed=0, material=None)`: Layered stylized hair for a head: a scalp cap, a back volume and wavy chunks.

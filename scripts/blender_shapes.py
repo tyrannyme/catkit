@@ -381,3 +381,41 @@ def catkit_hair(name, center, radius, length, wave=0.6, flare=0.35, clumps=16, b
         for obj in parts:
             obj.data.materials.append(material)
     return parts
+
+
+def catkit_tile(name, size, heights, kinds, materials, *, triangulate=False):
+    """Square ground tile. Rows run from -Y to +Y, with corner heights in metres and one material key per quad.
+
+    `triangulate` gives each triangle its own flat normal, so a game's packed format can leave normals out.
+    """
+    n = len(heights) - 1
+    if not math.isfinite(size) or size <= 0 or n < 1 or any(len(row) != n + 1 for row in heights):
+        raise ValueError("Give a positive size and a square grid of at least 2 by 2 corner heights.")
+    if len(kinds) != n or any(len(row) != n for row in kinds):
+        raise ValueError(f"Give {n} rows of {n} material keys for the quads.")
+    keys = list(dict.fromkeys(key for row in kinds for key in row))
+    slots = {key: index for index, key in enumerate(keys)}
+    surfaces = [materials[key] for key in keys]
+    vertices = [(size * (x / n - .5), size * (y / n - .5), round(height * 16) / 16)
+                for y, row in enumerate(heights) for x, height in enumerate(row)]
+    faces = []
+    for y in range(n):
+        for x in range(n):
+            i = y * (n + 1) + x
+            faces.append((i, i + 1, i + n + 2, i + n + 1))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    if triangulate:
+        # Keep Blender's choice of diagonal, but give each triangle its own flat normal.
+        mesh.calc_loop_triangles()
+        triangles = [(tuple(tri.vertices), tri.polygon_index) for tri in mesh.loop_triangles]
+        mesh.clear_geometry()
+        mesh.from_pydata(vertices, [], [face for face, _ in triangles])
+    for surface in surfaces:
+        mesh.materials.append(surface)
+    for face in mesh.polygons:
+        quad = triangles[face.index][1] if triangulate else face.index
+        face.material_index = slots[kinds[quad // n][quad % n]]
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj

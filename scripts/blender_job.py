@@ -182,6 +182,7 @@ def run_catkit_job(config):
             "catkit_detail_material": catkit_detail_material,
             "catkit_polyhaven_material": catkit_polyhaven_material,
             "catkit_apply_modifiers": catkit_apply_modifiers,
+            "catkit_tile": catkit_tile,
             "catkit_sweep": catkit_sweep,
             "catkit_center": lambda: catkit_center(scene),
             "catkit_hair": catkit_hair,

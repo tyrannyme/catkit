@@ -190,6 +190,28 @@ class HairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least 4 clumps"):
             helpers["catkit_hair"]("Bad", (0, 0, 0), 0.2, 1, clumps=2)
 
+
+class GroundTests(unittest.TestCase):
+    def test_grid_and_optional_flat_triangles(self):
+        materials = {key: bpy.data.materials.new(key) for key in "ab"}
+        args = ("Bank", 2, [[0, 0, 0], [0, .51, 0], [0, 0, 0]], ["ab", "ba"], materials)
+        mesh = helpers["catkit_tile"](*args).data
+        self.assertEqual(len(mesh.polygons), 4)
+        self.assertEqual(tuple(mesh.vertices[4].co), (0, 0, .5))
+        self.assertEqual(tuple(mesh.vertices[0].co), (-1, -1, 0))
+        mesh.calc_loop_triangles()
+        small = helpers["catkit_tile"](*args, triangulate=True).data
+        self.assertEqual(len(small.polygons), 8)
+        for tri, face in zip(mesh.loop_triangles, small.polygons):
+            self.assertEqual(tuple(face.vertices), tuple(tri.vertices))
+            self.assertEqual(face.material_index, mesh.polygons[tri.polygon_index].material_index)
+            self.assertFalse(face.use_smooth)
+
+    def test_grid_needs_one_key_per_quad(self):
+        with self.assertRaisesRegex(ValueError, "material keys"):
+            helpers["catkit_tile"]("Bank", 1, [[0, 0], [1, 1]], [], {})
+
+
 if __name__ == "__main__":
     result = unittest.main(argv=[sys.argv[0]], exit=False).result
     sys.exit(0 if result.wasSuccessful() else 1)
