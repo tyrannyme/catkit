@@ -94,8 +94,15 @@ export interface ShowcaseSceneSettings {
     /** Vertical field of view in degrees, for perspective. */
     fov: number;
     /** Visible height in metres, for orthographic. */
-    viewHeight?: number;
+    viewHeight?: number | undefined;
   };
+  /** Other cameras saved in the scene, each with the picture size it was framed for. */
+  shots?: {
+    name: string;
+    width: number;
+    height: number;
+    camera: ShowcaseSceneSettings["camera"];
+  }[];
   /** Direction points from the scene towards the sun. */
   sun: { direction: Vector; color: string; intensity: number };
   ambient: { skyColor: string; groundColor: string; intensity: number };
@@ -163,6 +170,16 @@ export function showcaseSceneSettings(
       fov: scene.cameraFov ?? 36,
       ...(scene.cameraViewHeight === undefined ? {} : { viewHeight: scene.cameraViewHeight }),
     },
+    ...(scene.shots?.length
+      ? {
+          shots: scene.shots.map(({ name, width, height, camera }) => ({
+            name,
+            width,
+            height,
+            camera,
+          })),
+        }
+      : {}),
     sun: {
       direction: environment.sunPosition.map((value) => value / length) as Vector,
       color: environment.sunColor,

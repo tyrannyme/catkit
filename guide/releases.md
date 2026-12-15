@@ -11,8 +11,17 @@ together shows sizes, colours and styles that don't match.
   To lay a scene out anew, send `clear: true` with the new `additions`; its light and ground stay.
 - `ground_playground` stands things on what is below them, and `set_playground_camera { frameAll: true }`
   puts everything in view.
+- `set_playground_camera { shot: {"name":"Gate","width":1920,"height":1080} }` saves a camera with its
+  picture size under a name, beside the scene's own camera. With `position`, `target` or a framing it
+  saves that view, and `remove: true` in `shot` deletes it. A release's scene JSON lists them.
 - `capture_playground` takes the picture and saves it in the pack, and in a file with `to`. It also
-  traces the light, which the quick looks of the other calls leave out.
+  traces the light, which the quick looks of the other calls leave out. With `shot: "Gate"` it looks
+  through that one. `guide { topic: "blender" }` says how a shot becomes the view every build is shown in.
+- `film` in a shot makes it a short film, for a store page or a post:
+  `set_playground_camera { shot: {"name":"Turn","width":1280,"height":720,"film":{"seconds":4,"loop":true,"orbit":360}} }`.
+  `objects` in it play clips and move along paths. You get eight frames to judge, and for a loop the
+  `seam`: how much of the picture jumps where it starts again, and why. Then
+  `capture_playground { shot: "Turn", format: "webm" }` saves the file in the pack and says where.
 - `manage_playground_scene` makes more scenes, or copies one.
 
 An installed Chrome, Edge or Chromium draws scenes, clips and the release's pictures, without a

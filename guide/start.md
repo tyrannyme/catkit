@@ -32,7 +32,9 @@ is new gets one.
    in its saved script, rather than sending the whole script again.
 5. See the models together early, not at the end: `arrange_playground` places them in the pack's
    scene and `capture_playground` takes its picture. Sizes, colours and styles that don't match
-   show there first. `guide { topic: "releases" }` has an example.
+   show there first. `guide { topic: "releases" }` has an example. When you know the game's camera
+   and picture size, make them the pack's world, and every build from then on also comes back as
+   the game shows it: `guide { topic: "blender" }` says how, under "The pack's world".
 6. Have the finished models reviewed: call `review`, judge them as `guide { topic: "review" }` says, and
    give your verdicts with `submit_review`. Only this makes a model ready.
 7. `prepare_release` lists what still blocks a release, each with what fixes it. `build_release`

@@ -87,6 +87,27 @@ Every script has these, and more: `guide { topic: "helpers" }` lists all with th
 - `catkit_paint_image(name, shapes)` paints ellipses, strokes and polygons into a picture.
 - `catkit_references[id]` is the file of each reference the build was given.
 
+## The pack's world
+
+The render of a build is close up on a grey stage. The game shows the same model small, in its own
+light, among other things. Build a piece of the game as a scene, with its ground, its light and a
+few neighbours, then save the game's camera as a shot and make it the pack's world:
+
+`set_playground_camera { sceneId: "Night", position: [0, 3, 6], target: [0, 0.5, 0], fov: 50, shot: {"name":"Game","width":640,"height":360,"worldAt":[0,0,1]} }`
+
+Every build then returns a second picture: the model in that scene, through that camera, at exactly
+that many pixels. `worldAt` is where it stands when the scene holds no copy of it; nothing is added
+to the scene. `world` in the result gives its size and middle in pixels, with a note when it is
+tiny, cut off or out of the shot.
+
+- Judge there what the game shows: whether the shape and its colours read at that size against that
+  ground, and whether what should glow does. Judge construction in the first picture.
+- What reads poorly wants lighter or darker colours, larger parts or fewer of them, in every model
+  alike. Don't light the scene more than the game does.
+- `blender_inspect_model { view: "world" }` takes the picture again after the scene changed,
+  `build_models { world: true }` shows many models there at once, and `world: false` skips it.
+- `update_pack { world: null }` stops the second pictures.
+
 ## Letters on a sign
 
 Blender's own text objects give clean letters at any size, and their font is built in. A raised

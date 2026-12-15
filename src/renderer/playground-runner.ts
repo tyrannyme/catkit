@@ -6,9 +6,11 @@ import {
   type ModelClipsResult,
   type PlaygroundRequest,
   type PlaygroundResult,
+  type PlaygroundShot,
 } from "../shared/playground-agent.ts";
 import type { ViewportHandle } from "./viewport.tsx";
-import { groundSceneFromInspection } from "./viewport-agent.ts";
+import type { FilmRequest } from "../shared/scene-shots.ts";
+import { groundSceneFromInspection, shotScene } from "./viewport-agent.ts";
 import { readPack, replaceScene } from "./pack-read.ts";
 import type { ChangeSource } from "./scene-history.ts";
 
@@ -16,22 +18,58 @@ import type { ChangeSource } from "./scene-history.ts";
 export type PlaygroundHandler = (
   request: PlaygroundRequest,
   signal: AbortSignal,
-) => Promise<PlaygroundResult | ModelClipsResult>;
+) => Promise<PlaygroundResult | PlaygroundShot | ModelClipsResult>;
 
 /** Told that a request saved a grounded scene; returns the name its step goes under, if any. */
 export type GroundedStep = (request: PlaygroundRequest) => ChangeSource | undefined;
 
+/** Draws a film in the offscreen viewport. */
+export type FilmHandler = (
+  request: FilmRequest,
+  signal: AbortSignal,
+  onFrame: (done: number, total: number) => void,
+) => ReturnType<ViewportHandle["film"]>;
+
 let offscreen: PlaygroundHandler | null = null;
+let offscreenFilms: FilmHandler | null = null;
 
 /** The offscreen viewport's handler, while one is mounted. */
 export const offscreenPlayground = (): PlaygroundHandler | null => offscreen;
 
+/** The same viewport's handler for films. */
+export const offscreenFilm = (): FilmHandler | null => offscreenFilms;
+
 /** The offscreen viewport takes requests from conversations nobody is looking at. */
-export function registerOffscreenPlayground(handle: PlaygroundHandler): () => void {
+export function registerOffscreenPlayground(
+  handle: PlaygroundHandler,
+  film: FilmHandler,
+): () => void {
   offscreen = handle;
+  offscreenFilms = film;
   return () => {
     if (offscreen === handle) offscreen = null;
+    if (offscreenFilms === film) offscreenFilms = null;
   };
+}
+
+/** Shows the scene a film is of in the given viewport, as its shot draws it, then films it there. */
+export async function runFilmRequest(
+  { packId, sceneId, ...request }: FilmRequest,
+  signal: AbortSignal,
+  onFrame: (done: number, total: number) => void,
+  viewport: RefObject<ViewportHandle | null>,
+  show: (pack: Pack, sceneId: string) => void,
+): ReturnType<ViewportHandle["film"]> {
+  const pack = await readPack(packId);
+  signal.throwIfAborted();
+  const scene = pack.scenes.find((item) => item.id === sceneId);
+  if (!scene) throw new Error("The scene to film no longer exists.");
+  const drawn = shotScene(scene, {});
+  flushSync(() =>
+    show({ ...pack, scenes: pack.scenes.map((item) => (item === scene ? drawn : item)) }, sceneId),
+  );
+  if (!viewport.current) throw new Error("The playground is not ready.");
+  return viewport.current.film(pack, drawn, request, signal, onFrame);
 }
 
 /**
@@ -47,7 +85,7 @@ export async function runPlaygroundRequest(
   active: () => boolean = () => true,
   onGrounded?: GroundedStep,
   timeoutMs = playgroundTimeoutMs,
-): Promise<PlaygroundResult | ModelClipsResult> {
+): Promise<PlaygroundResult | PlaygroundShot | ModelClipsResult> {
   const packId = request.packId;
   // The bridge gives up after `timeoutMs`; every step of this request fits inside.
   const deadline = performance.now() + timeoutMs - 2000;
@@ -64,10 +102,19 @@ export async function runPlaygroundRequest(
   const scene = pack.scenes.find((item) => item.id === request.sceneId);
   if (!scene) throw new Error("The requested playground scene no longer exists.");
   if (!active()) throw new Error("The playground was closed.");
+  const { command } = request;
+  if (command.type === "shot") {
+    // Nothing is saved: only this viewport sees the scene as the shot draws it.
+    const drawn = shotScene(scene, command);
+    const scenes = pack.scenes.map((item) => (item === scene ? drawn : item));
+    flushSync(() => show({ ...pack, scenes }, scene.id));
+    if (!viewport.current) throw new Error("The playground is not ready.");
+    return viewport.current.shot(pack, drawn, command, signal, deadline);
+  }
   flushSync(() => show(pack, scene.id));
   if (!viewport.current) throw new Error("The playground is not ready.");
-  if (request.command.type !== "ground")
-    return viewport.current.playground(pack, scene, request.command, signal, deadline);
+  if (command.type !== "ground")
+    return viewport.current.playground(pack, scene, command, signal, deadline);
   const before = await viewport.current.playground(
     pack,
     scene,
@@ -75,10 +122,10 @@ export async function runPlaygroundRequest(
     signal,
     deadline,
   );
-  const grounded = groundSceneFromInspection(before, request.command.objectIds);
+  const grounded = groundSceneFromInspection(before, command.objectIds);
   signal.throwIfAborted();
   // Only versions used for these measurements must still be selected at save time.
-  const ids = request.command.objectIds && new Set(request.command.objectIds);
+  const ids = command.objectIds && new Set(command.objectIds);
   const selected = new Map(before.models.map((model) => [model.id, model.selectedRevisionId]));
   const revisions: Record<string, string> = {};
   for (const object of before.scene.objects) {

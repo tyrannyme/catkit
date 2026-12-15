@@ -12,6 +12,7 @@ import {
 import { savedPort } from "../main/ports.ts";
 import { CatkitError } from "../shared/errors.ts";
 import type { PlaygroundInput } from "../shared/playground-agent.ts";
+import type { FilmRequest, FilmResult } from "../shared/scene-shots.ts";
 
 /**
  * Draws what Blender doesn't: playground scenes and clips as the studio shows them, and
@@ -38,6 +39,12 @@ export interface Renderer {
   ): Promise<Uint8Array>;
   /** The showcase scene as one GLB, with the terrain the playground builds. */
   showcase(packId: string, sceneId: string, signal?: AbortSignal): Promise<Uint8Array>;
+  /** Films a shot, always out of sight: it would hold the studio's window for the whole film. */
+  film(
+    request: FilmRequest,
+    signal?: AbortSignal,
+    onFrame?: (done: number, total: number) => void,
+  ): Promise<FilmResult & { bytes?: Uint8Array | undefined }>;
   /** Ends what it started. The engine calls it once, after its last job. */
   close(): Promise<void>;
 }
@@ -222,6 +229,13 @@ export function createRenderer({
       file(signal, (page) => page.run("turnaround", [packId, modelId, revisionId], signal)),
     showcase: (packId, sceneId, signal) =>
       file(signal, (page) => page.run("showcase", [packId, sceneId], signal)),
+    async film(request, signal, onFrame) {
+      const { result, bytes } = await draw(signal, (page) =>
+        page.run("film", [request], signal, onFrame),
+      );
+      if (!bytes && request.format !== "sheet") throw new Error("The renderer sent no film.");
+      return { ...(result as FilmResult), bytes };
+    },
     async close() {
       closed = true;
       await stop();

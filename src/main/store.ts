@@ -154,6 +154,7 @@ import {
   type ModelPatch,
   type ModelSource,
   type PackDocument,
+  type PackFilm,
   type Pack,
   type PackHdri,
   type PackModel,
@@ -2308,6 +2309,12 @@ function writeScene(packId: string, scene: PlaygroundScene, pack = getPack(packI
   const index = pack.scenes.findIndex((item) => item.id === scene.id);
   if (index < 0) pack.scenes.push(scene);
   else pack.scenes[index] = scene;
+  // Removing a shot, or undoing the edit that saved it, takes the world it was with it.
+  if (
+    pack.world?.sceneId === scene.id &&
+    !scene.shots?.some((shot) => shot.id === pack.world!.shotId)
+  )
+    delete pack.world;
   return writePack(pack);
 }
 
@@ -2794,6 +2801,32 @@ export function saveCapture(packId: string, base64: string, sceneId?: string): P
     if (sceneId) (pack.captureScenes ??= {})[relative] = sceneId;
     return writePack(pack);
   });
+}
+
+/** Keeps a film of a shot. It stays out of the captures, whose readers expect pictures. */
+export function saveFilm(
+  packId: string,
+  bytes: Uint8Array,
+  format: "webm" | "gif",
+  film: Omit<PackFilm, "path" | "createdAt">,
+): { path: string; file: string } {
+  if (bytes.length > 200 * 1024 * 1024) throw new Error("The film is too large.");
+  const relative = `films/${id()}.${format}`;
+  return saveWithFiles(packId, [[relative, Buffer.from(bytes)]], () => {
+    const pack = getPack(packId);
+    if (!pack.scenes.some((scene) => scene.id === film.sceneId))
+      throw new Error("The filmed scene is no longer in this pack.");
+    (pack.films ??= []).push({ path: relative, ...film, createdAt: new Date().toISOString() });
+    writePack(pack);
+    return { path: relative, file: filmFile(packId, relative) };
+  });
+}
+
+/** A film's file on disk. */
+export function filmFile(packId: string, relative: string): string {
+  if (!getPack(packId).films?.some((film) => film.path === relative))
+    throw new Error("Film not found.");
+  return fileInPack(packId, relative);
 }
 
 export function saveAnnotation(packId: string, base64: string): string {

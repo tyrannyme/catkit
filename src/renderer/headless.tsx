@@ -3,7 +3,7 @@ import type { Drawing, HeadlessPage, PageCommands, PageReply } from "@shared/hea
 import { AgentViewport } from "./agent-viewport.tsx";
 import { renderTurnaround } from "./model-turnaround.ts";
 import { readPack } from "./pack-read.ts";
-import { offscreenPlayground } from "./playground-runner.ts";
+import { offscreenFilm, offscreenPlayground } from "./playground-runner.ts";
 import { assembleShowcaseScene } from "./showcase-scene.ts";
 import { installViewportHost, viewportHost } from "./viewport-host.ts";
 import { isSoftwareRenderer } from "./viewport-renderer.ts";
@@ -133,6 +133,19 @@ const commands: {
     const scene = pack.scenes.find((item) => item.id === sceneId);
     if (!scene) throw new Error("The showcase scene no longer exists.");
     await upload(id, await assembleShowcaseScene(pack, scene), signal);
+  },
+  async film(id, signal, request) {
+    const handle = offscreenFilm();
+    if (!handle) throw new Error("The playground is not ready.");
+    let told = 0;
+    const { file, ...result } = await handle(request, signal, (done, total) => {
+      if (performance.now() - told < 250 && done < total) return;
+      told = performance.now();
+      // Each also tells the engine that the page is still at work; losing one is nothing.
+      void read(`progress/${id}`, { method: "POST", body: `${done} ${total}` }).catch(() => {});
+    });
+    if (file) await upload(id, file, signal);
+    return result;
   },
 };
 

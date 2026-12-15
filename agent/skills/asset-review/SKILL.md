@@ -19,6 +19,11 @@ Request a single view when it answers a specific remaining question or the heavi
 meshes' counts, UVs and materials are needed; `blender_query_model` reads any other mesh. An unchanged view shows nothing new. The Blender
 preview has no floor; compare bounds.min[2] with Z=0 when assessing ground contact.
 
+When the pack has a world, a build returns a second picture: the model in the game's scene and light,
+at the game's size; `view: "world"` takes it again. Judge there whether the silhouette, the parts that
+identify it and any glow read, and fix what doesn't with value, colour or size in the model, not with
+more light in the scene. A model that is fine on the grey stage and lost in that picture isn't finished.
+
 Check the work against the actual request:
 
 - Does the silhouette read at the expected viewing distance?

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { isPortablePathPart } from "../shared/portable-path.ts";
-import { captureFile } from "./store.ts";
+import { captureFile, filmFile } from "./store.ts";
 import { writeWhole } from "./whole-file.ts";
 
 /** The parts of Electron the capture actions use, so tests can stand in for them. */
@@ -42,8 +42,10 @@ export function captureActions(desk: CaptureDesk) {
       desk.writeText(files.join("\n"));
       return files;
     },
+    /** A capture, or a film that a conversation links to. */
     show(packId: string, relative: string): void {
-      desk.showItemInFolder(captureFile(packId, relative));
+      const find = relative.startsWith("films/") ? filmFile : captureFile;
+      desk.showItemInFolder(find(packId, relative));
     },
     /** A clip video recorded in the viewport, saved where the person chooses. */
     async saveVideo(bytes: Uint8Array, label: string): Promise<string | null> {

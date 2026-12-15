@@ -432,14 +432,15 @@ export function runnerReport(runner: {
 /**
  * Which viewport serves a viewport request. The user's serves the conversation they are
  * looking at in the open pack, and Claude Code, which has no conversation; any
- * other conversation renders offscreen, so their view never jumps to its work.
+ * other conversation renders offscreen, so their view never jumps to its work. A shot
+ * always does: it looks through a camera of its own, at a size the person's view hasn't.
  */
 export function playgroundRoute(
-  request: { packId: string; threadId?: string | undefined },
+  request: { packId: string; threadId?: string | undefined; command?: { type: string } },
   openPackId: string | null,
   visible: ConversationKey | null,
 ): "studio" | "offscreen" {
-  if (request.packId !== openPackId) return "offscreen";
+  if (request.packId !== openPackId || request.command?.type === "shot") return "offscreen";
   if (!request.threadId) return "studio";
   return conversationKey(request.packId, request.threadId) === visible ? "studio" : "offscreen";
 }

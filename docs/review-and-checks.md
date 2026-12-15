@@ -30,7 +30,9 @@ inside, parts crossing a panel, a panel stopping just short of another, coincide
 between touching trim. With one or two of them, a last panel shows the whole model. Geometry
 only picks where to look; the reviewer judges each panel. `view: "wireframe"`
 renders the exported triangles as dark lines on grey clay from the perspective
-angle, to show where the triangle budget goes. `blender_query_model`
+angle, to show where the triangle budget goes. `view: "world"` shows the model in
+[the pack's world](scenes-and-playground.md#shots-and-the-packs-world), at the size the game
+shows it. `blender_query_model`
 runs Python against the selected revision and returns what it prints, without
 saving a revision.
 

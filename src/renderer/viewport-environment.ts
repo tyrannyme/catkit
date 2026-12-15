@@ -274,6 +274,49 @@ export function createViewportEnvironment(
     followCamera(camera: THREE.Camera) {
       if (water) water.reflectionCamera(camera).layers.mask = camera.layers.mask;
     },
+    /**
+     * For a film, whose camera may leave the middle of the scene: casts the sun's shadows
+     * `extent` metres around the point given to `move`, until `restore`. The point moves by
+     * whole texels of the shadow map, so that edges don't shimmer. A scene on terrain keeps the
+     * shadows that cover it.
+     */
+    shadeAround(extent: number) {
+      const { camera } = sun.shadow;
+      const before = { position: sun.position.clone(), target: sun.target.position.clone() };
+      const reach = {
+        left: camera.left,
+        right: camera.right,
+        top: camera.top,
+        bottom: camera.bottom,
+      };
+      const resize = (to: typeof reach) => {
+        Object.assign(camera, to);
+        camera.updateProjectionMatrix();
+      };
+      const follows = terrain.length === 0;
+      const around = Math.max(camera.right, extent);
+      if (follows) resize({ left: -around, right: around, top: around, bottom: -around });
+      const direction = before.position.clone().sub(before.target).normalize();
+      const turn = new THREE.Matrix4().lookAt(direction, new THREE.Vector3(), sun.up);
+      const back = turn.clone().transpose();
+      const texel = (2 * around) / sun.shadow.mapSize.x;
+      const point = new THREE.Vector3();
+      return {
+        move([x, y, z]: readonly [number, number, number]) {
+          if (!follows) return;
+          point.set(x, y, z).applyMatrix4(back);
+          point.x = Math.round(point.x / texel) * texel;
+          point.y = Math.round(point.y / texel) * texel;
+          sun.target.position.copy(point.applyMatrix4(turn));
+          sun.position.copy(point).addScaledVector(direction, around * 2 + 10);
+        },
+        restore() {
+          if (follows) resize(reach);
+          sun.position.copy(before.position);
+          sun.target.position.copy(before.target);
+        },
+      };
+    },
     /** The painted sky, drawn behind everything. */
     backdrop: (): THREE.Object3D[] => [sky],
     /**

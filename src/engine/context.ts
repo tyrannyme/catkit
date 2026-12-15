@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { OpenReview, ReviewCandidate, ReviewImage } from "../../agent/lib/ready-review.ts";
 import type { MessageRoles } from "../shared/agent-setup.ts";
 import type { PlaygroundInput } from "../shared/playground-agent.ts";
+import type { FilmRequest } from "../shared/scene-shots.ts";
+import type { Renderer } from "./renderer.ts";
 import type { Conversation } from "./protocol.ts";
 
 export interface BlenderConnection {
@@ -46,6 +48,8 @@ export interface Invocation {
   playground(input: PlaygroundInput, signal?: AbortSignal): Promise<unknown>;
   /** Absent when nothing new is paid for. */
   charge?: Charge | undefined;
+  /** Films a shot once the renderer is free, saying how far it is. */
+  film(request: FilmRequest, signal?: AbortSignal): ReturnType<Renderer["film"]>;
   /** Notes a paid task the moment it exists, so it can be collected whatever happens next. */
   providerTask(id: string): void;
   /** Says how far work on several items is: `3 of 7: Daymark`. */

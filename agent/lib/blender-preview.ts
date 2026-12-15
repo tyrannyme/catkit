@@ -7,6 +7,7 @@ import { getPack } from "../../src/main/store.ts";
 import { inspectGlbComplexity } from "../../src/shared/glb-complexity.ts";
 import { effectiveTriangleBudget } from "../../src/shared/triangle-budget.ts";
 import { glbCutouts } from "./glb-cutouts.ts";
+import { buildInWorld, type WorldPicture } from "./world-picture.ts";
 import { inspectGlbValidation } from "./glb-validation.ts";
 import {
   checksNext,
@@ -274,7 +275,30 @@ export function exportedGlbSummary(model: Buffer) {
 }
 
 /** Called after persistence: preview failure must not hide or duplicate the saved revision. */
-export async function previewSavedBlenderRevision(options: {
+export async function previewSavedBlenderRevision({
+  world,
+  ...options
+}: SavedRevision & {
+  /** Also draw it in the pack's world, if the pack has one. */
+  world?: boolean;
+}): Promise<
+  Awaited<ReturnType<typeof previewRevision>> & Partial<WorldPicture> & { worldError?: string }
+> {
+  const { packId, modelId, model, abortSignal } = options;
+  // Side by side: Blender and the playground's renderer don't wait for each other.
+  const [preview, inWorld] = await Promise.all([
+    previewRevision(options),
+    world && packId && modelId ? buildInWorld(packId, modelId, model, abortSignal) : undefined,
+  ]);
+  if (!inWorld) return preview;
+  return {
+    ...preview,
+    ...inWorld.picture,
+    timingMs: { ...preview.timingMs, world: inWorld.ms },
+  };
+}
+
+interface SavedRevision {
   model: Buffer;
   report: BlenderGeometryReport;
   userPrompt: string;
@@ -285,7 +309,9 @@ export async function previewSavedBlenderRevision(options: {
   /** Painted places the build asked to see up close (catkit_paint_surface). */
   paintViews?: BlenderPaintView[] | undefined;
   abortSignal?: AbortSignal | undefined;
-}): Promise<{
+}
+
+async function previewRevision(options: SavedRevision): Promise<{
   geometry: ReturnType<typeof compactBlenderReport>;
   validation: Awaited<ReturnType<typeof inspectGlbValidation>>;
   exported: ReturnType<typeof exportedGlbSummary>;
@@ -296,7 +322,7 @@ export async function previewSavedBlenderRevision(options: {
   previewError?: string;
   previewDevice?: string;
   verification: string;
-  timingMs?: { render?: number; checks?: number };
+  timingMs?: { render?: number; checks?: number; world?: number };
 }> {
   const geometry = compactBlenderReport(options.report);
   const validation = await inspectGlbValidation(options.model);
@@ -370,17 +396,26 @@ export async function previewSavedBlenderRevision(options: {
 }
 
 export function blenderRevisionOutput<
-  T extends { previewBase64?: string; fitCheckBase64?: string; paintBase64?: string },
+  T extends {
+    previewBase64?: string;
+    worldBase64?: string;
+    fitCheckBase64?: string;
+    paintBase64?: string;
+  },
 >(result: T) {
-  const { previewBase64, fitCheckBase64, paintBase64, ...metadata } = result;
+  const { previewBase64, worldBase64, fitCheckBase64, paintBase64, ...metadata } = result;
   return toolOutput.content([
     toolOutputPart.text(
       JSON.stringify({
         ...metadata,
+        ...(worldBase64
+          ? {
+              worldPicture: `The ${previewBase64 ? "second" : "first"} image is the pack's world with this model in it, at the size and through the camera the game shows. Judge there whether it reads, and its defects in the preview.`,
+            }
+          : {}),
         ...(paintBase64
           ? {
-              paintCloseUps:
-                "The image after the preview shows close-ups of the painted places, left to right and top to bottom in paintPanels order.",
+              paintCloseUps: `The image after the ${worldBase64 ? "world" : "preview"} shows close-ups of the painted places, left to right and top to bottom in paintPanels order.`,
             }
           : {}),
         ...(fitCheckBase64
@@ -392,6 +427,7 @@ export function blenderRevisionOutput<
       }),
     ),
     ...(previewBase64 ? [toolOutputPart.file(previewBase64, { mediaType: "image/png" })] : []),
+    ...(worldBase64 ? [toolOutputPart.file(worldBase64, { mediaType: "image/png" })] : []),
     ...(paintBase64 ? [toolOutputPart.file(paintBase64, { mediaType: "image/png" })] : []),
     ...(fitCheckBase64 ? [toolOutputPart.file(fitCheckBase64, { mediaType: "image/png" })] : []),
   ]);

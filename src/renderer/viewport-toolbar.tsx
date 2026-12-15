@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   Grid3X3,
@@ -59,6 +59,7 @@ export function ViewportToolbar({
   onProjection,
   onWireframe,
   onRig,
+  cameraMenu,
 }: {
   canUndo: boolean;
   canRedo: boolean;
@@ -87,6 +88,8 @@ export function ViewportToolbar({
   onProjection(): void;
   onWireframe(): void;
   onRig(): void;
+  /** Entries for the end of the camera menu. */
+  cameraMenu?: ReactNode;
 }) {
   return (
     <>
@@ -232,6 +235,7 @@ export function ViewportToolbar({
             <MenuItem shortcut={shortcuts.frameAll} onClick={() => onFrame(true)}>
               Frame all
             </MenuItem>
+            {cameraMenu}
           </MenuContent>
         </Menu>
         <details className="viewport-help">

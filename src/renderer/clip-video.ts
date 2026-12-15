@@ -1,3 +1,5 @@
+import { quantize, startGif } from "../shared/gif.ts";
+
 /** A looping clip records at least this long, so a short cycle still reads as motion. */
 export const loopVideoSeconds = 3;
 /** A clip that plays once holds its last pose this long at the end of the video. */
@@ -36,6 +38,8 @@ export async function recordVideo(options: {
   fps: number;
   times: number[];
   draw(time: number): CanvasImageSource | Promise<CanvasImageSource>;
+  /** Bits per second; very high quality without it. */
+  bitrate?: number;
   signal?: AbortSignal;
 }): Promise<Blob> {
   const {
@@ -64,7 +68,7 @@ export async function recordVideo(options: {
   if (!context) throw new Error("Could not draw the video frames.");
   const target = new BufferTarget();
   const output = new Output({ format: new WebMOutputFormat(), target });
-  const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_VERY_HIGH });
+  const source = new CanvasSource(canvas, { codec, bitrate: options.bitrate ?? QUALITY_VERY_HIGH });
   output.addVideoTrack(source, { frameRate: fps });
   await output.start();
   try {
@@ -80,4 +84,27 @@ export async function recordVideo(options: {
   }
   if (!target.buffer) throw new Error("The video came out empty.");
   return new Blob([target.buffer], { type: "video/webm" });
+}
+
+/** 255 colours: the last place in a GIF's table means "as the frame before". */
+export const gifPalette = (rgba: Uint8ClampedArray) => quantize(new Uint8Array(rgba.buffer), 255);
+
+/** Encodes a looping GIF as its frames are drawn; `draw` returns a 2D canvas of the GIF's size. */
+export async function recordGif(options: {
+  width: number;
+  height: number;
+  fps: number;
+  count: number;
+  palette: number[][];
+  draw(index: number): Promise<HTMLCanvasElement>;
+  signal?: AbortSignal | undefined;
+}): Promise<Blob> {
+  const { width, height, fps, count, palette, draw, signal } = options;
+  const gif = startGif(width, height, palette, 1000 / fps);
+  for (let index = 0; index < count; index += 1) {
+    signal?.throwIfAborted();
+    const context = (await draw(index)).getContext("2d")!;
+    gif.add(new Uint8Array(context.getImageData(0, 0, width, height).data.buffer));
+  }
+  return new Blob([gif.finish() as BlobPart], { type: "image/gif" });
 }

@@ -36,6 +36,33 @@ export const playgroundCommandSchema = z.discriminatedUnion("type", [
     })
     .strict(),
 ]);
+const aim = playgroundCameraSchema.pick({ frameObjectIds: true, frameAll: true, view: true });
+/**
+ * Draws the scene through a camera of its own, at an exact size, and leaves the scene's
+ * camera and the person's view alone. It always renders out of sight.
+ */
+export const playgroundShotSchema = aim
+  .extend({
+    type: z.literal("shot"),
+    width: z.number().int().min(64).max(4096),
+    height: z.number().int().min(64).max(4096),
+    /** Where the camera stands; framing starts from here. */
+    camera: z
+      .object({
+        position: vector,
+        target: vector,
+        projection: z.enum(["perspective", "orthographic"]),
+        fov: z.number().positive().lt(180),
+        viewHeight: z.number().positive().optional(),
+      })
+      .strict(),
+    /** Measured in the picture. A model the scene shows no copy of stands at `position` for it. */
+    subject: z.object({ modelId: z.string().uuid(), position: vector }).strict().optional(),
+    /** Waits for the path tracer, as a final capture does. */
+    trace: z.boolean().optional(),
+  })
+  .strict();
+export type PlaygroundShotCommand = z.infer<typeof playgroundShotSchema>;
 export const sceneInputSchema = z
   .object({
     packId: z.string().uuid(),
@@ -45,6 +72,7 @@ export const sceneInputSchema = z
     threadId: z.string().uuid().optional(),
   })
   .strict();
+export const shotInputSchema = sceneInputSchema.extend({ command: playgroundShotSchema }).strict();
 /** Plays every clip of a model's version in the Model view. */
 export const modelClipsInputSchema = z
   .object({
@@ -54,7 +82,11 @@ export const modelClipsInputSchema = z
     threadId: z.string().uuid().optional(),
   })
   .strict();
-export const playgroundInputSchema = z.union([sceneInputSchema, modelClipsInputSchema]);
+export const playgroundInputSchema = z.union([
+  sceneInputSchema,
+  shotInputSchema,
+  modelClipsInputSchema,
+]);
 export type PlaygroundCommand = z.infer<typeof playgroundCommandSchema>;
 export type PlaygroundInput = z.infer<typeof playgroundInputSchema>;
 export type PlaygroundRequest = PlaygroundInput & { requestId: string };
@@ -68,7 +100,7 @@ export interface PlaygroundCamera {
   target: PlaygroundVector;
   projection: "perspective" | "orthographic";
   fov: number;
-  viewHeight?: number;
+  viewHeight?: number | undefined;
 }
 export interface PlaygroundInspection {
   packId: string;
@@ -93,6 +125,23 @@ export interface PlaygroundInspection {
   selectedObjectIds?: string[];
 }
 export interface PlaygroundCapture extends PlaygroundInspection {
+  base64: string;
+}
+/** Where a shot shows a model, in pixels from the picture's top left. */
+export interface ShotSubject {
+  /** Copies the scene shows; 0 when the model only stood there for the picture. */
+  copies: number;
+  /** The copy that takes the most room, as far as the picture shows it; absent when none is in it. */
+  onScreen?: { width: number; height: number; center: [number, number]; cut: boolean };
+}
+/** A shot's picture. It leaves out the scene, whose every object would be measured for it. */
+export interface PlaygroundShot {
+  packId: string;
+  sceneId: string;
+  camera: PlaygroundCamera;
+  width: number;
+  height: number;
+  subject?: ShotSubject;
   base64: string;
 }
 /** One clip as the viewport played it. Distances are in metres, turns in degrees. */
@@ -136,5 +185,5 @@ export interface ModelClipsResult {
 /** Every playground operation returns pixels from the resulting live view. */
 export type PlaygroundResult = PlaygroundCapture;
 export type PlaygroundReply =
-  | { ok: true; result: PlaygroundResult | ModelClipsResult }
+  | { ok: true; result: PlaygroundResult | PlaygroundShot | ModelClipsResult }
   | { ok: false; error: string };

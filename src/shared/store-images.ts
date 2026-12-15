@@ -1,13 +1,9 @@
-import * as gifModule from "gifenc";
+import { applyPalette, GIFEncoder, quantize } from "./gif.ts";
 import { selectedRevision, type Pack, type PlaygroundScene, type SceneObject } from "./pack.ts";
 import type { PlaygroundCamera, PlaygroundVector as Vector } from "./playground-agent.ts";
 import type { Box } from "./scene-arrange.ts";
 import { resolvePostprocessing } from "./scene-postprocessing.ts";
 import { packFileStem, planStorePack, showcaseScene } from "./store-pack.ts";
-
-// Node loads gifenc's CommonJS build, whose functions all sit on its default export;
-// Vite loads its ES build, whose default export is only GIFEncoder.
-const gifenc = gifModule.quantize ? (gifModule as typeof gifModule.default) : gifModule.default;
 
 /** The images an itch.io page needs, at the sizes itch shows them. */
 export const STORE_IMAGES = {
@@ -443,10 +439,10 @@ export function encodeGif(
     [64, 1],
     [64, 2],
   ] as const) {
-    const palette = gifenc.quantize(all, colours);
-    const gif = gifenc.GIFEncoder();
+    const palette = quantize(all, colours);
+    const gif = GIFEncoder();
     for (let index = 0; index < frames.length; index += step)
-      gif.writeFrame(gifenc.applyPalette(frames[index]!, palette), width, height, {
+      gif.writeFrame(applyPalette(frames[index]!, palette), width, height, {
         ...(index ? {} : { palette, repeat: 0 }),
         delay: FRAME_MS * step,
       });

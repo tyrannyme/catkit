@@ -14,6 +14,7 @@ import {
   createPack,
   createThread,
   exportBackup,
+  filmFile,
   getPack,
   readAsset,
   removeCapture,
@@ -21,6 +22,7 @@ import {
   readAssetBytes,
   restoreBackup,
   saveCapture,
+  saveFilm,
   setScene,
   setThreadSession,
 } from "./store.ts";
@@ -109,6 +111,29 @@ test("a backup carries the pack's HDRIs and restores scenes lit by them", async 
   manifest.files = manifest.files.filter((item: { path: string }) => item.path !== hdri.path);
   files["catkit-backup.json"] = new TextEncoder().encode(JSON.stringify(manifest));
   const broken = archiveFile("hdri-broken.zip");
+  fs.writeFileSync(broken, zipSync(files));
+  await assert.rejects(restoreBackup(broken), /Files it refers to are missing/);
+});
+
+test("a backup carries the pack's films, and one that lacks a film's file is refused", async () => {
+  const pack = createPack("Film backup");
+  const scene = pack.scenes[0]!;
+  const shot = { name: "Pass", sceneId: scene.id, shotId: "pass", seconds: 4 };
+  const { path: film } = saveFilm(pack.id, Buffer.from("a film"), "webm", shot);
+  assert.throws(() => saveFilm(pack.id, Buffer.from(""), "gif", { ...shot, sceneId: "gone" }));
+  const backup = archiveFile("film-backup.zip");
+  await exportBackup(pack.id, backup);
+  const restored = await restoreBackup(backup);
+  assert.equal(restored.films![0]!.path, film);
+  assert.equal(fs.readFileSync(filmFile(restored.id, film), "utf8"), "a film");
+  assert.throws(() => filmFile(restored.id, "films/other.webm"), /Film not found/);
+
+  const files = unzipSync(fs.readFileSync(backup));
+  const manifest = JSON.parse(strFromU8(files["catkit-backup.json"]!));
+  delete files[film];
+  manifest.files = manifest.files.filter((item: { path: string }) => item.path !== film);
+  files["catkit-backup.json"] = new TextEncoder().encode(JSON.stringify(manifest));
+  const broken = archiveFile("film-broken.zip");
   fs.writeFileSync(broken, zipSync(files));
   await assert.rejects(restoreBackup(broken), /Files it refers to are missing/);
 });

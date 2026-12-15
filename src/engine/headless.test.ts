@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
+import { decodePng } from "../../agent/lib/glb-palette.ts";
 import { findBrowsers } from "../headless/find-browser.ts";
 import { parseGlb, writeGlb } from "../shared/glb.ts";
 import { children, gone } from "../../tests/shell.ts";
@@ -19,6 +20,11 @@ import { createRenderer, plainPictures } from "./renderer.ts";
 const skip = findBrowsers().length ? false : "No Chromium-based browser is installed";
 const root = path.resolve(import.meta.dirname, "../..");
 const fixture = (name: string) => path.join(root, "fixtures", name);
+/** How many colours a picture has: an empty one has few. */
+const colours = (png: Uint8Array) => {
+  const { rgba } = decodePng(png);
+  return new Set(new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4)).size;
+};
 const isPng = (bytes: Uint8Array) => Buffer.from(bytes).subarray(1, 4).toString() === "PNG";
 
 /**
@@ -111,6 +117,25 @@ test("a headless browser captures, plays clips and draws a release", { skip }, a
 
   const { clips } = (await use("play_model_clips", { packId, modelId: door })).data;
   assert.ok(clips.length > 0 && clips.every(({ turn }: { turn: number }) => turn > 0));
+
+  // Films of an odd size, whose frames show the scene rather than an empty canvas.
+  const film = { seconds: 0.5, fps: 10, loop: true, objects: [{ modelId: door, clip: "open" }] };
+  const shot = { name: "Swing", width: 161, height: 91, film };
+  const swing = { packId, frameAll: true, shot };
+  const set = await use("set_playground_camera", swing);
+  assert.equal(
+    set.data.film.seam.cause,
+    "Hinged door's open clip plays once and holds its last pose.",
+  );
+  assert.ok(colours(fs.readFileSync(set.images![0]!.path)) > 100);
+  const take = (format: string) => use("capture_playground", { packId, shot: "Swing", format });
+  const webm = (await take("webm")).data;
+  assert.deepEqual([webm.frames, webm.width, webm.height], [5, 161, 91]);
+  const ebml = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+  assert.ok(fs.readFileSync(webm.film.file).subarray(0, 4).equals(ebml));
+  const gif = fs.readFileSync((await take("gif")).data.film.file);
+  assert.equal(gif.subarray(0, 6).toString(), "GIF89a");
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [161, 91]);
 
   const { revisionId } = models[0];
   assert.ok(isPng(await renderer.turnaround(packId, lantern, revisionId)));

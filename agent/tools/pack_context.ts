@@ -15,6 +15,7 @@ import {
   type PlaygroundScene,
   type SceneObject,
 } from "../../src/shared/pack.ts";
+import { listShots, packWorld } from "../../src/shared/scene-shots.ts";
 import { effectiveTriangleBudget } from "../../src/shared/triangle-budget.ts";
 import { modelDetails } from "../lib/model-details.ts";
 import { moduleImporters, moduleIndex } from "../lib/pack-modules.ts";
@@ -108,14 +109,16 @@ const omittedNote = `Lists are cut at ${modelLimit} models, ${sceneLimit} scenes
  * model and group, and playground_context gives the transforms of the ones the agent edits.
  */
 function sceneDetails(pack: Pack, scene: PlaygroundScene) {
-  const effectCount = scene.effects?.length ?? 0;
+  const { shots, ...whole } = scene;
+  const effectCount = whole.effects?.length ?? 0;
   if (effectCount > 20)
-    scene = Object.assign(
-      { ...scene, effects: scene.effects!.slice(0, 20) },
-      { effectCount, effectsOmitted: effectCount - 20 },
-    );
-  if (scene.objects.length <= smallScene) return scene;
-  const { objects, groups, ...rest } = scene;
+    Object.assign(whole, {
+      effects: whole.effects!.slice(0, 20),
+      effectCount,
+      effectsOmitted: effectCount - 20,
+    });
+  if (scene.objects.length <= smallScene) return { ...whole, ...listShots(shots) };
+  const { objects, groups, ...rest } = whole;
   const count = (key: (object: SceneObject) => string | undefined) => {
     const counts = new Map<string, number>();
     for (const object of objects) {
@@ -131,6 +134,7 @@ function sceneDetails(pack: Pack, scene: PlaygroundScene) {
     .sort((a, b) => b.count - a.count);
   return {
     ...rest,
+    ...listShots(shots),
     objectCount: objects.length,
     objectsByModel: byModel.slice(0, summaryLimit),
     ...(byModel.length > summaryLimit && { modelsOmitted: byModel.length - summaryLimit }),
@@ -173,6 +177,7 @@ export default defineTool({
       );
     const match = (name: string) => !query || name.toLowerCase().includes(query.toLowerCase());
     const userProfile = readUserProfile();
+    const world = packWorld(pack);
     // Another pack's checkpoint is its own unfinished work, not this thread's.
     const mentioned = mentionedPack(packId);
     // A model another conversation is revising names it, so this one leaves it alone.
@@ -302,6 +307,9 @@ export default defineTool({
         name: name.slice(0, 120),
         objectCount: objects.length,
       })),
+      ...(world && {
+        world: { sceneId: world.scene.id, shot: world.shot.name.slice(0, 120), at: world.at },
+      }),
       ...(scenes.omitted && { scenesOmitted: scenes.omitted }),
       ...(omitted && { omittedNote: omittedNote }),
       ...(pack.effectSets?.length && {

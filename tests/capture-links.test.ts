@@ -77,6 +77,18 @@ test("chat links preview only paths owned by this pack", () => {
   ]);
 });
 
+test("a film's path opens the pack's own film", () => {
+  const film = { name: "Fly past", sceneId: "yard", shotId: "pass", seconds: 4, createdAt: "" };
+  const filmed = { ...pack, films: [{ path: "films/a.webm", ...film }] };
+  assert.deepEqual(splitArtifactLinks("[The film](films/a.webm), films/b.gif", filmed), [
+    { type: "film", label: "The film", path: "films/a.webm" },
+    { type: "text", text: ", films/b.gif" },
+  ]);
+  assert.deepEqual(splitArtifactLinks("`films/a.webm`", filmed), [
+    { type: "film", label: "Fly past", path: "films/a.webm" },
+  ]);
+});
+
 test("a Markdown image of a pack file becomes its preview link, not a broken image", () => {
   assert.deepEqual(
     splitArtifactLinks("Before\n\n![Approved Stall](captures/scene.png)\n\nAfter", pack),

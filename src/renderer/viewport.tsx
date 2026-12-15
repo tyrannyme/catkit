@@ -16,6 +16,7 @@ import {
   assertDevice,
   canvasFrame,
   canvasSnapshot,
+  frameReader,
   createRenderer,
   gpuIdle,
   startRenderer,
@@ -30,7 +31,7 @@ import { createModelWireframeOverlay } from "./viewport-model-wireframe.ts";
 import { createModelRigOverlay, hasRig } from "./viewport-model-rig.ts";
 import { createViewportNavigation, type StandardView } from "./viewport-navigation.ts";
 import { interpolateCamera } from "./viewport-camera.ts";
-import { assetWorldBounds, createViewportAgent } from "./viewport-agent.ts";
+import { assetWorldBounds, createViewportAgent, shotScene } from "./viewport-agent.ts";
 import { createAmbientEnvironment, createViewportEnvironment } from "./viewport-environment.ts";
 import { createHdriCache } from "./viewport-hdri.ts";
 import { createViewportPostprocessing } from "./viewport-postprocessing.ts";
@@ -50,24 +51,36 @@ import {
   setExpression,
   viewportExpressions,
   viewportClips,
+  type ClipChange,
   type ClipTimeline,
   type ViewportClip,
 } from "./viewport-clips.ts";
+import { ClipTimelineBar, createTimelineStore, isTyping } from "./viewport-timeline.tsx";
 import {
-  ClipTimelineBar,
-  createTimelineStore,
-  isTyping,
-  type ClipChange,
-} from "./viewport-timeline.tsx";
-import { checkSize, createCaptureGate, withViewportSize } from "./viewport-capture.ts";
+  checkSize,
+  createCaptureGate,
+  withViewportSize,
+  withViewportSizeAsync,
+} from "./viewport-capture.ts";
 import { clipVideoTimes, recordVideo } from "./clip-video.ts";
+import {
+  createFilm,
+  createFilmPreview,
+  filmCamera,
+  shootFilm,
+  type Film,
+  type FilmPreview,
+} from "./viewport-film.ts";
 import type { CaptureOptions } from "./viewport-path-tracing.ts";
 import type {
   ModelClipsResult,
   PlaygroundCamera,
   PlaygroundCommand,
   PlaygroundResult,
+  PlaygroundShot,
+  PlaygroundShotCommand,
 } from "../shared/playground-agent.ts";
+import { sceneCamera, type FilmRequest, type FilmResult } from "../shared/scene-shots.ts";
 import {
   createViewportTransform,
   applyTransform,
@@ -93,6 +106,8 @@ import "./viewport.css";
 
 export interface ViewportHandle {
   camera(): PlaygroundCamera | null;
+  /** Moves the view to this camera. */
+  look(camera: PlaygroundCamera): void;
   /** Frames the selection, or everything with `all`. */
   frame(all?: boolean): void;
   focusDistance(id: string): number | null;
@@ -110,6 +125,24 @@ export interface ViewportHandle {
     /** When the caller gives up (performance.now()); captures stop gathering samples before it. */
     deadline?: number,
   ): Promise<PlaygroundResult>;
+  /** Draws the scene through a camera of its own and at its size, without saving or moving anything. */
+  shot(
+    pack: Pack,
+    scene: PlaygroundScene,
+    command: PlaygroundShotCommand,
+    signal?: AbortSignal,
+    deadline?: number,
+  ): Promise<PlaygroundShot>;
+  /** Draws a shot's film at its size and encodes it, from its own camera. Nothing is saved or moved. */
+  film(
+    pack: Pack,
+    scene: PlaygroundScene,
+    request: Pick<FilmRequest, "shot" | "format">,
+    signal?: AbortSignal,
+    onFrame?: (done: number, total: number) => void,
+  ): Promise<FilmResult & { file?: Blob }>;
+  /** Plays a shot's film in the Scene view, on a timeline, until something else is shown there. */
+  playFilm(shot: FilmRequest["shot"]): void;
   /** Plays every clip of the model's selected version in the Model view. */
   playClips(
     pack: Pack,
@@ -138,6 +171,8 @@ interface Props {
   scene: PlaygroundScene;
   selectedObjectIds: readonly string[];
   draggingModelId: string | null;
+  /** Entries for the end of the camera menu. */
+  cameraMenu?: ReactNode;
   canUndo: boolean;
   canRedo: boolean;
   onUndo(): void;
@@ -204,6 +239,14 @@ interface Runtime {
     /** When the caller gives up (performance.now()); captures stop gathering samples before it. */
     deadline?: number,
   ): Promise<PlaygroundResult>;
+  look: ViewportHandle["look"];
+  shot: ViewportHandle["shot"];
+  film: ViewportHandle["film"];
+  playFilm: ViewportHandle["playFilm"];
+  /** Changes the playing film's timeline, or ends it with null. */
+  changeFilm(change: ClipChange | null): void;
+  /** Records the playing film as a WebM video, at its shot's size. */
+  recordFilm(): Promise<Blob>;
   playClips: ViewportHandle["playClips"];
   render: ViewportHandle["render"];
   /** Changes the displayed model's clip timeline. */
@@ -274,6 +317,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
     onTransform,
     onDropModel,
     onDropFile,
+    cameraMenu,
     background = false,
   },
   ref,
@@ -316,6 +360,8 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
   const [activeExpressions, setActiveExpressions] = useState<string[]>([]);
   const [timelineStore] = useState(createTimelineStore);
   // The clip video being recorded, or where the last one was saved.
+  /** Whether the Scene view is playing a shot's film. */
+  const [filming, setFilming] = useState(false);
   const [clipVideo, setClipVideo] = useState<{ recording: boolean; saved?: string } | null>(null);
   // Open from the first paint, so the empty environment never shows before the veil.
   const [loading, setLoading] = useState<SceneLoading>(() => ({
@@ -357,6 +403,9 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
       camera() {
         return runtime.current?.camera() ?? null;
       },
+      look(camera) {
+        runtime.current?.look(camera);
+      },
       frame(all) {
         runtime.current?.frame(all);
       },
@@ -383,6 +432,19 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         await ready.current;
         if (!runtime.current) throw new Error("The playground is not ready.");
         return runtime.current.playground(pack, scene, command, signal, deadline);
+      },
+      async shot(pack, scene, command, signal, deadline) {
+        await ready.current;
+        if (!runtime.current) throw new Error("The playground is not ready.");
+        return runtime.current.shot(pack, scene, command, signal, deadline);
+      },
+      async film(pack, scene, request, signal, onFrame) {
+        await ready.current;
+        if (!runtime.current) throw new Error("The playground is not ready.");
+        return runtime.current.film(pack, scene, request, signal, onFrame);
+      },
+      playFilm(shot) {
+        runtime.current?.playFilm(shot);
       },
       async playClips(pack, model, revisionId, signal) {
         await ready.current;
@@ -555,6 +617,13 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         end?: () => void;
       };
       const motions = new Map<string, Motion>();
+      const finishMotions = () => {
+        for (const [key, motion] of motions) {
+          motions.delete(key);
+          motion.update(1);
+          motion.end?.();
+        }
+      };
       const animate = (
         key: string,
         duration: number,
@@ -652,6 +721,34 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         if (showRig && displayedModel && requestedState.mode === "model")
           modelRig = createModelRigOverlay(displayedModel.content, world);
         invalidate();
+      };
+      /** The film that plays in the Scene view. */
+      let filmPreview: FilmPreview | null = null;
+      /** The seconds that particles are at while a film is drawn; the wall clock's otherwise. */
+      let filmClock: number | null = null;
+      /** Ends the recording of the film that plays. */
+      let stopRecording: AbortController | null = null;
+      const endFilm = () => {
+        if (!filmPreview) return;
+        filmPreview.film.restore();
+        filmPreview = null;
+        timelineStore.set(null);
+        setFilming(false);
+        invalidate();
+      };
+      const filmOf = (shot: FilmRequest["shot"]): Film => {
+        const { pack, scene } = requestedState;
+        for (const asset of allAssets) finishAppearance(asset);
+        return createFilm({
+          shot,
+          objects: scene.objects,
+          placed: (id) => placed.get(id),
+          nameOf: (id) => pack.models.find((item) => item.id === id)?.name ?? "model",
+          aim(to) {
+            navigation.setCamera(to, false);
+            return camera;
+          },
+        });
       };
       const publishClip = () => timelineStore.set(clipModel?.player.timeline() ?? null);
       const playClip = (name: string | null, repetitions?: number) => {
@@ -798,6 +895,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         selectionHelpers = [];
       };
       const setSelection = (ids: readonly string[]) => {
+        if (ids.length) endFilm();
         selectedIds = [...ids];
         disposeSelectionHelpers();
         // The gizmo moves every selected object, hidden ones too, as the inspector's
@@ -961,6 +1059,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           discardStaged();
           previousCamera = "";
         }
+        endFilm();
         requestedState = state;
         assetLoader.retainPack(
           state.pack.id,
@@ -1268,15 +1367,19 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         },
         environment,
         gizmo: () => (editor.controls.object ? editor.helper : null),
-        reduceMotion: () => reduceMotion.matches,
-        time: () => performance.now() / 1000,
+        reduceMotion: () => filmClock === null && reduceMotion.matches,
+        time: () => filmClock ?? performance.now() / 1000,
       });
       const { prepare, draw, drawStill } = frame;
       renderScheduler = createViewportRenderScheduler(
         (now) => {
           if (capturePaused) return;
           // Moving objects, clips and environment fades change more than the view.
-          if (clipPlaying || [...motions.keys()].some((key) => key !== "camera"))
+          if (
+            clipPlaying ||
+            filmPreview?.playing() ||
+            [...motions.keys()].some((key) => key !== "camera")
+          )
             frame?.invalidateScene();
           for (const [key, motion] of motions) {
             const progress = Math.min((now - motion.start) / motion.duration, 1);
@@ -1298,16 +1401,25 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             }
             publishClip();
           }
+          filmPreview?.advance(now);
           for (const helper of selectionHelpers) helper.update();
           for (const update of updateMarkers) update();
           controls.update();
           draw();
         },
-        () => frame!.activity({ motions: motions.size, clipPlaying, tracing: tracing.active() }),
+        () =>
+          frame!.activity({
+            motions: motions.size,
+            clipPlaying: clipPlaying || filmPreview?.playing() === true,
+            tracing: tracing.active(),
+          }),
         undefined,
         viewportVisible(),
       );
       const notifyCamera = () => cameraListeners.current.forEach((listener) => listener());
+      // Whoever turns the camera during a film takes it over.
+      const holdFilm = () => filmPreview?.pause();
+      controls.addEventListener("start", holdFilm);
       controls.addEventListener("change", invalidateView);
       controls.addEventListener("change", notifyCamera);
       editor.controls.addEventListener("change", invalidate);
@@ -1316,13 +1428,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         const visible = viewportVisible();
         renderScheduler?.setVisible(visible);
         tracing.setVisible(visible);
-        if (!visible) {
-          for (const [key, motion] of motions) {
-            motions.delete(key);
-            motion.update(1);
-            motion.end?.();
-          }
-        }
+        if (!visible) finishMotions();
       };
       document.addEventListener("visibilitychange", onVisibility);
       let canvasWidth = 0;
@@ -1535,6 +1641,116 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           base64: sheet.toDataURL("image/png").split(",")[1] ?? "",
         };
       };
+      /** Takes what only the editor shows out of a picture; returns what puts it back. */
+      const hideHelpers = () => {
+        const hidden: THREE.Object3D[] = [markers, editor.helper, ...selectionHelpers];
+        if (placement.root) hidden.push(placement.root);
+        const before = hidden.map((object) => object.visible);
+        for (const object of hidden) object.visible = false;
+        return () => hidden.forEach((object, index) => (object.visible = before[index]!));
+      };
+      const film: ViewportHandle["film"] = async (
+        pack,
+        scene,
+        { shot, format },
+        signal,
+        onFrame,
+      ) => {
+        signal?.throwIfAborted();
+        if (editor.busy) throw new Error("Finish the current transform first.");
+        update({ pack, scene, mode: "playground", model: undefined });
+        await agentCommand.ready(pack.id, scene.id, signal, Infinity, 5 * 60_000);
+        return captures.run(async () => {
+          assertDevice(renderer);
+          const film = filmOf(shot);
+          const showHelpers = hideHelpers();
+          const own = navigation.getCamera();
+          const reader = frameReader(renderer);
+          const { position, target } = shot.camera;
+          const distance = new THREE.Vector3(...position).distanceTo(new THREE.Vector3(...target));
+          const shadows = environment.shadeAround(Math.min(distance * 3, 60));
+          try {
+            return await withViewportSizeAsync(renderer, navigation, shot.width, shot.height, () =>
+              shootFilm({
+                film,
+                format,
+                particles: particles.moving(),
+                signal,
+                onFrame,
+                async draw(clock, onto) {
+                  if (disposed || requestedState.scene !== scene)
+                    throw new Error("The scene changed while it was filmed. Film it again.");
+                  assertDevice(renderer);
+                  filmClock = clock;
+                  shadows.move(controls.target.toArray());
+                  frame!.invalidateScene();
+                  drawStill();
+                  await reader.draw(onto, shot.width, shot.height);
+                },
+              }),
+            );
+          } finally {
+            reader.dispose();
+            shadows.restore();
+            filmClock = null;
+            showHelpers();
+            film.restore();
+            navigation.setCamera(own, false);
+            invalidate();
+          }
+        });
+      };
+      const playFilm = (shot: FilmRequest["shot"]) => {
+        if (requestedState.mode !== "playground") return;
+        onPickRef.current(null, false);
+        endFilm();
+        finishMotions();
+        filmPreview = createFilmPreview(filmOf(shot), (timeline) => timelineStore.set(timeline));
+        setFilming(true);
+        invalidate();
+      };
+      const recordFilm = async (): Promise<Blob> => {
+        if (!filmPreview) throw new Error("Choose a shot with a film first.");
+        const { shot } = filmPreview.film;
+        const before = requestedState;
+        const timeline = timelineStore.get()!;
+        const stop = (stopRecording = new AbortController());
+        // As every picture of a shot: without the editing grid.
+        const scene = shotScene(before.scene, {});
+        try {
+          const recording = film(
+            before.pack,
+            scene,
+            { shot, format: "webm" },
+            stop.signal,
+            (done, total) =>
+              timelineStore.set({
+                ...timeline,
+                playing: false,
+                time: (done / total) * timeline.length,
+              }),
+          );
+          // Showing the scene without its grid ended the preview; the timeline stays, to show how far it is.
+          timelineStore.set({ ...timeline, playing: false, time: 0 });
+          setFilming(true);
+          const { file } = await recording;
+          if (!file) throw new Error("The film came out empty.");
+          return file;
+        } finally {
+          stopRecording = null;
+          timelineStore.set(null);
+          setFilming(false);
+          if (!disposed && requestedState.scene === scene) {
+            update(before);
+            if (stop.signal.aborted) navigation.setCamera(filmCamera(shot, 0), false);
+            else {
+              playFilm(shot);
+              const { time, loop, speed, playing } = timeline;
+              filmPreview?.change({ time, loop, speed, playing });
+            }
+          }
+        }
+      };
       const playClipsForAgent: ViewportHandle["playClips"] = async (...playback) => {
         // Judged in the same plain light in every pack: a scene's warm or dim one colours the frames.
         const own = requestedState.scene;
@@ -1589,6 +1805,26 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         playClips: playClipsForAgent,
         clip: changeClip,
         recordClip,
+        film,
+        playFilm(shot) {
+          try {
+            playFilm(shot);
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Could not play the film.");
+          }
+        },
+        changeFilm(change) {
+          if (change) filmPreview?.change(change);
+          else {
+            stopRecording?.abort();
+            // Back to what the film starts on, which its last view may be far from.
+            if (filmPreview?.following())
+              navigation.setCamera(filmCamera(filmPreview.film.shot, 0), false);
+            endFilm();
+          }
+          invalidate();
+        },
+        recordFilm,
         expression: changeExpression,
         async playground(pack, scene, command, signal, deadline) {
           signal?.throwIfAborted();
@@ -1597,17 +1833,22 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           update({ pack, scene, mode: "playground", model: undefined });
           return agentCommand(pack.id, scene.id, command, signal, deadline);
         },
+        async shot(pack, scene, command, signal, deadline) {
+          signal?.throwIfAborted();
+          if (editor.busy)
+            throw new Error("Finish the current transform before the agent uses the playground.");
+          update({ pack, scene, mode: "playground", model: undefined });
+          return agentCommand.shot(pack.id, scene.id, command, signal, deadline);
+        },
+        look(to) {
+          // A move someone starts during it takes over.
+          void animateAgentCamera(navigation.getCamera(), to).catch(() => undefined);
+        },
         async render(pack, scene, width, height, options) {
           options?.signal?.throwIfAborted();
           update({ pack, scene, mode: "playground", model: undefined });
           // Straight to the saved camera: nobody watches the move.
-          navigation.setCamera({
-            projection: scene.cameraProjection ?? "perspective",
-            fov: scene.cameraFov ?? 36,
-            position: scene.camera,
-            target: scene.cameraTarget ?? [0, 0.7, 0],
-            ...(scene.cameraViewHeight === undefined ? {} : { viewHeight: scene.cameraViewHeight }),
-          });
+          navigation.setCamera(sceneCamera(scene));
           return agentCommand.render(pack.id, scene.id, width, height, options);
         },
         draw,
@@ -1778,13 +2019,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             if (disposed) return null;
             assertDevice(renderer);
             for (const asset of allAssets) finishAppearance(asset);
-            const ghost = placement.root;
-            const ghostVisible = ghost?.visible ?? false;
-            if (ghost) ghost.visible = false;
-            const gizmoVisible = editor.helper.visible;
-            editor.helper.visible = false;
-            markers.visible = false;
-            for (const helper of selectionHelpers) helper.visible = false;
+            const showHelpers = hideHelpers();
             frame!.invalidateScene();
             let image: string | null;
             try {
@@ -1813,10 +2048,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
               });
             } finally {
               tracing.endCapture();
-              if (ghost) ghost.visible = ghostVisible;
-              editor.helper.visible = gizmoVisible;
-              markers.visible = true;
-              for (const helper of selectionHelpers) helper.visible = true;
+              showHelpers();
               frame!.invalidateScene();
               // Offscreen, nobody sees the canvas between captures.
               if (!disposed && !background) draw();
@@ -1948,15 +2180,17 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         // The arrows step the clip a frame at a time, held down too.
         if (
           (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
-          requestedState.mode === "model" &&
-          clipModel?.player.timeline().clip &&
+          (filmPreview || (requestedState.mode === "model" && clipModel?.player.timeline().clip)) &&
           !event.altKey &&
           !event.ctrlKey &&
           !event.metaKey &&
           !isTyping(event.target)
         ) {
           event.preventDefault();
-          changeClip({ step: event.key === "ArrowLeft" ? -1 : 1 });
+          const step = event.key === "ArrowLeft" ? -1 : 1;
+          if (filmPreview) filmPreview.change({ step });
+          else changeClip({ step });
+          invalidate();
           return;
         }
         editor.setSnap(settings.current.snap || event.ctrlKey || event.metaKey);
@@ -2015,6 +2249,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         placement.clear();
         editor.dispose();
         navigation.dispose();
+        controls.removeEventListener("start", holdFilm);
         controls.removeEventListener("change", invalidateView);
         controls.removeEventListener("change", notifyCamera);
         editor.controls.removeEventListener("change", invalidate);
@@ -2047,6 +2282,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         runtime.current = null;
         // A restarted viewport loads the model and its clips again.
         timelineStore.set(null);
+        setFilming(false);
         setClips([]);
         setActiveClip(null);
         setExpressions([]);
@@ -2074,6 +2310,21 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
   const supportedDrag = (types: readonly string[]): "model" | "file" | null => {
     if (types.includes("application/x-catkit-model")) return "model";
     return types.includes("Files") ? "file" : null;
+  };
+
+  const exportVideo = async (label: string, record: (current: Runtime) => Promise<Blob>) => {
+    if (!runtime.current || clipVideo?.recording) return;
+    setClipVideo({ recording: true });
+    try {
+      const video = await record(runtime.current);
+      const saved = await window.catkit.saveVideo(new Uint8Array(await video.arrayBuffer()), label);
+      setClipVideo(saved ? { recording: false, saved } : null);
+      if (saved) setTimeout(() => setClipVideo((now) => (now?.saved === saved ? null : now)), 6000);
+    } catch (cause) {
+      setClipVideo(null);
+      if (cause instanceof Error && cause.name === "AbortError") return;
+      setError(cause instanceof Error ? cause.message : "Could not export the video.");
+    }
   };
 
   return (
@@ -2179,6 +2430,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         onProjection={() => runtime.current?.toggleProjection()}
         onWireframe={() => setWireframe((current) => !current)}
         onRig={() => setRig((current) => !current)}
+        cameraMenu={cameraMenu}
       />
       {mode === "model" && (clips.length > 0 || expressions.length > 0) && (
         <div className="viewport-clip-dock">
@@ -2230,28 +2482,27 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
               clips={clips}
               onChange={(change) => runtime.current?.clip(change)}
               video={clipVideo}
-              onExportVideo={async (clip) => {
-                if (!runtime.current || !model || clipVideo?.recording) return;
-                setClipVideo({ recording: true });
-                try {
-                  const video = await runtime.current.recordClip();
-                  const saved = await window.catkit.saveVideo(
-                    new Uint8Array(await video.arrayBuffer()),
-                    `${model.name} - ${clip}`,
-                  );
-                  setClipVideo(saved ? { recording: false, saved } : null);
-                  if (saved)
-                    setTimeout(
-                      () => setClipVideo((now) => (now?.saved === saved ? null : now)),
-                      6000,
-                    );
-                } catch (cause) {
-                  setClipVideo(null);
-                  setError(cause instanceof Error ? cause.message : "Could not export the clip.");
-                }
-              }}
+              onExportVideo={(clip) =>
+                void exportVideo(`${model?.name ?? "Model"} - ${clip}`, (current) =>
+                  current.recordClip(),
+                )
+              }
             />
           )}
+        </div>
+      )}
+      {filming && (
+        <div className="viewport-clip-dock">
+          <ClipTimelineBar
+            store={timelineStore}
+            clips={[]}
+            onChange={(change) => runtime.current?.changeFilm(change)}
+            video={clipVideo}
+            onExportVideo={(shot) =>
+              void exportVideo(`${savedScene.name} - ${shot}`, (current) => current.recordFilm())
+            }
+            onClose={() => runtime.current?.changeFilm(null)}
+          />
         </div>
       )}
       {error && <div className="viewport-error">{error}</div>}

@@ -316,7 +316,7 @@ studioTest(
     assert.equal(saved.cameraViewHeight, 8);
     assert.deepEqual(saved.objects[0]!.position, [9, 0, 0]);
     assert.deepEqual(getPack(pack.id).captures, [], "camera previews are transient");
-    assert.ok("base64" in preview);
+    assert.ok("scene" in preview);
     assert.deepEqual(preview.camera.position, saved.camera);
     const output = await camera.toModelOutput!(preview);
     assert.equal(output.type, "content");

@@ -302,6 +302,14 @@ function validPack(value: unknown, available: Set<string>, missing: string[]): v
     !(Array.isArray(pack.annotations) && files(pack.annotations))
   )
     return false;
+  if (
+    pack.films !== undefined &&
+    !(
+      Array.isArray(pack.films) &&
+      pack.films.every((film: unknown) => record(film) && file(film.path))
+    )
+  )
+    return false;
   if (pack.chatImages !== undefined && !(Array.isArray(pack.chatImages) && files(pack.chatImages)))
     return false;
   if (

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Clapperboard, Layers, Pause, Play, Repeat, StepForward } from "@/icons.tsx";
+import { Clapperboard, Layers, Pause, Play, Repeat, StepForward, X } from "@/icons.tsx";
 import {
   Select,
   SelectContent,
@@ -10,24 +10,10 @@ import {
 import {
   BLEND_FADES,
   CLIP_SPEEDS,
+  type ClipChange,
   type ClipTimeline,
   type ViewportClip,
 } from "./viewport-clips.ts";
-
-/** A change the user makes on the timeline; the viewport applies the given fields in order. */
-export interface ClipChange {
-  clip?: string | null;
-  next?: string | null;
-  fade?: number;
-  /** Where the crossfade starts in the first clip; null starts it at the clip's end. */
-  blendStart?: number | null;
-  loop?: boolean;
-  speed?: number;
-  ghosts?: boolean;
-  time?: number;
-  step?: number;
-  playing?: boolean;
-}
 
 /** The displayed model's timeline, published by the viewport every frame it changes. */
 export function createTimelineStore() {
@@ -61,8 +47,8 @@ const MAX_TICKS = 240;
 const NO_BLEND = "none";
 
 /**
- * Play, scrub, step, slow down and loop the selected clip, preview it blending into
- * another, and show ghost poses around the current frame. It renders on its own, so
+ * Play, scrub, step, slow down and loop the selected clip or a shot's film, preview a clip
+ * blending into another, and show ghost poses around the current frame. It renders on its own, so
  * playback updates only this bar.
  */
 export function ClipTimelineBar({
@@ -71,6 +57,7 @@ export function ClipTimelineBar({
   onChange,
   video,
   onExportVideo,
+  onClose,
 }: {
   store: TimelineStore;
   clips: ViewportClip[];
@@ -79,6 +66,8 @@ export function ClipTimelineBar({
   video: { recording: boolean; saved?: string } | null;
   /** Records the selected clip from the current view and saves it as WebM. */
   onExportVideo(clip: string): void;
+  /** Ends a film; a model's clips have none, since Rest ends them. */
+  onClose?(): void;
 }) {
   const timeline = useSyncExternalStore(store.subscribe, store.get);
   if (!timeline?.clip) return null;
@@ -178,22 +167,24 @@ export function ClipTimelineBar({
       >
         <Repeat size={16} />
       </button>
-      <button
-        type="button"
-        aria-pressed={timeline.ghosts}
-        aria-label="Ghosts"
-        title="Ghosts: poses 2, 4 and 6 frames before and after"
-        onClick={() => onChange({ ghosts: !timeline.ghosts })}
-      >
-        <Layers size={16} />
-      </button>
+      {!onClose && (
+        <button
+          type="button"
+          aria-pressed={timeline.ghosts}
+          aria-label="Ghosts"
+          title="Ghosts: poses 2, 4 and 6 frames before and after"
+          onClick={() => onChange({ ghosts: !timeline.ghosts })}
+        >
+          <Layers size={16} />
+        </button>
+      )}
       <button
         type="button"
         aria-label="Export WebM"
         title={
           video?.recording
-            ? "Recording the clip…"
-            : `Export ${timeline.clip} as a WebM video, from this view at the window's size`
+            ? "Recording…"
+            : `Export ${timeline.clip} as a WebM video, ${onClose ? "at its shot's size" : "from this view at the window's size"}`
         }
         disabled={video?.recording}
         onClick={() => onExportVideo(timeline.clip!)}
@@ -269,6 +260,11 @@ export function ClipTimelineBar({
             </Select>
           )}
         </>
+      )}
+      {onClose && (
+        <button type="button" aria-label="Close film" title="Close film" onClick={onClose}>
+          <X size={16} />
+        </button>
       )}
     </div>
   );

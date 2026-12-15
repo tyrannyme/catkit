@@ -157,8 +157,11 @@ function viewShown(data: Record<string, unknown>) {
   const { packId: _pack, selectedObjectId: _one, selectedObjectIds: _all, ...view } = data;
   return {
     ...view,
-    camera: nearCamera(view.camera as Record<string, unknown>),
-    bounds: nearBox(view.bounds as Box),
+    // A shot's result has its own camera in it, and a film's neither.
+    ...("bounds" in view && {
+      camera: nearCamera(view.camera as Record<string, unknown>),
+      bounds: nearBox(view.bounds as Box),
+    }),
   };
 }
 
@@ -219,26 +222,28 @@ function sceneShown(data: Record<string, unknown>, { include }: Record<string, u
   };
 }
 
-/** Lets a tool that returns one picture also write it where the caller says. */
-function savesPicture(tool: Operation, name: (input: Record<string, unknown>) => string) {
+/** Lets a tool that returns one picture, or a film, also write it where the caller says. */
+function savesPicture(
+  tool: Operation,
+  name: (input: Record<string, unknown>) => string,
+  where = "Also write the picture here: a folder, or a file ending in .png.",
+) {
   return {
     ...tool,
     input: (tool.input as z.ZodObject).extend({
-      to: z
-        .string()
-        .min(1)
-        .optional()
-        .describe("Also write the picture here: a folder, or a file ending in .png."),
+      to: z.string().min(1).optional().describe(where),
       overwrite: z.boolean().default(false).describe("Replace the file if it is there."),
     }),
     async run({ to, overwrite, ...input }: Record<string, unknown>, run: Run) {
       if (typeof to !== "string") return tool.run(input as never, run);
-      const file = /\.png$/i.test(to)
+      const ending = `.${typeof input.format === "string" ? input.format : "png"}`;
+      const file = to.toLowerCase().endsWith(ending)
         ? run.path(to)
-        : path.join(run.path(to), `${releaseSlug(name(input))}.png`);
+        : path.join(run.path(to), releaseSlug(name(input)) + ending);
       refuseExisting(file, overwrite as boolean);
       const output = await tool.run(input as never, run);
-      const image = output.images?.[0];
+      const { film } = output.data as { film?: { file: string } };
+      const image = film ? { path: film.file } : output.images?.[0];
       if (!image) return output;
       const bytes = "bytes" in image ? image.bytes : await fs.promises.readFile(image.path);
       writeWhole(file, bytes, { overwrite: overwrite as boolean });
@@ -255,15 +260,16 @@ const sceneName = ({ packId, sceneId }: Record<string, unknown>) => {
 const captureScene = savesPicture(
   agentTool(capturePlayground, {
     name: "capture_playground",
-    summary: "Render a scene to a picture saved in the pack, and to a file",
+    summary: "Render a scene to a picture, or film a shot, saved in the pack and to a file",
     description:
-      "Render a scene from its camera, with traced light, and save the PNG in the pack. to also writes it to a file.",
+      "Render a scene from its camera, with traced light, and save the PNG in the pack. shot looks through a saved shot instead, and format webm or gif films one that has a film. to also writes the file where you say.",
     kind: "render",
     listed: true,
     cli: { path: "scene capture", positional: ["sceneId"] },
     shape: viewShown,
   }),
-  sceneName,
+  (input) => [sceneName(input), input.shot].filter(Boolean).join(" "),
+  "Also write the picture or film here: a folder, or a file with the format's ending.",
 );
 
 const blenderCode =
@@ -404,6 +410,7 @@ export const toolOperations: Operation[] = [
       paletteId: palette,
       referenceIds: references,
       preview: "False skips the picture; the checks still run.",
+      world: "False skips the second picture, in the pack's world.",
     },
   }),
   agentTool(blenderRefineModel, {
@@ -424,6 +431,7 @@ export const toolOperations: Operation[] = [
       paletteId: palette,
       referenceIds: references,
       preview: "False skips the picture; the checks still run.",
+      world: "False skips the second picture, in the pack's world.",
       expectedSelectedRevisionId:
         "The version you based this on; the one selected now if left out.",
     },
@@ -438,7 +446,7 @@ export const toolOperations: Operation[] = [
       name: "blender_inspect_model",
       summary: "Render a model from one view, or as a review or close-up sheet",
       description:
-        "Render a model's selected GLB. review is a sheet of five views; contacts are close-ups where parts meet; wireframe shows where the triangles go; portrait is a character's head.",
+        "Render a model's selected GLB. review is a sheet of five views; contacts are close-ups where parts meet; wireframe shows where the triangles go; portrait is a character's head; world is the pack's world, at the game's size.",
       kind: "blender",
       listed: true,
       cli: { path: "model inspect", positional: ["modelId"] },
@@ -739,12 +747,26 @@ export const toolOperations: Operation[] = [
   }),
   agentTool(setPlaygroundCamera, {
     name: "set_playground_camera",
-    summary: "Frame a scene with its camera",
+    summary: "Frame a scene with its camera, or save a named shot of it",
     description:
-      "Place a scene's camera, saved with it: frameAll or frameObjectIds puts objects in view, with view for a side; or give position and target, Y up, in metres. fov is vertical degrees. Returns a quick picture.",
+      "Place a scene's camera, saved with it: frameAll or frameObjectIds puts objects in view, with view for a side; or give position and target, Y up, in metres. fov is vertical degrees. shot saves a named view beside that camera instead, and its film what moves in it. Returns a quick picture, or eight frames of the film.",
     kind: "render",
     listed: true,
     annotations: { destructiveHint: true },
+    listedFields: [
+      "packId",
+      "sceneId",
+      "position",
+      "target",
+      "projection",
+      "fov",
+      "viewHeight",
+      "frameObjectIds",
+      "frameAll",
+      "view",
+      "focusObjectId",
+    ],
+    examples: { shot: { name: "Game", width: 640, height: 360, worldAt: [2, 0, 1] } },
     cli: { path: "scene camera", positional: ["sceneId"] },
     shape: viewShown,
   }),

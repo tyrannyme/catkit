@@ -15,6 +15,7 @@ import {
 import { backupHelp, restoreHelp } from "../../shared/backup-help.ts";
 import { CatkitError } from "../../shared/errors.ts";
 import { describeLicense, knownLicenses } from "../../shared/licenses.ts";
+import { packWorld } from "../../shared/scene-shots.ts";
 import { packNoteInputSchema } from "../../shared/pack-notes.ts";
 import { showcaseScene } from "../../shared/store-pack.ts";
 import { TRIANGLE_BUDGET_RANGE } from "../../shared/triangle-budget.ts";
@@ -169,9 +170,9 @@ export const packOperations = [
   }),
   operation({
     name: "update_pack",
-    summary: "Set a pack's name, style, licence, triangle budget or showcase scene",
+    summary: "Set a pack's name, style, licence, triangle budget, showcase scene or world",
     description:
-      "Change a pack's name, style, licence, triangle budget or showcase scene. Fields left out stay.",
+      "Change a pack's name, style, licence, triangle budget, showcase scene or world. Fields left out stay.",
     kind: "write",
     listed: true,
     cli: { path: "pack edit", positional: ["packId"] },
@@ -180,10 +181,34 @@ export const packOperations = [
       name: z.string().trim().min(1).max(120).optional(),
       ...packFields,
       showcaseSceneId: z.string().uuid().optional().describe("The scene releases show."),
+      world: z
+        .object({
+          sceneId: z.string().uuid(),
+          shotId: z.string().min(1).describe("A shot saved in that scene, by name or ID."),
+          at: z
+            .tuple([z.number(), z.number(), z.number()])
+            .default([0, 0, 0])
+            .describe("Where a model the scene doesn't hold stands for its picture, Y up."),
+        })
+        .nullable()
+        .optional()
+        .describe(
+          "The scene and saved shot every build is also shown in, at the game's size; null to stop.",
+        ),
     }),
-    run: ({ packId, style, ...fields }) => {
-      const pack = updatePack(packId, defined({ ...fields, styleNotes: style }));
+    examples: { world: { sceneId: "Village", shotId: "Game", at: [2, 0, 1] } },
+    run: ({ packId, style, world, ...fields }) => {
+      const shots = world && getPack(packId).scenes.find(({ id }) => id === world.sceneId)?.shots;
+      const pack = updatePack(
+        packId,
+        defined({
+          ...fields,
+          styleNotes: style,
+          world: world && { ...world, shotId: findNamed(world.shotId, shots ?? [], "shot").id },
+        }),
+      );
       const { name, triangleBudget, styleNotes } = pack;
+      const inWorld = packWorld(pack);
       return {
         data: {
           packId,
@@ -193,6 +218,9 @@ export const packOperations = [
           releaseNotes: pack.releaseNotes?.trim().slice(0, 300) ?? null,
           triangleBudget: triangleBudget ?? null,
           showcaseScene: showcaseScene(pack)?.name ?? null,
+          world: inWorld
+            ? { scene: inWorld.scene.name, shot: inWorld.shot.name, at: inWorld.at }
+            : null,
         },
       };
     },

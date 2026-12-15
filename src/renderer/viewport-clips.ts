@@ -115,6 +115,21 @@ export const CLIP_SPEEDS = [0.1, 0.25, 0.5, 1, 2] as const;
 /** Crossfade lengths the blend preview offers, in seconds. */
 export const BLEND_FADES = [0.1, 0.2, 0.3, 0.4, 0.5] as const;
 
+/** A change the user makes on the timeline; the viewport applies the given fields in order. */
+export interface ClipChange {
+  clip?: string | null;
+  next?: string | null;
+  fade?: number;
+  /** Where the crossfade starts in the first clip; null starts it at the clip's end. */
+  blendStart?: number | null;
+  loop?: boolean;
+  speed?: number;
+  ghosts?: boolean;
+  time?: number;
+  step?: number;
+  playing?: boolean;
+}
+
 /** What the timeline shows: a clip, or a clip crossfading into a second one. */
 export interface ClipTimeline {
   /** The clip that plays first; null at rest. */
@@ -365,6 +380,8 @@ export function createClipPlayer(root: THREE.Object3D) {
       time = Math.min(at, length());
       show();
     },
+    /** Whether the clip is made to repeat. */
+    loops: (name: string): boolean => find(name).userData.loop === true,
     /** Moves to a time on the timeline, playing or not. */
     seek(at: number): void {
       time = THREE.MathUtils.clamp(at, 0, length());

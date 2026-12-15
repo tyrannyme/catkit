@@ -41,8 +41,10 @@ import type {
   PackSummary,
   PlaygroundScene,
   SceneObject,
+  SceneShot,
   UnreadablePack,
 } from "@shared/pack.ts";
+import { putShot, removeShot } from "@shared/scene-shots.ts";
 import { recolorObjects, type InstanceColorEdit } from "@shared/instance-colors.ts";
 import {
   alignObjects,
@@ -114,6 +116,7 @@ import { StudioPanelLayout } from "@/studio-panel-layout.tsx";
 import { LibraryPanel, type StudioView } from "@/library-panel.tsx";
 import { DropMenu, DropMenuHeading, DropMenuItem } from "./drop-menu.tsx";
 import { Modal } from "./modal.tsx";
+import { ShotDialog, ShotsMenu, type ShotRequest } from "./shots-menu.tsx";
 import { ArrayDialog, suggestedSpacing, type ArrayRequest } from "./array-dialog.tsx";
 import { alignCommands, distributeCommands } from "./arrange-commands.ts";
 import { ContextInspector } from "@/context-inspector.tsx";
@@ -818,6 +821,7 @@ function Studio({
   const [addModelOpen, setAddModelOpen] = useState(false);
   // Array… for the selection: the spacing it suggests, while open.
   const [arrayOpen, setArrayOpen] = useState<{ spacing: number } | null>(null);
+  const [shotOpen, setShotOpen] = useState(false);
   // Generate image / Generate with Tripo: where the result goes, and which dialog is open.
   const [generate, setGenerate] = useState<{
     kind: "image" | "model";
@@ -1378,6 +1382,27 @@ function Studio({
     return selectedGroup?.name ?? `${selectedObjects.length} objects`;
   }
 
+  /** Saves the view as a shot, over the one of its name, as one undo step. */
+  async function saveShot({ world, ...shot }: ShotRequest): Promise<void> {
+    const camera = viewport.current?.camera();
+    if (!camera) throw new Error("The viewport is not ready.");
+    let saved: SceneShot | undefined;
+    await sceneEditor.edit((current) => {
+      const put = putShot(current, { ...shot, camera });
+      saved = put.shot;
+      return put.scene;
+    }, "Save shot");
+    if (world && saved) await makeWorld(saved, true);
+  }
+  /** A model the scene doesn't hold stands where the shot looks, on the ground. */
+  async function makeWorld({ id: shotId, camera }: SceneShot, use: boolean): Promise<void> {
+    const [x, , z] = camera.target;
+    await window.catkit.updatePack(packId, {
+      world: use ? { sceneId: scene.id, shotId, at: [x, 0, z] } : null,
+    });
+    await reload();
+  }
+
   async function capture(): Promise<void> {
     const camera = viewport.current?.camera();
     const [width, height] = captureSize.split("x").map(Number);
@@ -1541,6 +1566,31 @@ function Studio({
                         }),
                       };
                     }, "Transform")
+                  }
+                  cameraMenu={
+                    mode === "playground" && (
+                      <ShotsMenu
+                        shots={scene.shots ?? []}
+                        worldShotId={
+                          pack.world?.sceneId === scene.id ? pack.world.shotId : undefined
+                        }
+                        onLook={({ film, ...shot }) =>
+                          film
+                            ? viewport.current?.playFilm({ ...shot, film })
+                            : viewport.current?.look(shot.camera)
+                        }
+                        onUpdate={({ name, width, height }) =>
+                          void withError(() => saveShot({ name, width, height, world: false }))
+                        }
+                        onWorld={(shot, use) => void withError(() => makeWorld(shot, use))}
+                        onRemove={({ id }) =>
+                          void withError(() =>
+                            sceneEditor.edit((current) => removeShot(current, id), "Remove shot"),
+                          )
+                        }
+                        onSave={() => setShotOpen(true)}
+                      />
+                    )
                   }
                   canUndo={!!sceneEditor.status.undo && !sceneEditor.status.busy}
                   canRedo={!!sceneEditor.status.redo && !sceneEditor.status.busy}
@@ -1975,6 +2025,16 @@ function Studio({
           spacing={arrayOpen.spacing}
           onClose={() => setArrayOpen(null)}
           onApply={makeArray}
+        />
+      )}
+      {shotOpen && (
+        <ShotDialog
+          shots={scene.shots ?? []}
+          onClose={() => setShotOpen(false)}
+          onSave={(request) => {
+            setShotOpen(false);
+            void withError(() => saveShot(request));
+          }}
         />
       )}
       {addModelOpen && (

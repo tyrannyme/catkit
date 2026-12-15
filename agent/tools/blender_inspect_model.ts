@@ -10,6 +10,7 @@ import {
   renderBlenderPreview,
   blenderVerification,
 } from "../lib/blender-preview.ts";
+import { worldPicture } from "../lib/world-picture.ts";
 import { evaluateChecks, knownCheckFacts, type Finding } from "../lib/model-checks.ts";
 import { readablePack } from "../lib/pack-access.ts";
 import type { BlenderGeometryReport } from "../lib/blender-job.ts";
@@ -39,7 +40,7 @@ export function inspectionReport(view: string, report: BlenderGeometryReport) {
 
 export default defineTool({
   description:
-    "Inspect the selected exported GLB in an isolated Blender scene. Use review for one contact sheet with perspective/front/side/back, a low three-quarter view from below (under hems, inside cuffs, under the chin) and a small-size thumbnail; it returns compact geometry and panel coordinates. Use portrait for the head from the front and both three-quarter angles, plus a small colour atlas when available. Use contacts for up to nine close-ups. First come the places the automatic checks named, each with its finding, then places worth a look: into open rims with another part inside them (a sleeve cuff around a hand, a hem over the legs, a collar around a neck), where parts cross panels such as roofs, walls, floors and trays, where a panel stops just short of another and leaves a visible slit, where two parts' faces coincide and flicker (z-fighting, black patches in renders), or where touching parts of one palette color change shade at the joint (banding), where distant views hide poke-through, gaps and texture artifacts; contactLayout names the parts, kind (opening, crossing, gap, overlap, seam or junction), gap width in meters and Blender coordinates in each panel. Geometry only chooses where to look: judge each close-up, since a chimney through a roof is intended and a purlin poking through it is not. Other views return one 768px image and the report with its 15 heaviest meshes. Blender is Z-up: front looks from -Y, side from +X. No floor is rendered; compare bounds.min[2] with Z=0 for ground clearance. Use wireframe for a perspective view of the exported triangles as dark lines on grey clay, to see where the triangle budget goes: flat faces cut into many triangles, small parts as dense as the body, or curves with too few segments. This verifies a Blender round trip, not the target game engine.",
+    "Inspect the selected exported GLB in an isolated Blender scene. Use review for one contact sheet with perspective/front/side/back, a low three-quarter view from below (under hems, inside cuffs, under the chin) and a small-size thumbnail; it returns compact geometry and panel coordinates. Use portrait for the head from the front and both three-quarter angles, plus a small colour atlas when available. Use contacts for up to nine close-ups. First come the places the automatic checks named, each with its finding, then places worth a look: into open rims with another part inside them (a sleeve cuff around a hand, a hem over the legs, a collar around a neck), where parts cross panels such as roofs, walls, floors and trays, where a panel stops just short of another and leaves a visible slit, where two parts' faces coincide and flicker (z-fighting, black patches in renders), or where touching parts of one palette color change shade at the joint (banding), where distant views hide poke-through, gaps and texture artifacts; contactLayout names the parts, kind (opening, crossing, gap, overlap, seam or junction), gap width in meters and Blender coordinates in each panel. Geometry only chooses where to look: judge each close-up, since a chimney through a roof is intended and a purlin poking through it is not. Other views return one 768px image and the report with its 15 heaviest meshes. Blender is Z-up: front looks from -Y, side from +X. No floor is rendered; compare bounds.min[2] with Z=0 for ground clearance. Use wireframe for a perspective view of the exported triangles as dark lines on grey clay, to see where the triangle budget goes: flat faces cut into many triangles, small parts as dense as the body, or curves with too few segments. Use world for the model in the pack's world: its scene and light through the game's camera at the game's exact size, with the model's size in pixels; CatKit's playground draws it, not Blender. This verifies a Blender round trip, not the target game engine.",
   inputSchema: z.object({
     packId: z.string().uuid(),
     modelId: z.string().uuid(),
@@ -59,6 +60,7 @@ export default defineTool({
         "expressions",
         "portrait",
         "wireframe",
+        "world",
       ])
       .default("perspective"),
   }),
@@ -68,6 +70,10 @@ export default defineTool({
     const revision = model && selectedRevision(model);
     if (!revision) throw new Error("This model needs a selected GLB to inspect.");
     const bytes = readModelBytes(packId, modelId);
+    if (view === "world") {
+      const { world, worldBase64 } = await worldPicture(packId, modelId, bytes, ctx.abortSignal);
+      return { modelId, revisionId: revision.id, view, world, base64: worldBase64 };
+    }
     const validation = await inspectGlbValidation(bytes);
     const started = performance.now();
     // The close-ups start with what the checks found, the rest follows.

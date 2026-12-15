@@ -243,6 +243,53 @@ export function canvasFrame(renderer: THREE.WebGPURenderer): Promise<ImageBitmap
   ).then(createImageBitmap);
 }
 
+/**
+ * Draws each frame just rendered on a 2D canvas, for a film's many: read back from the GPU into
+ * one buffer, in about 10 ms, where `canvasFrame`'s PNG takes up to a second each.
+ */
+export function frameReader(renderer: THREE.WebGPURenderer) {
+  const { device, context } = renderer.backend as { device?: GPUDevice; context?: unknown };
+  let buffer: GPUBuffer | undefined;
+  return {
+    async draw(onto: CanvasRenderingContext2D, width: number, height: number): Promise<void> {
+      // WebGL's canvas draws as it is, within the task that rendered it.
+      if (!device) return void onto.drawImage(renderer.domElement, 0, 0, width, height);
+      const texture = (context as GPUCanvasContext).getCurrentTexture();
+      // Rows of a copy start at multiples of 256 bytes.
+      const bytesPerRow = Math.ceil((texture.width * 4) / 256) * 256;
+      const size = bytesPerRow * texture.height;
+      if (buffer?.size !== size) {
+        buffer?.destroy();
+        buffer = device.createBuffer({
+          size,
+          // MAP_READ and COPY_DST, whose names TypeScript's DOM types leave out.
+          usage: 0x1 | 0x8,
+        });
+      }
+      const encoder = device.createCommandEncoder();
+      encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [
+        texture.width,
+        texture.height,
+      ]);
+      const format = texture.format.startsWith("bgra") ? "BGRX" : "RGBX";
+      const visibleRect = { x: 0, y: 0, width: texture.width, height: texture.height };
+      device.queue.submit([encoder.finish()]);
+      await buffer.mapAsync(0x1);
+      const frame = new VideoFrame(buffer.getMappedRange(), {
+        format,
+        codedWidth: bytesPerRow / 4,
+        codedHeight: visibleRect.height,
+        visibleRect,
+        timestamp: 0,
+      });
+      buffer.unmap();
+      onto.drawImage(frame, 0, 0, width, height);
+      frame.close();
+    },
+    dispose: () => buffer?.destroy(),
+  };
+}
+
 let encoder: Worker | undefined;
 let lastEncode = 0;
 const encodes = new Map<number, { resolve(blob: Blob): void; reject(cause: Error): void }>();

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { captureActions, captureFileName, type CaptureDesk } from "./capture-actions.ts";
-import { createPack, removeCapture, saveCapture } from "./store.ts";
+import { createPack, getPack, removeCapture, saveCapture, saveFilm } from "./store.ts";
 
 let dataDirectory: string;
 let previousDirectory: string | undefined;
@@ -56,7 +56,15 @@ test("Show in folder reveals the capture's own file", () => {
   const { packId, first, file } = packWithCaptures();
   const { desk, calls } = fakeDesk();
   captureActions(desk).show(packId, first);
-  assert.deepEqual(calls, [["show", file(first)]]);
+  const sceneId = getPack(packId).scenes[0]!.id;
+  const film = { name: "Pass", sceneId, shotId: "pass", seconds: 4 };
+  const { path: saved } = saveFilm(packId, Buffer.from("film"), "gif", film);
+  captureActions(desk).show(packId, saved);
+  assert.deepEqual(calls, [
+    ["show", file(first)],
+    ["show", file(saved)],
+  ]);
+  assert.throws(() => captureActions(desk).show(packId, "films/other.gif"), /Film not found/);
 });
 
 test("copying puts the image file or the absolute paths on the clipboard", () => {

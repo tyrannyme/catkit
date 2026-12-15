@@ -8,10 +8,12 @@ import { launchBrowser, type Graphics, type HeadlessBrowser } from "./browser.ts
 import { PipeClosed } from "./cdp.ts";
 
 /**
- * How long one command may take. A GPU answers in seconds; a small machine without one
- * can need 20 for a big scene.
+ * How long one command may take, or a film may go without a new frame. A GPU answers in
+ * seconds; a small machine without one can need 20 for a big scene.
  */
 const commandTimeoutMs = 120_000;
+
+type OnFrame = (done: number, total: number) => void;
 
 /** The browser ended under a command, which another browser may yet finish. */
 export class BrowserEnded extends Error {}
@@ -50,6 +52,7 @@ const types: Record<string, string> = {
 export async function servePage(pageRoot: string) {
   const secret = crypto.randomBytes(24).toString("base64url");
   const uploads = new Map<string, Buffer>();
+  const watched = new Map<string, OnFrame>();
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -62,6 +65,11 @@ export async function servePage(pageRoot: string) {
       const body = async () => Buffer.concat(await request.toArray());
       if (kind === "uploads" && request.method === "POST") {
         uploads.set(id, await body());
+        return void response.writeHead(204).end();
+      }
+      if (kind === "progress" && request.method === "POST") {
+        const [done = 0, total = 0] = (await body()).toString("utf8").split(" ").map(Number);
+        watched.get(id)?.(done, total);
         return void response.writeHead(204).end();
       }
       if (kind === "packs" && !action) return send("application/json", getPackText(id));
@@ -101,6 +109,11 @@ export async function servePage(pageRoot: string) {
       uploads.delete(id);
       return bytes;
     },
+    /** Tells `onFrame` how far the command is, until the returned function is called. */
+    watch(id: string, onFrame: OnFrame): () => void {
+      watched.set(id, onFrame);
+      return () => void watched.delete(id);
+    },
     close() {
       server.close();
       server.closeAllConnections();
@@ -117,6 +130,7 @@ export interface HeadlessRenderer {
     command: Name,
     given: Parameters<PageCommands[Name]>,
     signal?: AbortSignal,
+    onFrame?: OnFrame,
   ): Promise<{ result?: unknown; bytes?: Buffer | undefined }>;
   close(): Promise<void>;
 }
@@ -152,7 +166,7 @@ export async function startHeadlessRenderer(options: {
     return {
       drawing,
       closed,
-      async run(command, given, signal) {
+      async run(command, given, signal, onFrame) {
         signal?.throwIfAborted();
         const id = crypto.randomUUID();
         const cancel = () =>
@@ -165,11 +179,17 @@ export async function startHeadlessRenderer(options: {
           reject(signal!.reason);
         };
         signal?.addEventListener("abort", abort, { once: true });
-        const timer = setTimeout(() => {
+        const stopPage = () => {
           // A page that doesn't answer won't answer the next command either.
           reject(new Error("The renderer didn't answer within two minutes, so it was stopped."));
           void running.close();
-        }, commandTimeoutMs + 5_000);
+        };
+        let timer = setTimeout(stopPage, commandTimeoutMs + 5_000);
+        const unwatch = page.watch(id, (done, total) => {
+          clearTimeout(timer);
+          timer = setTimeout(stopPage, commandTimeoutMs + 5_000);
+          onFrame?.(done, total);
+        });
         const expression = `catkitHeadless.run(${[id, command, given].map((value) => JSON.stringify(value)).join()})`;
         try {
           const reply = await Promise.race([
@@ -185,6 +205,7 @@ export async function startHeadlessRenderer(options: {
           if (!reply.ok) throw new Error(reply.error);
           return { result: reply.result, bytes: page.take(id) };
         } finally {
+          unwatch();
           clearTimeout(timer);
           signal?.removeEventListener("abort", abort);
         }

@@ -3,15 +3,29 @@ import path from "node:path";
 import { z } from "zod";
 import { moduleImporters } from "../../../agent/lib/pack-modules.ts";
 import type { ModelChecks } from "../../../agent/lib/model-checks.ts";
+import { requireWorld, type WorldPicture } from "../../../agent/lib/world-picture.ts";
 import { getPack } from "../../main/store.ts";
 import { CatkitError, errorInfo } from "../../shared/errors.ts";
 import { nearest } from "../../shared/nearest.ts";
+import { packWorld } from "../../shared/scene-shots.ts";
 import type { Target } from "../claims.ts";
 import { failsChecks, operation, shortLength, type Output, type Run } from "../operation.ts";
 import { inWorker } from "../worker.ts";
 
-/** Previews on one sheet: past this they get too small to judge. */
-const perSheet = 12;
+/** How a sheet of previews is laid out: past 12 they get too small to judge. */
+const previewSheet = { perSheet: 12, columns: 4, width: 384, height: 384 };
+
+/** World pictures stay at their own size, as far as six fit on a sheet a model can read. */
+function worldSheet(packId: string): typeof previewSheet {
+  const { width, height } = packWorld(getPack(packId))!.shot;
+  const scale = Math.min(1, 640 / width, 480 / height);
+  return {
+    perSheet: 6,
+    columns: 2,
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  };
+}
 
 interface Build {
   modelId: string;
@@ -43,11 +57,13 @@ function outdatedModels(packId: string, module: string): Build[] {
 
 /** The lines of a full build result that matter when there are many. */
 function short({ data }: Output) {
-  const { revisionId, geometry, checks, previewError } = data as {
+  const { revisionId, geometry, checks, previewError, world, worldError } = data as {
     revisionId: string;
     geometry: { triangles: number; bounds: { size: number[] }; printed?: string };
     checks: ModelChecks;
     previewError?: string;
+    world?: WorldPicture["world"];
+    worldError?: string;
   };
   return {
     revisionId,
@@ -57,11 +73,25 @@ function short({ data }: Output) {
     ...(checks.errors.length && { errors: checks.errors.slice(0, 4) }),
     ...(checks.reason && { reason: checks.reason }),
     ...(previewError && { previewError }),
+    ...(world && {
+      onScreen: world.onScreen ?? null,
+      ...(world.notes && { worldNotes: world.notes }),
+    }),
+    ...(worldError && { worldError }),
     ...(geometry.printed && { printed: geometry.printed.slice(-300) }),
   };
 }
 
-async function buildAll(packId: string, builds: Build[], preview: boolean, run: Run) {
+async function buildAll(
+  packId: string,
+  builds: Build[],
+  pictures: { preview: boolean; world: boolean },
+  run: Run,
+) {
+  // One picture each: the world's takes the preview's place.
+  const { world } = pictures;
+  const preview = pictures.preview && !world;
+  const { perSheet, ...cell } = world ? worldSheet(packId) : previewSheet;
   const previews = new Map<number, string>();
   const results: Record<string, unknown>[] = [];
   let checksFailed = 0;
@@ -74,7 +104,13 @@ async function buildAll(packId: string, builds: Build[], preview: boolean, run: 
       for (const [index, { modelId, name, operation, input }] of queue) {
         const head = { number: index + 1, modelId, name };
         try {
-          const output = await run.perform(operation, { packId, modelId, preview, ...input });
+          const output = await run.perform(operation, {
+            packId,
+            modelId,
+            preview,
+            world,
+            ...input,
+          });
           const image = output.images?.[0];
           if (image && "bytes" in image) {
             const file = path.join(run.folder, `${modelId}.png`);
@@ -110,9 +146,8 @@ async function buildAll(packId: string, builds: Build[], preview: boolean, run: 
       part.map(([, file]) => file),
       sheet,
       {
-        columns: Math.min(4, Math.ceil(Math.sqrt(part.length))),
-        width: 384,
-        height: 384,
+        ...cell,
+        columns: Math.min(cell.columns, Math.ceil(Math.sqrt(part.length))),
         numbers: shows,
       },
     ]);
@@ -127,7 +162,10 @@ async function buildAll(packId: string, builds: Build[], preview: boolean, run: 
       ...(checksFailed && { checksFailed }),
       models: results,
       ...(images.length && {
-        sheets: images.map(({ shows }) => `Previews by number: ${shows[0]}-${shows.at(-1)}`),
+        sheets: images.map(
+          ({ shows }) =>
+            `${world ? "World pictures" : "Previews"} by number: ${shows[0]}-${shows.at(-1)}`,
+        ),
       }),
       ...((failed || checksFailed) && {
         next: [
@@ -179,6 +217,10 @@ export const buildOperations = [
         .describe("Planned models with their whole scripts, usually a few lines calling a module."),
       module: z.string().optional().describe("Instead of models: the changed module's name."),
       preview: z.boolean().default(true).describe("Render each model."),
+      world: z
+        .boolean()
+        .default(false)
+        .describe("Show each in the pack's world instead, at the game's size."),
     }),
     targets: (input): Target[] =>
       input.models
@@ -187,11 +229,12 @@ export const buildOperations = [
             kind: "model",
             id,
           })),
-    async run({ packId, models, module, preview }, run) {
+    async run({ packId, models, module, ...pictures }, run) {
       if (!models === !module) throw new CatkitError("bad_input", "Send one of models or module.");
+      if (pictures.world) requireWorld(packId);
       if (module) {
         const builds = outdatedModels(packId, module);
-        if (builds.length) return buildAll(packId, builds, preview, run);
+        if (builds.length) return buildAll(packId, builds, pictures, run);
         return {
           data: {
             built: 0,
@@ -217,7 +260,7 @@ export const buildOperations = [
           input: started ? { ...input, rebuild: true } : input,
         };
       });
-      return buildAll(packId, builds, preview, run);
+      return buildAll(packId, builds, pictures, run);
     },
   }),
 ];

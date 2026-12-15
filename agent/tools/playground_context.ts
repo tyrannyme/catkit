@@ -3,6 +3,7 @@ import { defineTool } from "../lib/define-tool.ts";
 import { z } from "zod";
 import { getPack, sceneFit, modelSpots } from "../../src/main/store.ts";
 import { callPlayground, quickLook, selection } from "../lib/playground.ts";
+import { listShots } from "../../src/shared/scene-shots.ts";
 import { writablePack } from "../lib/pack-access.ts";
 import { colorSlots } from "./arrange_playground.ts";
 
@@ -44,7 +45,8 @@ export default defineTool({
     const scene = sceneId ? pack.scenes.find((scene) => scene.id === sceneId) : pack.scenes[0];
     if (!scene) throw new Error("Playground scene not found in this pack.");
     const inspection = await callPlayground(packId, scene.id, { type: "inspect" }, ctx.abortSignal);
-    const { objects: placed, ...sceneRest } = inspection.scene;
+    const { objects: placed, shots, ...sceneOnly } = inspection.scene;
+    const sceneRest = { ...sceneOnly, ...listShots(shots) };
     const loaded = new Map(inspection.objects.map(({ id, ...rest }) => [id, rest]));
     const modelName = new Map(pack.models.map((model) => [model.id, model.name]));
     const groupName = new Map((sceneRest.groups ?? []).map((group) => [group.id, group.name]));

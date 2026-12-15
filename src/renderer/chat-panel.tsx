@@ -1859,6 +1859,16 @@ function MessagePart({ part, pack, markdown }: { part: ChatPart; pack: Pack; mar
         >
           {piece.label}
         </button>
+      ) : piece.type === "film" ? (
+        <button
+          key={key}
+          type="button"
+          className="chat-artifact-link"
+          title="Show the film in its folder"
+          onClick={() => void window.catkit.showCapture(pack.id, piece.path)}
+        >
+          {piece.label}
+        </button>
       ) : (
         <button
           key={key}
@@ -1889,7 +1899,7 @@ function MessagePart({ part, pack, markdown }: { part: ChatPart; pack: Pack; mar
           .join("")}
         links={pieces
           .flatMap((piece) =>
-            piece.type === "image" ? piece.path : piece.type === "model" ? piece.modelId : [],
+            piece.type === "text" ? [] : piece.type === "model" ? piece.modelId : piece.path,
           )
           .join("\n")}
         artifact={(index, href) => {

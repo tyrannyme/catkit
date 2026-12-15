@@ -18,7 +18,8 @@ operation → Renderer (src/engine/renderer.ts)
 | `src/headless/browser.ts`           | Launch flags for each platform, the sandbox, a temporary profile, start and stop.                  |
 | `src/headless/cdp.ts`               | The DevTools protocol over a pipe, so no debugging port is open.                                   |
 | `src/headless/renderer.ts`          | Serves the page and the packs on a secret loopback address, proves what draws and runs commands.   |
-| `src/shared/headless-page.ts`       | The commands the page takes: `playground`, `turnaround`, `showcase` and `effects`.                          |
+| `src/shared/headless-page.ts`       | The commands the page takes: `playground`, `turnaround`, `showcase`, `film` and `effects`.         |
+| `src/renderer/viewport-film.ts`     | A shot's film: where everything is at a time, the seam of its loop, and its frames.                |
 | `src/renderer/headless.tsx`         | The page.                                                                                          |
 | `src/renderer/viewport-host.ts`     | How a viewport reads packs: the preload bridge in the studio, HTTP on this page.                   |
 | `src/renderer/playground-runner.ts` | Runs one playground request in a viewport, for both.                                               |
@@ -26,6 +27,9 @@ operation → Renderer (src/engine/renderer.ts)
 
 `pnpm build:cli` builds the page into `cli/page/`, which ships with the command. A checkout that
 runs its sources needs `pnpm build:page` first, and again after a change to the viewport.
+
+A film is always drawn here, since it would hold an open studio's window for its whole length. The page reports each frame, and a command is given up after two minutes without an answer
+or a new frame.
 
 ## The browser's life
 
@@ -65,6 +69,9 @@ shadows, without bounced light. On four processor cores a capture of 400 objects
 Copy a WebGPU canvas with `toDataURL` or `toBlob` (`canvasSnapshot` and `canvasFrame`). Full
 Chrome without a window composites in software, and there `drawImage` and
 `createImageBitmap` see the canvas as empty, without an error.
+
+A film reads each frame back from the GPU instead (`frameReader`), since a PNG of every frame would
+take a second each.
 
 Three refreshes ambient occlusion, shadows and bloom once per display frame. Anything that
 draws several frames between two of those calls `beginFrame` before each.

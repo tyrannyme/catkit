@@ -28,6 +28,58 @@ Choosing a backdrop or lighting preset clears the corresponding overrides.
 Presets are starting points: the saved capture is the evidence for composition,
 color, depth and atmosphere.
 
+## Shots and the pack's world
+
+A shot is a named camera of a scene with the size of its picture, for a view worth coming back to:
+the one a store page shows, or the one the game has. The camera menu at the bottom right of the
+viewport lists the scene's shots. **Save view as shot…** saves the view as it is, and each shot can be
+looked through, moved to the current view or removed. Agents save them with `set_playground_camera`
+`shot`, which leaves the scene's own camera and your view alone, and take their picture with
+`capture_playground` `shot`. Shots are drawn without the editing grid and without depth of field,
+whose distance is set for the scene's own camera. A release's scene JSON lists them.
+
+One shot can be the pack's world (**Use as the pack's world**, or `worldAt` in the same call). Every
+build by the agent is then drawn twice: on the grey stage, and in that scene through that camera at
+exactly its size, with the model's width and height in pixels. A model that looks fine close up can
+vanish at night or at 30 pixels, and this is where it shows. If the scene holds copies of the model,
+the largest in the picture is measured; if not, one stands at the world's point for the picture and
+is never saved. Notes say when the model is under 16 pixels, cut off by the edge or out of the shot.
+They fail nothing.
+
+The second picture is drawn while Blender renders the first, so it rarely adds to a build's time. The
+first one after the engine starts has to load the scene and takes a few seconds. If it can't be drawn
+the build is saved all the same and `worldError` says why. `update_pack { world }` picks another shot
+or, with `null`, none. Removing the shot does the same.
+
+## Filming a shot
+
+A shot can have a film: up to 30 seconds in which the camera and the objects you name move, saved as
+WebM or GIF at up to 1920 × 1080 for a store page or a post. The motion belongs to the shot, so the
+scene itself stays still. Agents describe it with `set_playground_camera` `shot.film`:
+
+- The camera circles its target with `orbit`, in degrees, or moves through `cameraKeys`.
+- An entry of `objects` plays one of a model's clips, moves one object along a `path`, or both.
+  `turn` points its front along the path, and `closed` joins the path's ends. Pieces attached to what
+  moves follow their spot.
+- `loop` makes the end run into the start. Clips then play a little faster or slower so that whole
+  cycles fit, and a note names a better length when that is more than a tenth. An orbit that isn't a
+  whole turn swings out and back. The last half second of any particles fades into the half second
+  before the start.
+
+Agents can't watch video, so they get eight frames on one sheet. They also get `seam`: the share of
+pixels that change where a loop starts again, and what jumps, such as a path that stays open. An edge
+that only shimmers by a pixel doesn't count, nor does an object that jumps out of sight.
+
+`capture_playground` with the shot and `format: "webm"` or `"gif"` films it into the pack's `films/`
+folder, always out of sight, and a conversation's link to the file shows it in its folder. A GIF has at
+most 20 frames a second and 255 colours, and is several times larger than a WebM: film it at half the
+size. In the camera menu the shot shows its seconds, and **Play its film** plays it in the viewport on
+the timeline that clips have. **Export WebM** there saves it where you choose, and turning the
+camera pauses it so you can look around.
+
+On a GPU a 4-second film at 1280 × 720 takes about 3 seconds, and about 4 in a scene of 500 objects.
+Without one, each frame takes seconds.
+
 ## Annotating a view
 
 **Annotate** freezes the Playground or Model view so you can mark what to change:

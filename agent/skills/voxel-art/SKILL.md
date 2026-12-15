@@ -96,7 +96,8 @@ Without `color`, the mesh's plain material colour is used.
 
 ## Judging the result
 
-Review the front and three-quarter views at the size the game shows them.
+Review the front and three-quarter views at the size the game shows them; with the game's camera
+saved as the pack's world, every build comes with that picture.
 Check: the silhouette reads in the thumbnail; no part uses another voxel size;
 shading ramps light from above consistently across the pack; symmetric
 subjects are symmetric; no single stray voxels; nothing floats (voxels touching

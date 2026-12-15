@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { toolOutput } from "eve/tools";
+import { filmView } from "../agent/lib/playground.ts";
 import { defineTool, maxToolResultChars, modelOutputChars } from "../agent/lib/define-tool.ts";
 import arrangePlayground, { arrangementSchema } from "../agent/tools/arrange_playground.ts";
 import { inspectionReport } from "../agent/tools/blender_inspect_model.ts";
@@ -121,6 +122,7 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
       blenderTurn: () => assert.fail(),
       playground: () => assert.fail(),
       providerTask: () => assert.fail(),
+      film: () => assert.fail(),
       effects: async ({ table }: PreviewRequest) => {
         assert.equal(Object.keys(table.effects).length, 1);
         assert.equal(Object.keys(table.kinds).length, 1);
@@ -196,6 +198,28 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
     groups: Array.from({ length: 150 }, (_, index) => ({
       id: `group-${index}`,
       name: `Group ${index}`,
+    })),
+    // Every shot with the longest name one can be given and a film of 60 camera keys.
+    shots: Array.from({ length: 200 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      name: `Shot ${index} ${"along the market street ".repeat(4)}`.slice(0, 80),
+      width: 1920,
+      height: 1080,
+      camera: {
+        position: [12.3456, 4.5678, 20.1234] as [number, number, number],
+        target: [1.2345, 0.6789, -3.4567] as [number, number, number],
+        projection: "perspective" as const,
+        fov: 50,
+      },
+      film: {
+        seconds: 30,
+        fps: 30 as const,
+        cameraKeys: Array.from({ length: 60 }, (_, key) => ({
+          at: key / 2,
+          position: [key, 4.5678, 20.1234] as [number, number, number],
+          target: [1.2345, 0.6789, -3.4567] as [number, number, number],
+        })),
+      },
     })),
   });
 
@@ -330,6 +354,19 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
         images: [`${name}.png`],
       })),
       warnings: [],
+    }),
+  ).length;
+  // A film of 200 objects, each with a note about its clip.
+  sizes["capture_playground film"] = JSON.stringify(
+    filmView({
+      seconds: 30,
+      fps: 60,
+      frames: 1800,
+      width: 1920,
+      height: 1080,
+      seam: { changed: 0.9123, cause: Array(3).fill(full).join("; ") },
+      notes: Array(200).fill(full),
+      sheet: png.toString("base64"),
     }),
   ).length;
   t.diagnostic(JSON.stringify(sizes));

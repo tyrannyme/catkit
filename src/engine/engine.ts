@@ -358,6 +358,14 @@ export function createEngine(options: EngineOptions) {
           return drawn;
         }),
       charge,
+      film: (request, extra) =>
+        scheduler.use("renderer", during(extra), async () => {
+          const film = await renderer.film(request, extra ?? signal, (done, total) =>
+            progress(done, total, renderer.plain ? "frames, slowly without a GPU" : "frames"),
+          );
+          plain ||= renderer.plain;
+          return film;
+        }),
       providerTask: (id) => job?.providerTask(id),
       progress,
       roles: conversation?.roles ?? rolesFor(services.settings(), "agent"),

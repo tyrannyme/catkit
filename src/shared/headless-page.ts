@@ -1,4 +1,5 @@
 import type { PlaygroundInput } from "./playground-agent.ts";
+import type { FilmRequest, FilmResult } from "./scene-shots.ts";
 
 /** What the headless renderer's page draws with, as it proved by drawing. */
 export interface Drawing {
@@ -8,12 +9,13 @@ export interface Drawing {
   software: boolean;
 }
 
-/** The page's commands with their arguments; those that return nothing upload a file instead. */
+/** The page's commands with their arguments. Files are uploaded: a film's, and what returns nothing. */
 export interface PageCommands {
   effects(request: import("./effects.ts").PreviewRequest): import("./effects.ts").PreviewResult;
   playground(input: PlaygroundInput): unknown;
   turnaround(packId: string, modelId: string, revisionId: string): void;
   showcase(packId: string, sceneId: string): void;
+  film(request: FilmRequest): FilmResult;
 }
 
 export type PageReply = { ok: true; result?: unknown } | { ok: false; error: string };

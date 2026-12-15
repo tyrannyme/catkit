@@ -16,7 +16,7 @@ VOX/       voxel pieces' MagicaVoxel source, for editing in MagicaVoxel
 Previews/  each version's turnaround sheet
 Textures/  every distinct base colour texture in the GLBs: the palette atlases
            (left out when the pieces use flat material colours)
-Scenes/    the showcase scene as one GLB, a picture of it, and its camera and lighting as JSON
+Scenes/    the showcase scene as one GLB, a picture of it, and its camera, saved shots and lighting as JSON
 effects/   particle tables, one Godot script and a scene for each effect, when present
 LICENSE.txt, README.txt, manifest.json
 ```

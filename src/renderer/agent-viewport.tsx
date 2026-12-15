@@ -3,6 +3,7 @@ import type { Pack } from "@shared/pack.ts";
 import { StudioViewport, type ViewportHandle } from "@/viewport.tsx";
 import {
   registerOffscreenPlayground,
+  runFilmRequest,
   runPlaygroundRequest,
   type GroundedStep,
 } from "./playground-runner.ts";
@@ -36,24 +37,34 @@ export function AgentViewport({
   grounded.current = onGrounded;
   useEffect(() => {
     let idle: ReturnType<typeof setTimeout> | undefined;
-    const unregister = registerOffscreenPlayground(async (request, signal) => {
+    const showScene = (pack: Pack, sceneId: string) =>
+      setView({ pack, mode: "playground", sceneId });
+    const using = async <T,>(work: Promise<T>): Promise<T> => {
       clearTimeout(idle);
       try {
-        return await runPlaygroundRequest(
-          request,
-          signal,
-          viewport,
-          (pack, sceneId) => setView({ pack, mode: "playground", sceneId }),
-          (pack, modelId) => setView({ pack, mode: "model", modelId }),
-          undefined,
-          grounded.current,
-          timeoutMs,
-        );
+        return await work;
       } finally {
         clearTimeout(idle);
         idle = setTimeout(() => setView(null), idleMs);
       }
-    });
+    };
+    const unregister = registerOffscreenPlayground(
+      (request, signal) =>
+        using(
+          runPlaygroundRequest(
+            request,
+            signal,
+            viewport,
+            showScene,
+            (pack, modelId) => setView({ pack, mode: "model", modelId }),
+            undefined,
+            grounded.current,
+            timeoutMs,
+          ),
+        ),
+      (request, signal, onFrame) =>
+        using(runFilmRequest(request, signal, onFrame, viewport, showScene)),
+    );
     return () => {
       clearTimeout(idle);
       unregister();

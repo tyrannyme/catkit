@@ -1,4 +1,9 @@
-import { attachmentSchema, shotsSchema } from "../../src/shared/scene-shots.ts";
+import {
+  attachmentSchema,
+  shotsSchema,
+  type FilmRequest,
+  type FilmResult,
+} from "../../src/shared/scene-shots.ts";
 import { sceneLightsSchema } from "../../src/shared/scene-lights.ts";
 import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
 import { sceneEffectSchema } from "../../src/shared/effects.ts";
@@ -19,6 +24,8 @@ import {
   type PlaygroundCapture,
   type PlaygroundCommand,
   type PlaygroundInput,
+  type PlaygroundShot,
+  type PlaygroundShotCommand,
 } from "../../src/shared/playground-agent.ts";
 import { currentInvocation } from "../../src/engine/context.ts";
 import { currentThreadId } from "./pack-access.ts";
@@ -225,6 +232,63 @@ export async function callPlayground(
     throw new Error("The playground capture does not match the requested dimensions.");
   validatePng(result.base64, result.width, result.height);
   return result as PlaygroundCapture;
+}
+
+const shotResult = inspection
+  .pick({ packId: true, sceneId: true, camera: true, width: true, height: true })
+  .extend({
+    subject: z
+      .object({
+        copies: z.number().int().nonnegative(),
+        onScreen: z
+          .object({
+            width: z.number().int().positive(),
+            height: z.number().int().positive(),
+            center: z.tuple([z.number().int(), z.number().int()]),
+            cut: z.boolean(),
+          })
+          .optional(),
+      })
+      .optional(),
+    base64: z.string().min(1),
+  });
+
+/** Draws a scene through a camera of its own, out of sight and at an exact size. */
+export async function callShot(
+  packId: string,
+  sceneId: string,
+  shot: Omit<PlaygroundShotCommand, "type">,
+  signal?: AbortSignal,
+): Promise<PlaygroundShot> {
+  const parsed = shotResult.safeParse(
+    await post({ packId, sceneId, command: { type: "shot", ...shot } }, signal),
+  );
+  if (!parsed.success) throw new Error("The renderer returned an invalid picture. Try again.");
+  const result = parsed.data;
+  if (result.packId !== packId || result.sceneId !== sceneId)
+    throw new Error("The renderer drew a different pack or scene. Try again.");
+  if (result.width !== shot.width || result.height !== shot.height)
+    throw new Error("The picture is not the size asked for. Try again.");
+  validatePng(result.base64, result.width, result.height);
+  return result as PlaygroundShot;
+}
+
+/** Films a shot of a saved scene. The shot itself needn't be saved. */
+export async function callFilm(request: FilmRequest, signal?: AbortSignal) {
+  const invocation = currentInvocation();
+  if (!invocation) throw new Error("Films are made in CatKit's engine.");
+  return invocation.film(request, signal);
+}
+
+/** What a film tells the model beside its sheet of frames. */
+export function filmView({ sheet: _sheet, notes, ...film }: FilmResult) {
+  return {
+    ...film,
+    ...(notes.length && {
+      notes: notes.slice(0, 5),
+      ...(notes.length > 5 && { notesOmitted: notes.length - 5 }),
+    }),
+  };
 }
 
 const clipPlayback = z.object({

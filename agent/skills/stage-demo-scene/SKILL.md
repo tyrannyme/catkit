@@ -1,6 +1,6 @@
 ---
 name: stage-demo-scene
-description: Arrange CatKit models, compose the playground camera, and save reviewed captures from the actual Three.js renderer. Use for asset lineups, product shots, scene presentation, and screenshots. For a landscape with atmospheric effects, also load scene-environment.
+description: Arrange CatKit models, compose the playground camera, and save reviewed captures from the actual Three.js renderer. Use for asset lineups, product shots, scene presentation, screenshots, and clips or GIFs of a scene. For a landscape with atmospheric effects, also load scene-environment.
 ---
 
 # Stage a demo scene
@@ -155,6 +155,23 @@ distracting tangencies, unwanted occlusion, floating objects and useful negative
 space. Name the largest visible defect, change the one or two controls that
 address it, then inspect fresh pixels. A successful mutation or bounds report
 does not establish a successful composition.
+
+A view to come back to is a shot: `set_playground_camera` with `shot: { name, width, height }`
+saves the camera and its picture size under a name, and leaves the scene's own camera alone. Save
+one for each picture a store page needs, or for the game's own camera and resolution, and retake
+it with `capture_playground` `shot` whenever the scene or its models change. With `shot.worldAt`
+the shot also becomes the pack's world, in which every build is then shown.
+
+## Film a shot
+
+For a clip, video or GIF give the shot a `film`: what moves lives there, so leave the scene and its
+own camera alone. Move the camera with `orbit` or `cameraKeys`, and objects with a clip or a `path`.
+The eight frames that come back are the film: check in them that the subject fills a good part of
+every frame, stays inside it and faces the way it moves. For `loop: true` everything must end as it
+started: a path that is `closed`, or that begins and ends out of the picture, whole turns of
+`orbit`. `seam.cause` names what jumps. Fix that and set the film again, then save it once with
+`capture_playground` `shot` and `format`, and link the file by its `film.path`. Film a GIF at
+half the size of a WebM.
 
 ## Save and inspect the deliverable
 

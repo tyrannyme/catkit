@@ -39,7 +39,9 @@ Capture picks the resolution, and a saved capture's toast has **Show**, which op
 the Captures tab. The axis gizmo under them looks down an axis when one of its ends
 is clicked. The camera menu at the bottom right switches perspective and
 orthographic, picks the front, right or top view (Ctrl+click for the opposite side)
-and frames the selection or everything. Selecting an object in a scene shows its
+and frames the selection or everything. It also lists the scene's
+[shots](scenes-and-playground.md#shots-and-the-packs-world) and saves the view as one; a shot with a
+[film](scenes-and-playground.md#filming-a-shot) plays it. Selecting an object in a scene shows its
 task bar over the viewport: **Open model**, duplicate, hide, group or ungroup,
 frame, **Ask agent** (mentions the model in the composer without sending) and, in
 its menu, focus the camera or remove it from the scene. With several objects

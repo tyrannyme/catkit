@@ -211,6 +211,7 @@ test("from an empty library to a release and a backup", { skip }, async (t) => {
         return encodePng(new Uint8Array(64 * 64 * 4).fill(120), { width: 64, height: 64 });
       },
       close: async () => void (closed += 1),
+      film: async () => assert.fail("A release takes no films"),
       showcase: async () => fs.readFileSync(new URL("../../fixtures/lantern.glb", import.meta.url)),
     },
   });

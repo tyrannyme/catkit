@@ -98,6 +98,16 @@ function stage(packId: string, modelId: string) {
   setScene(packId, {
     ...scene,
     name: "Market Square",
+    shots: [
+      {
+        id: "gate",
+        name: "Gate",
+        width: 640,
+        height: 360,
+        camera: { position: [0, 2, 6], target: [0, 1, 0], projection: "perspective", fov: 50 },
+        film: { seconds: 4, fps: 30 },
+      },
+    ],
     objects: [{ id: "cart-1", modelId, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }],
   });
 }
@@ -282,6 +292,14 @@ test("builds the store ZIP with every format, previews, the atlas and metadata",
   assert.equal(settings.format, "catkit-showcase-scene");
   assert.equal(settings.glb, "Scenes/market-square.glb");
   assert.equal(Math.hypot(...settings.sun.direction).toFixed(6), "1.000000");
+  assert.deepEqual(settings.shots, [
+    {
+      name: "Gate",
+      width: 640,
+      height: 360,
+      camera: { position: [0, 2, 6], target: [0, 1, 0], projection: "perspective", fov: 50 },
+    },
+  ]);
   const atlas = manifest.files.find((file: { kind: string }) => file.kind === "atlas");
   assert.deepEqual(atlas.extractedFrom, ["GLB/market-cart.glb", "GLB/Props/street-lantern.glb"]);
   const cart = manifest.files.find((file: { path: string }) => file.path === "GLB/market-cart.glb");
