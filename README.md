@@ -15,7 +15,7 @@ Keep models, palettes, references and notes in one pack. You or your agent can b
 
 ## Try it with the cats
 
-1. Run the [Windows installer](https://github.com/tyrannyme/catkit/releases/latest/download/CatKit-Setup.exe) or download the [Linux AppImage](https://github.com/tyrannyme/catkit/releases/latest/download/CatKit-x86_64.AppImage), make it executable and open it. Both support updates. The Windows installer is unsigned, so Windows may warn you. ZIP installs need manual updates. To check where a download came from, run `gh attestation verify <file> --repo tyrannyme/catkit`.
+1. Run the [Windows installer](https://github.com/tyrannyme/catkit/releases/latest/download/CatKit-Setup.exe) or download the [Linux AppImage](https://github.com/tyrannyme/catkit/releases/latest/download/CatKit-x86_64.AppImage), make it executable and open it. Both support updates. The Windows installer is unsigned, so Windows may warn you. ZIP installs need manual updates.
 2. [Download Stackable cats](https://catkit.tyranny.me/stackable-cats.catkit.zip). In CatKit, choose **Pack → Restore from backup…** and open the ZIP as it is.
 3. Drag a second Pop from the tray into the scene. Select the copy, open the panel on the left with **[** if it’s closed, and change **Rose** to another colour. The original stays pink. Use **Capture** to save the picture.
 
