@@ -112,7 +112,7 @@ test("scene batches duplicate original transforms and apply all changes together
   assert.notEqual(saved.objects[1]!.id, object.id);
 });
 
-test("scene batches tell the model only the new objects and the scene size", async () => {
+test("scene batches report fit, the new objects and the scene size", async () => {
   const { pack, model } = fixture();
   const result = await arrange.execute!(
     { packId: pack.id, additions: [{ modelId: model.id, position: [-2, 0, 0] }] },
@@ -123,6 +123,7 @@ test("scene batches tell the model only the new objects and the scene size", asy
   assert.equal(output.type, "json");
   assert.deepEqual(output.value, {
     sceneId: result.scene.id,
+    fit: { count: 0, issues: [] },
     objectCount: 2,
     createdObjectIds: result.createdObjectIds,
     createdObjects: [

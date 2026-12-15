@@ -1,3 +1,4 @@
+import { writeGlb } from "../src/shared/glb.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -176,6 +177,48 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
   sizes["arrange_playground duplicate"] = await arrange({
     duplicates: [{ objectId: getPack(pack.id).scenes[0]!.objects[0]!.id }],
   });
+  const post = models[1]!;
+  addRevision(
+    pack.id,
+    post.id,
+    Buffer.from(
+      writeGlb({
+        nodes: [
+          {
+            name: "socket_end_L",
+            translation: [-1, 0, 0],
+            rotation: [0, -Math.SQRT1_2, 0, Math.SQRT1_2],
+          },
+          {
+            name: "socket_end_R",
+            translation: [1, 0, 0],
+            rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+          },
+          { name: "socket_light", translation: [0, 1, 0] },
+        ],
+      }),
+    ),
+    "sample",
+    "With mounts",
+  );
+  const started = performance.now();
+  sizes["arrange_playground chain and mounts"] = await arrange({
+    arrays: [
+      {
+        shape: "chain",
+        position: [0, 0, 0],
+        count: 99,
+        run: [{ modelId: post.id, count: 5 }],
+        spot: "socket_end_R",
+        with: "socket_end_L",
+      },
+      { shape: "spots", onto: post.id, spot: "socket_light*", modelId: revised.id },
+    ],
+  });
+  t.diagnostic(
+    `Chain and mounts in ${getPack(pack.id).scenes[0]!.objects.length} objects: ${Math.round(performance.now() - started)} ms`,
+  );
+  sizes["arrange_playground reseat"] = await arrange({ reseat: true });
   // A plain view's report beside its image, on a model of 315 meshes; Blender isn't
   // needed to shape it.
   const meshes = Array.from({ length: 315 }, (_, index) => ({

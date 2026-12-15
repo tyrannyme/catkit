@@ -401,3 +401,14 @@ The check refuses to run unless `godot --version` prints exactly
 `4.7.2.stable.official.ed1daf0bf`. `CATKIT_GODOT` overrides the executable. Godot
 runs with a temporary project and temporary user data, so it never touches your
 Godot settings.
+
+## Reusing placed pieces
+
+The manifest gives each piece's named spots in model space. The showcase JSON also
+lists visible instances of shipped pieces under `objects`. Each has an `id`, a
+ZIP-relative `glb` path, world `position` in Y-up metres, XYZW quaternion
+`rotation` and uniform `scale`. An optional `attached` names the parent instance
+by `to`, the parent's `spot` and the child's mating spot `with` if used.
+The transforms already place the pieces, so apply them once. Hidden and scene-support
+objects have no entry. A link to an omitted object is left out. Fit warnings on
+the showcase scene appear in the release check.

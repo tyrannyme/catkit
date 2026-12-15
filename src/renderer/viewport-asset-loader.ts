@@ -1,4 +1,5 @@
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { documentSpots, type Spot } from "../shared/glb-spots.ts";
 import { registerInstanceMaterial } from "./viewport-asset-instancing.ts";
 import * as THREE from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -269,6 +270,7 @@ export function createViewportAssetLoader(
   const disposeTemplate = (root: THREE.Object3D) => disposeAssetRoot(root, textures.release);
   let destroyed = false;
 
+  const mounts = new WeakMap<THREE.Group, Spot[]>();
   async function parseAsset(packId: string, path: string): Promise<GLTF> {
     const bytes = await read(packId, path);
     const gltf = await parse(bytes.slice().buffer);
@@ -278,10 +280,12 @@ export function createViewportAssetLoader(
         for (const [, texture] of materialTextures(material))
           texture.anisotropy = textureAnisotropy;
     });
+    if (gltf.parser?.json) mounts.set(gltf.scene, documentSpots(gltf.parser.json).spots);
     return gltf;
   }
 
   const loader = {
+    spots: (root: THREE.Group) => mounts.get(root) ?? [],
     async load(packId: string, path: string): Promise<THREE.Group> {
       if (destroyed) throw new Error("The viewport has been disposed.");
       const key = `${packId}:${path}`;
@@ -333,6 +337,7 @@ export function createViewportAssetLoader(
         return gltf.scene;
       }
       const clone = cloneStatic(template);
+      mounts.set(clone, mounts.get(template) ?? []);
       copies.set(clone, key);
       users.set(key, (users.get(key) ?? 0) + 1);
       idle.delete(key);

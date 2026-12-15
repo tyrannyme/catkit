@@ -1,3 +1,4 @@
+import { attachmentSchema, shotsSchema } from "../../src/shared/scene-shots.ts";
 import { sceneLightsSchema } from "../../src/shared/scene-lights.ts";
 import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
 import { sceneParticlesSchema } from "../../src/shared/scene-particles.ts";
@@ -40,9 +41,11 @@ const inspection = z.object({
         scale: z.number().positive(),
         hidden: z.boolean().optional(),
         colors: instanceColorsSchema.optional(),
+        attached: attachmentSchema.optional(),
         groupId: z.string().optional(),
       }),
     ),
+    shots: shotsSchema.optional(),
     groups: sceneGroupsSchema.optional(),
     background: z.enum(["cream", "sky", "slate"]),
     ground: z.enum(["plain", "grid"]),

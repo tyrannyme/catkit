@@ -1,3 +1,4 @@
+import { carryPieces } from "../shared/scene-fit.ts";
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { selectedRevision, type Pack, type PlaygroundScene } from "../shared/pack.ts";
@@ -72,7 +73,8 @@ export function groundSceneFromInspection(
   inspection: PlaygroundInspection,
   objectIds?: string[],
 ): PlaygroundScene {
-  const ids = objectIds ?? inspection.scene.objects.map((object) => object.id);
+  const ids =
+    objectIds ?? inspection.scene.objects.filter((o) => !o.attached).map((object) => object.id);
   if (ids.length === 0) throw new Error("There are no scene objects to ground.");
   if (new Set(ids).size !== ids.length) throw new Error("Ground object IDs must be unique.");
   const objects = new Map(inspection.objects.map((object) => [object.id, object]));
@@ -87,7 +89,7 @@ export function groundSceneFromInspection(
     if (!Number.isFinite(y)) throw new Error(`Could not ground scene object ${id}.`);
     item.position = [item.position[0], y, item.position[2]];
   }
-  return scene;
+  return carryPieces(inspection.scene, scene);
 }
 
 /** Operates on the same loaded objects and renderer the human sees. */

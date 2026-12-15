@@ -1,4 +1,5 @@
 import { restoreHelp } from "@shared/backup-help.ts";
+import type { Snap } from "../shared/scene-fit.ts";
 import {
   startTransition,
   useCallback,
@@ -1176,7 +1177,11 @@ function Studio({
     showModel();
   }
 
-  async function addToScene(modelId: string, position?: [number, number, number]): Promise<void> {
+  async function addToScene(
+    modelId: string,
+    position?: [number, number, number],
+    snap?: Snap,
+  ): Promise<void> {
     const target = pack?.models.find((model) => model.id === modelId);
     if (!target || !selectedRevision(target))
       throw new Error("This model needs a GLB before it can be placed.");
@@ -1196,6 +1201,7 @@ function Studio({
             ],
             rotation: [0, 0, 0],
             scale: 1,
+            ...snap,
           },
         ],
       }),
@@ -1541,12 +1547,12 @@ function Studio({
                   onUndo={() => void withError(undo)}
                   onRedo={() => void withError(redo)}
                   onDelete={removeSelection}
-                  onDropModel={(modelId, position) => {
+                  onDropModel={(modelId, position, snap) => {
                     const group = draggedModels.current;
                     void withError(() =>
                       group.length > 1 && group.includes(modelId)
                         ? addManyToScene(group, position)
-                        : addToScene(modelId, position),
+                        : addToScene(modelId, position, snap),
                     );
                   }}
                   onDropFile={(file) => void withError(() => handleFiles([file], mode === "model"))}

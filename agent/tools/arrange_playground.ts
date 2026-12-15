@@ -1,3 +1,6 @@
+import { carryPieces, occupied, seat } from "../../src/shared/scene-fit.ts";
+import { attachmentSchema } from "../../src/shared/scene-shots.ts";
+import { modelSpots, sceneFit } from "../../src/main/store.ts";
 import { sceneLightSchema, sceneLightsSchema } from "../../src/shared/scene-lights.ts";
 import { postprocessingSchema } from "../../src/shared/scene-postprocessing.ts";
 import { sceneParticlesSchema } from "../../src/shared/scene-particles.ts";
@@ -99,22 +102,33 @@ export const arrangementSchema = z
   .object({
     packId: uuid(),
     sceneId: uuid().optional(),
+    reseat: z.boolean().optional().describe("Move attached pieces back onto rebuilt spots."),
     additions: z
-      .array(z.object({ modelId: uuid(), ...transform, position: vector }))
+      .array(
+        z
+          .object({ modelId: uuid(), ...transform, attach: attachmentSchema.optional() })
+          .refine((a) => !!a.position !== !!a.attach, "Give a position or attach."),
+      )
       .min(1)
       .optional(),
     updates: z
       .array(
         z
-          .object({ objectId: uuid(), ...transform })
+          .object({
+            objectId: uuid(),
+            ...transform,
+            attach: attachmentSchema.nullable().optional(),
+          })
+          .refine((a) => !a.attach || !a.position, "Give a position or attach.")
           .refine(
             (update) =>
+              update.attach !== undefined ||
               update.position !== undefined ||
               update.rotation !== undefined ||
               update.scale !== undefined ||
               update.hidden !== undefined ||
               update.colors !== undefined,
-            "An object update must include a position, rotation, scale, visibility, or colors.",
+            "An object update needs a transform, attachment, visibility or colors.",
           ),
       )
       .min(1)
@@ -131,6 +145,23 @@ export const arrangementSchema = z
         z
           .object({
             ...arrayLayoutFields,
+            shape: z.enum(["row", "grid", "circle", "chain", "spots"]),
+            count: arrayLayoutFields.count
+              .optional()
+              .describe("Run repetitions for chain, otherwise total. Omit for spots."),
+            run: z
+              .array(
+                z.object({
+                  modelId: uuid(),
+                  count: z.number().int().positive().max(maxCreatedObjects),
+                }),
+              )
+              .min(1)
+              .max(maxCreatedObjects)
+              .optional(),
+            spot: z.string().min(1).optional(),
+            with: z.string().min(1).optional(),
+            onto: uuid().optional(),
             modelId: uuid().optional().describe("New objects of this model."),
             objectIds: z
               .array(uuid())
@@ -140,7 +171,9 @@ export const arrangementSchema = z
               .describe(
                 "Or copies of these objects as one set (a table with its chairs), which stay as the first of count.",
               ),
-            position: vector.optional().describe("modelId only, required: the centre."),
+            position: vector
+              .optional()
+              .describe("First origin for chain, centre for row/grid/circle. Omit for spots."),
             rotation: vector.optional().describe("modelId only."),
             scale: z.number().finite().positive().optional().describe("modelId only."),
             colors,
@@ -150,17 +183,41 @@ export const arrangementSchema = z
               .optional()
               .describe('A new group for the array, named, or true for "Barrel row".'),
           })
-          .superRefine(checkArrayLayout)
+          .superRefine((a, ctx) => {
+            if (a.shape === "spots") {
+              if (!a.modelId || !a.onto || !a.spot || a.objectIds || a.run || a.count !== undefined)
+                ctx.addIssue({
+                  code: "custom",
+                  message: "spots needs modelId, onto and spot, without count.",
+                });
+              return;
+            }
+            if (!a.count) ctx.addIssue({ code: "custom", message: "Give a count." });
+            if (a.shape === "chain") {
+              if (!a.run || !a.position || !a.spot || !a.with || a.modelId || a.objectIds)
+                ctx.addIssue({
+                  code: "custom",
+                  message: "chain needs run, position, spot and with.",
+                });
+              return;
+            }
+            checkArrayLayout({ ...a, shape: a.shape, count: a.count ?? 1 }, ctx);
+          })
           .refine(
-            (array) => (array.modelId === undefined) !== (array.objectIds === undefined),
+            (array) =>
+              array.shape === "chain" ||
+              (array.modelId === undefined) !== (array.objectIds === undefined),
             "An array needs exactly one of modelId (new objects) or objectIds (copies).",
           )
           .refine(
-            (array) => array.modelId === undefined || array.position !== undefined,
+            (array) =>
+              array.shape === "spots" ||
+              array.modelId === undefined ||
+              array.position !== undefined,
             "An array of new objects needs its centre position.",
           )
           .refine(
-            (array) => array.objectIds === undefined || array.count >= 2,
+            (array) => array.objectIds === undefined || (array.count ?? 0) >= 2,
             "count includes the source set, so copying needs count of at least 2.",
           ),
       )
@@ -168,7 +225,7 @@ export const arrangementSchema = z
       .max(50)
       .optional()
       .describe(
-        `Rows, grids or circles of one model instead of typed positions. World axes; spacing is between origins. After additions; at most ${maxCreatedObjects} new objects per call.`,
+        `chain repeats run count times joining spot to with. spots puts modelId on every free spot (trailing * matches a prefix) of model onto. Or rows, grids and circles. World axes; spacing is between origins. After additions; at most ${maxCreatedObjects} new objects per call.`,
       ),
     align: z
       .array(
@@ -298,7 +355,7 @@ export const arrangementSchema = z
 
 export default defineTool({
   description:
-    "Change a playground scene in one atomic batch: add models, arrays, transform, visibility and colour updates, duplicates, removals, groups, align, distribute and the environment. Y-up; rotations are XYZ Euler radians; scale multiplies the GLB's native size and positions place its origin, so ground objects from their bounds. colors recolours one copy by playground_context modelColors slot (a material, or a palette colour name): a hex or {color, shadow?, highlight?}, a palette entry's tones to match it. It merges; a null slot resets it, colors:null all. Show one model in several colours as copies with their own colors, never as model variants. Groups (scene.groups, objects' groupId) are named sets the user sees as one row in the Objects list; move, turn, scale or hide one with a groups entry. Changes are saved, not rendered: SEE them with playground_context. Omitted sceneId uses the first scene.",
+    "To fill every named mount across copies, use one spots array, no count or position. For individual mounts use attach {to: object ID, spot, with?} instead of position, or a spots array {shape: 'spots', modelId, onto: parent model ID, spot}. Change a playground scene in one atomic batch: add models, arrays, transform, visibility and colour updates, duplicates, removals, groups, align, distribute and the environment. Y-up; rotations are XYZ Euler radians; scale multiplies the GLB's native size and positions place its origin, so ground objects from their bounds. colors recolours one copy by playground_context modelColors slot (a material, or a palette colour name): a hex or {color, shadow?, highlight?}, a palette entry's tones to match it. It merges; a null slot resets it, colors:null all. Show one model in several colours as copies with their own colors, never as model variants. Groups (scene.groups, objects' groupId) are named sets the user sees as one row in the Objects list; move, turn, scale or hide one with a groups entry. Changes are saved, not rendered: SEE them with playground_context. Omitted sceneId uses the first scene.",
   inputSchema: arrangementSchema,
   execute(input) {
     writablePack(input.packId);
@@ -334,7 +391,7 @@ export default defineTool({
   // objects' IDs and the scene's size. Echoing the whole scene added up to 14K
   // tokens per call in large scenes, and every new object and group member grew it
   // past the result cap (1,000 grouped objects were 297K characters).
-  toModelOutput({ scene, createdObjectIds, hdriChanged, changedGroupIds, createdGroupIds }) {
+  toModelOutput({ scene, fit, createdObjectIds, hdriChanged, changedGroupIds, createdGroupIds }) {
     const environment = scene.environment;
     const created = new Set(createdObjectIds);
     const changed = new Set(changedGroupIds);
@@ -344,6 +401,7 @@ export default defineTool({
         members.set(object.groupId, (members.get(object.groupId) ?? 0) + 1);
     return toolOutput.json({
       sceneId: scene.id,
+      fit,
       objectCount: scene.objects.length,
       ...(createdObjectIds.length
         ? {
@@ -396,7 +454,14 @@ function arrangeScene(
     (input.duplicates?.length ?? 0) +
     (input.arrays ?? []).reduce(
       (sum, array) =>
-        sum + (array.objectIds ? (array.count - 1) * array.objectIds.length : array.count),
+        sum +
+        (array.shape === "spots"
+          ? 0
+          : array.shape === "chain"
+            ? array.count! * array.run!.reduce((n, r) => n + r.count, 0)
+            : array.objectIds
+              ? (array.count! - 1) * array.objectIds.length
+              : array.count!),
       0,
     );
   if (creating > maxCreatedObjects)
@@ -406,6 +471,8 @@ function arrangeScene(
   return updateScene(input.packId, input.sceneId, (source, pack) => {
     if (!source) throw new Error("Playground scene not found in this pack.");
     let scene = structuredClone(source);
+    const spots = modelSpots(pack);
+    const joining = new Set<string>();
     const original = new Map(source.objects.map((object) => [object.id, object]));
     const touched = new Set<string>();
     if (input.clear && input.removals)
@@ -446,10 +513,13 @@ function arrangeScene(
     const removed = new Set(removals);
     scene.objects = scene.objects.filter((object) => !removed.has(object.id));
     for (const update of input.updates ?? []) {
-      applyTransform(
-        scene.objects.find((object) => object.id === update.objectId)!,
-        update,
-      );
+      const object = scene.objects.find((o) => o.id === update.objectId)!;
+      applyTransform(object, update);
+      if (update.attach) {
+        object.attached = update.attach;
+        joining.add(object.id);
+      }
+      if (update.attach === null) delete object.attached;
     }
     const createdObjectIds: string[] = [];
     // The same rule as duplicating in the Objects list.
@@ -458,11 +528,21 @@ function arrangeScene(
       (input.duplicates ?? []).map((duplicate) => duplicate.objectId),
     );
     if (copiedGroups.size) scene.groups = withCopies;
-    for (const duplicate of input.duplicates ?? []) {
+    const copies = (input.duplicates ?? []).map((duplicate) => ({
+      duplicate,
+      id: crypto.randomUUID(),
+    }));
+    const copyIds = new Map(copies.map(({ id, duplicate }) => [duplicate.objectId, id]));
+    for (const { duplicate, id } of copies) {
       const sourceObject = original.get(duplicate.objectId);
       if (!sourceObject) throw new Error(`Unknown scene object: ${duplicate.objectId}`);
       const copy = structuredClone(sourceObject);
-      copy.id = crypto.randomUUID();
+      copy.id = id;
+      if (copy.attached) {
+        const parent = copyIds.get(copy.attached.to);
+        if (parent) copy.attached.to = parent;
+        else delete copy.attached;
+      }
       const copiedGroup = copy.groupId && copiedGroups.get(copy.groupId);
       if (copiedGroup) copy.groupId = copiedGroup;
       applyTransform(copy, duplicate);
@@ -476,16 +556,75 @@ function arrangeScene(
       const object: SceneObject = {
         id: crypto.randomUUID(),
         modelId: addition.modelId,
-        position: addition.position,
+        position: addition.position ?? [0, 0, 0],
         rotation: [0, 0, 0],
         scale: 1,
       };
+      if (addition.attach) {
+        object.attached = addition.attach;
+        joining.add(object.id);
+      }
       applyTransform(object, addition);
       scene.objects.push(object);
       createdObjectIds.push(object.id);
     }
     const createdGroupIds: string[] = [];
+    // Spots depend on earlier arrays. Reserve space for every fixed-size array, even those still to come.
+    let remaining = maxCreatedObjects - creating;
+    const available = new Set(pack.models.filter((m) => selectedRevision(m)).map((m) => m.id));
     for (const array of input.arrays ?? []) {
+      if (array.shape === "chain" || array.shape === "spots") {
+        let previous: SceneObject | undefined;
+        const ids: string[] = [];
+        const add = (modelId: string, parent?: SceneObject, spot = array.spot!) => {
+          if (array.shape === "spots" && --remaining < 0)
+            throw new Error("One call adds at most 1,000 objects.");
+          if (!available.has(modelId)) throw new Error("No selected GLB for " + modelId);
+          let object: SceneObject = {
+            id: crypto.randomUUID(),
+            modelId,
+            position: array.position ?? [0, 0, 0],
+            rotation: array.rotation ?? [0, 0, 0],
+            scale: array.scale ?? 1,
+          };
+          applyTransform(object, { colors: array.colors });
+          if (parent) {
+            object = seat(
+              parent,
+              object,
+              { to: parent.id, spot, ...(array.with ? { with: array.with } : {}) },
+              spots,
+            );
+            joining.add(object.id);
+          }
+          scene.objects.push(object);
+          createdObjectIds.push(object.id);
+          ids.push(object.id);
+          previous = object;
+        };
+        if (array.shape === "chain") {
+          for (let i = 0; i < array.count!; i++)
+            for (const step of array.run!)
+              for (let j = 0; j < step.count; j++) add(step.modelId, previous);
+        } else {
+          const taken = occupied(scene.objects);
+          const pattern = array.spot!;
+          const matches = spots(array.onto!).filter((s) =>
+            pattern.endsWith("*") ? s.name.startsWith(pattern.slice(0, -1)) : s.name === pattern,
+          );
+          if (!matches.length) throw new Error("Missing spot " + pattern + " on " + array.onto);
+          for (const parent of scene.objects.filter((o) => o.modelId === array.onto))
+            for (const mount of matches)
+              if (!taken.has(parent.id + "/" + mount.name)) add(array.modelId!, parent, mount.name);
+        }
+        if (array.group && ids.length) {
+          const result = groupObjects(scene, ids, array.group === true ? array.shape : array.group);
+          scene = result.scene;
+          createdGroupIds.push(result.groupId);
+        }
+        continue;
+      }
+      const layout = { ...array, shape: array.shape, count: array.count! };
       const sources = (array.objectIds ?? []).map((id) => {
         const source = scene.objects.find((object) => object.id === id);
         if (!source) throw new Error(`Unknown scene object: ${id}`);
@@ -504,7 +643,7 @@ function arrangeScene(
         const result = arrayObjects(
           scene,
           sources.map((object) => object.id),
-          array,
+          layout,
           { jitter: array.jitter, group: groupName },
         );
         scene = result.scene;
@@ -523,7 +662,7 @@ function arrangeScene(
       };
       applyTransform(template, { ...array, hidden: undefined });
       const ids: string[] = [];
-      for (const transform of arrayTransforms(template, array, { jitter: array.jitter })) {
+      for (const transform of arrayTransforms(template, layout, { jitter: array.jitter })) {
         const object: SceneObject = {
           ...structuredClone(template),
           id: crypto.randomUUID(),
@@ -613,12 +752,13 @@ function arrangeScene(
       scene.camera = input.camera;
     }
     // A removal can leave a group empty; it goes with its last member.
-    scene = tidyGroups(scene);
+    scene = tidyGroups(carryPieces(source, scene, spots, input.reseat, joining));
     const created = new Set(createdObjectIds);
     return {
       scene,
       result: {
         scene,
+        fit: sceneFit(pack, scene, spots),
         createdObjectIds,
         hdriChanged: !!environment?.hdri,
         // Groups made or edited, the ones objects left for them, and those copies landed in.

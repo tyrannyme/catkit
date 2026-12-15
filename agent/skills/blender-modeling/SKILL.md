@@ -112,6 +112,12 @@ for a door hinged on its left edge, or `{"y": "max", "z": "any", "reason": "moun
 a wall"}` for a wall lamp. The checks and the pack check then hold the model to that
 point of its bounds; without it, the pack check fails anything off the bottom centre.
 
+For a mount or a snap joint use `catkit_spot("lamp", at=(0, 0, 2))`. This exports
+`socket_lamp` in the GLB. Names are unique lower-case words with optional numbers or
+side suffixes like `end_R`. Set `out=(1, 0, 0)` for a right end (default front, −Y).
+Use `part=arm` for a hinge, with local coordinates. Require the exported names in
+`acceptance.requiredParts`.
+
 For a modular kit, every piece shares one grid and one pivot, so pieces placed at whole
 cells meet without gaps. Pick the cell first, such as 2 m long and 3 m tall for walls,
 and declare it on every piece as `acceptance.grid`, with the shared corner as its pivot:

@@ -185,6 +185,7 @@ Skill: `ps1-style`.
 
 Skill: `character-animation`.
 
+- `catkit_spot(name, at, out=(0, -1, 0), part=None)`: A mount in Blender coordinates, local to its optional carrying part.
 - `catkit_add_clip(name, keys=None, loop=False, expressions=None)`: Add or replace a clip: keys is {part or bone: [(seconds, {"rotate", "move", "scale"}), ...]}, as differences from rest.
 - `catkit_remove_clip(name)`: Remove a clip.
 - `catkit_clips()`: The model's saved clips by name, with their keys and whether they loop.

@@ -87,6 +87,14 @@ func _measure(piece: Dictionary, error_log: ErrorLog) -> Dictionary:
 	# In the tree, so jointed parts follow their skeleton and clips can play.
 	get_root().add_child(root)
 	_pose(root)
+	for spot in piece.get("spots", []):
+		var mount := root.find_child(spot.name, true, false) as Node3D
+		var p: Array = spot.position
+		var q: Array = spot.rotation
+		if mount == null:
+			result.importErrors.append("Missing spot " + spot.name)
+		elif mount.global_position.distance_to(Vector3(p[0], p[1], p[2])) > 0.002 or mount.global_basis.get_rotation_quaternion().angle_to(Quaternion(q[0], q[1], q[2], q[3])) > deg_to_rad(0.5):
+			result.importErrors.append("Spot moved or turned: " + spot.name)
 	var stats := {"triangles": 0, "materials": {}, "points": PackedVector3Array()}
 	_walk(root, stats)
 	result.triangles = stats.triangles

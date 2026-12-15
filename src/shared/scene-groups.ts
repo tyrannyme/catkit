@@ -135,16 +135,22 @@ export function duplicateObjects(
   const chosen = new Set(ids);
   const sources = scene.objects.filter((object) => chosen.has(object.id));
   const { groups, copiedGroups } = copyGroups(scene, ids);
+  const newIds = new Map(sources.map((s) => [s.id, crypto.randomUUID()]));
   const copies = sources.map((source) => {
     const copy: SceneObject = {
       ...structuredClone(source),
-      id: crypto.randomUUID(),
+      id: newIds.get(source.id)!,
       position: [
         source.position[0] + offset[0],
         source.position[1] + offset[1],
         source.position[2] + offset[2],
       ],
     };
+    if (copy.attached) {
+      const parent = newIds.get(copy.attached.to);
+      if (parent) copy.attached.to = parent;
+      else delete copy.attached;
+    }
     const group = source.groupId && copiedGroups.get(source.groupId);
     if (group) copy.groupId = group;
     return copy;

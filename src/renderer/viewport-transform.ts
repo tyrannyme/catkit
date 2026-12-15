@@ -1,3 +1,4 @@
+import type { Snap } from "../shared/scene-fit.ts";
 import * as THREE from "three";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import type { SceneObject } from "@shared/pack.ts";
@@ -5,7 +6,10 @@ import { selectionCenter, transformObjects } from "../shared/scene-groups.ts";
 
 export type TransformMode = "translate" | "rotate" | "scale";
 export type ObjectTransform = Pick<SceneObject, "position" | "rotation" | "scale">;
-export type TransformChange = { id: string; transform: ObjectTransform };
+export type TransformChange = {
+  id: string;
+  transform: ObjectTransform & Pick<SceneObject, "attached">;
+};
 
 /** Snapped moves go in steps of this many metres. */
 export const moveSnap = 0.25;
@@ -29,6 +33,7 @@ export function createViewportTransform({
   canvas,
   world,
   onStart,
+  findSnap,
   onBusy,
   onCommit,
   onError,
@@ -36,6 +41,7 @@ export function createViewportTransform({
   camera: THREE.Camera;
   canvas: HTMLCanvasElement;
   world: THREE.Scene;
+  findSnap?(id: string, object: ObjectTransform): Snap | undefined;
   onStart(ids: string[]): void;
   onBusy(busy: boolean): void;
   onCommit(changes: TransformChange[]): Promise<void>;
@@ -61,6 +67,7 @@ export function createViewportTransform({
   let committing: THREE.Object3D[] = [];
   const targets = () =>
     controls.object === pivot ? members : controls.object ? [controls.object] : [];
+  let mount: Snap | undefined;
   let snapping = false;
   // TransformControls snaps an object's own position to the grid. The pivot sits at the
   // selection's centre, which is rarely on it, so a selection snaps its move instead.
@@ -82,6 +89,7 @@ export function createViewportTransform({
   };
   controls.addEventListener("mouseDown", () => {
     if (!controls.object) return;
+    mount = undefined;
     active = targets().map((root) => ({
       root,
       id: root.userData.instanceId as string,
@@ -96,6 +104,15 @@ export function createViewportTransform({
   controls.addEventListener("objectChange", () => {
     const root = controls.object;
     if (!root) return;
+    if (controls.mode === "translate" && active.length === 1) {
+      const first = active[0]!;
+      if (mount) root.rotation.set(...first.start.rotation);
+      mount = snapping && !cancelled ? findSnap?.(first.id, readTransform(root)) : undefined;
+      if (mount) {
+        root.position.fromArray(mount.position);
+        root.rotation.set(...mount.rotation);
+      }
+    }
     if (controls.mode === "scale") {
       // The pack format has one scale value. Every handle scales proportionally.
       const axis = controls.axis ?? "X";
@@ -141,7 +158,7 @@ export function createViewportTransform({
     onBusy(false);
     if (cancelled || !moved.length) return;
     const changes = moved.flatMap(({ root, id, start }) => {
-      const transform = readTransform(root);
+      const transform = { ...readTransform(root), ...mount };
       return JSON.stringify(start) === JSON.stringify(transform) ? [] : [{ id, transform }];
     });
     if (!changes.length) return;

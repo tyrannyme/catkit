@@ -170,3 +170,13 @@ limitation. Captures are associated with their scene. In the final reply, give
 each preview a natural Markdown link using the exact relative path returned by
 `capture_playground`, such as `[Forest hero](captures/example.png)`. Never claim
 the deliverable looks right from script success alone.
+
+## Fit pieces at named spots
+
+Read `modelSpots` in the `playground_context` result. In `arrange_playground`, give a new piece
+`attach: {to: objectId, spot: "socket_lamp"}` instead of position. Add `with` for
+the new piece's mating spot. For every copy, use one array
+`{shape:"spots", modelId:lampId, onto:postModelId, spot:"socket_lamp*"}`.
+A `chain` array repeats a `run` of modelId and count pairs, joining `spot` to
+`with` from the first position. Read `fit` for gaps and missing spots.
+Use `reseat:true` after rebuilding the mounts.

@@ -31,7 +31,8 @@ export const spec: ToolUseCase = {
     const wanted = row.map((prop) => uuid(prop.number)).sort();
     if (models.join() !== wanted.join() || first.arrays?.length)
       return [...problems, `added ${added.length} objects, not one of each prop`];
-    const positions = added.map((addition) => addition.position);
+    const positions = added.flatMap(({ position }) => (position ? [position] : []));
+    if (positions.length !== added.length) return [...problems, "expected explicit positions"];
     if (positions.some(([, y]) => Math.abs(y) > 0.05)) problems.push("not on the ground (y = 0)");
     // One horizontal axis runs along the row; the other stays put.
     const spread = (axis: number) =>

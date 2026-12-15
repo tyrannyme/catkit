@@ -1,3 +1,5 @@
+import type { SceneShot, PackFilm, PackWorld, SceneAttachment } from "./scene-shots.ts";
+export type { SceneShot, PackFilm, PackWorld, SceneAttachment } from "./scene-shots.ts";
 import type { ModelCollision } from "./collision.ts";
 import type { ErrorInfo } from "./errors.ts";
 import type { SceneLight } from "./scene-lights.ts";
@@ -169,6 +171,7 @@ export type ModelPatch = Partial<
 > & { triangleBudget?: number | null; collision?: ModelCollision | null };
 
 export interface SceneObject {
+  attached?: SceneAttachment;
   id: string;
   modelId: string;
   /** Missing on older scenes; objects are visible by default. */
@@ -189,6 +192,7 @@ export interface SceneGroup {
 }
 
 export interface PlaygroundScene {
+  shots?: SceneShot[];
   id: string;
   name: string;
   objects: SceneObject[];
@@ -220,6 +224,8 @@ export interface ChatEntry {
 }
 
 export interface Pack {
+  world?: PackWorld;
+  films?: PackFilm[];
   schemaVersion: 1;
   id: string;
   name: string;
@@ -274,6 +280,7 @@ export interface Pack {
 
 /** What an edit can change on a pack. A null budget goes back to the default. */
 export interface PackPatch {
+  world?: PackWorld | null;
   name?: string;
   styleNotes?: string;
   license?: string;

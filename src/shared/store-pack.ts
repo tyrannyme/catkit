@@ -1,3 +1,5 @@
+import { Euler, Quaternion } from "three";
+import type { SceneAttachment } from "./pack.ts";
 import { describeCollision, type GlbCollision } from "./collision.ts";
 import { describeClip, type GlbClip } from "./glb-clips.ts";
 import {
@@ -37,6 +39,7 @@ export interface StorePiece {
   source: ModelSource;
   provenance?: ModelProvenance;
   files: StoreFile[];
+  spots?: import("./glb-spots.ts").Spot[];
   /** Read from the GLB when the ZIP is built; animated pieces only. */
   clips?: GlbClip[];
   /** Read from the GLB when the ZIP is built; the morph targets of expressive pieces only. */
@@ -71,6 +74,14 @@ type Vector = [number, number, number];
  * coordinates: Y up, metres, the front of a piece faces +Z.
  */
 export interface ShowcaseSceneSettings {
+  objects?: Array<{
+    id: string;
+    glb: string;
+    position: Vector;
+    rotation: [number, number, number, number];
+    scale: number;
+    attached?: SceneAttachment;
+  }>;
   format: "catkit-showcase-scene";
   version: 1;
   name: string;
@@ -402,7 +413,10 @@ export function planStorePack(
     glbPath: `Scenes/${slug}.glb`,
     picturePath: `Scenes/${slug}.png`,
     settingsPath: `Scenes/${slug}.json`,
-    settings: showcaseSceneSettings(chosen, `Scenes/${slug}.glb`, hdri),
+    settings: {
+      ...showcaseSceneSettings(chosen, `Scenes/${slug}.glb`, hdri),
+      objects: releaseObjects(chosen, pieces),
+    },
     ...(entry ? { hdriSourcePath: entry.path } : {}),
   });
 }
@@ -623,4 +637,20 @@ export interface ReleaseCheck {
   godot: { checkedAt: string; failing: GodotFailure[]; changed: string[] } | null;
   /** Whether each History entry's ZIP is still where it was saved, in History order. */
   savedFiles: boolean[];
+}
+
+function releaseObjects(scene: PlaygroundScene, pieces: StorePiece[]) {
+  const files = new Map(
+    pieces.map((p) => [p.modelId, p.files.find((f) => f.kind === "glb")?.path]),
+  );
+  const objects = scene.objects.filter((o) => !o.hidden && files.has(o.modelId));
+  const ids = new Set(objects.map((o) => o.id));
+  return objects.map(({ id, modelId, position, rotation, scale, attached }) => ({
+    id,
+    glb: files.get(modelId)!,
+    position,
+    rotation: new Quaternion().setFromEuler(new Euler(...rotation)).toArray(),
+    scale,
+    ...(attached && ids.has(attached.to) ? { attached } : {}),
+  }));
 }

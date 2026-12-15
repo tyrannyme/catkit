@@ -573,8 +573,8 @@ export function checkPiece(
     if (result.lyingOnSide)
       warnings.push("Looks like it is lying on its side: a side is flatter than the base.");
   }
-  if (expected?.length) {
-    result.clips = checkClips(expected, measured, fbx, failures, warnings);
+  if (expected?.length || fbx) {
+    result.clips = checkClips(expected ?? [], measured, fbx, failures, warnings);
     result.importErrors = [
       ...result.importErrors,
       ...(measured.clips ?? []).flatMap((clip) =>

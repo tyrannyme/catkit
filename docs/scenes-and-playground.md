@@ -57,3 +57,18 @@ annotation also carries its camera so the agent can return to that viewpoint.
 - **Delete** removes the selected objects. **Ctrl Z / Ctrl Shift Z** undo/redo scene edits in the current session, including placement and inspector changes. The agent's edits are undo steps too, one per turn of the conversation, named after its tools (Edit ▸ _Undo Agent: arrange playground ×3_), so Ctrl Z after the agent changes a scene brings back the scene from before that turn; undoing one of them says so in a toast. Claude Code's tool calls are one step each. Renaming a scene is a step too. Each scene keeps its own history, so an edit to a scene you aren't looking at is still undoable when you open it. A new agent edit clears redo instead of being overwritten by it; one that lands while you drag leaves the dragged objects where you put them and becomes its own step before yours, and your release is made again on top of it if it saved first. Every undo checks the saved scene first, so it never overwrites a change it hasn't seen; a step the store refuses (a model or HDRI it used was removed) clears that side's history, undo or redo, keeps the other, and says why.
 
 Viewport shortcuts are scoped to the viewport so typing in chat and inspector fields stays independent. Model view supports navigation; scene gizmos are available in the playground. Captures omit selection boxes, gizmos, and placement previews.
+
+## Named spots
+
+Selecting a piece shows its spots as blue dots. With the magnet on or Ctrl held,
+drag its origin or a free spot within 30 cm of another piece's free spot to snap.
+The inspector names the mount. Move the parent to carry the assembly. Move a child
+alone to detach it. Copying a set keeps links inside the copy. Grounding the whole
+scene places the roots and carries their attached pieces.
+
+The [kit guide](../guide/kits.md#assemble-the-kit) shows how to join pieces and fill
+mounts in bulk. Objects keep their world transforms alongside the attachment, so a
+rebuild leaves the scene in place for inspection. The scene tools report missing
+spots and joints off by more than 2 mm or 0.5°. They also look for nearly facing
+open ends of the same kind within 25 cm, including a ring's final joint. The first
+12 findings and the total count come back. Use `reseat` to fit the assembly again.

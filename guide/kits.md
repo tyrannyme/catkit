@@ -135,3 +135,53 @@ placed(wall(), 0, 0, 1)
 - Then place the finished pieces in a scene with `arrange_playground`, whose `arrays` repeat a piece
   at the grid's spacing: that proves the pivots as well. Scenes are Y-up, so what was +Y in Blender
   is −Z there.
+
+## Named spots
+
+Give each joint or mount a spot in the model script. Positions use Blender metres.
+The default orientation matches the piece. Set `out` to the outward normal of a joint.
+
+```python
+catkit_spot("light", at=(0, 0, 2))
+catkit_spot("end_L", at=(-1, 0, 0), out=(-1, 0, 0))
+catkit_spot("end_R", at=(1, 0, 0), out=(1, 0, 0))
+```
+
+These export as Empty nodes named `socket_light`, `socket_end_L` and `socket_end_R`.
+Use unique lower-case words, underscores, numbers and optional side suffixes like
+`_L`, `_R` or `_FL`. Include the exported names in `acceptance.requiredParts`.
+For a hinge, pass `part=arm` (object or name) and give the position and direction in
+that part's local coordinates. Keep the scale at one. In the GLB, +Y is up and +Z points out.
+
+## Assemble the kit
+
+In a scene, supply `attach` instead of a position. For example, add a lamp with
+`{"modelId":"Lamp","attach":{"to":"<post object ID>","spot":"socket_light"}}`.
+The lamp origin and axes match the spot. With `"with":"socket_base"`, the two
+spots face each other with their ups aligned. Use the same `attach` in an update
+to change the mount, or `null` to detach. Moving just the lamp also detaches it.
+
+For a whole run, save these arrays as `run.json` and run
+`catkit scene arrange Yard --arrays @run.json --pack Garden`.
+
+```json
+[
+  {
+    "shape": "chain",
+    "position": [0, 0, 0],
+    "spot": "socket_end_R",
+    "with": "socket_end_L",
+    "count": 4,
+    "run": [
+      { "modelId": "Fence", "count": 3 },
+      { "modelId": "Corner", "count": 1 }
+    ]
+  },
+  { "shape": "spots", "modelId": "Lamp", "onto": "Fence", "spot": "socket_light*" }
+]
+```
+
+The first piece starts at the given position. The chain repeats the run four times,
+then the second array fills each free matching spot on every Fence. A trailing
+`*` matches a prefix. Read `fit` in the result or in `playground_context` to check
+the joins. After changing a model's spots, use `catkit scene arrange Yard --pack Garden --reseat`.

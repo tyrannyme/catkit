@@ -460,6 +460,8 @@ def described():
         if item.type not in {"EMPTY", "MESH", "ARMATURE"}:
             continue
         objects[item.name] = facts = {}
+        if item.type == "EMPTY" and item.name.startswith("socket_"):
+            facts["mount"] = item.matrix_world.copy()
         if item.type == "ARMATURE":
             facts["bones"] = sorted(bone.name for bone in item.data.bones)
         if item.type != "MESH":
@@ -506,6 +508,11 @@ def compare_fbx(path, before, clips):
         found = after["objects"].get(name)
         if found is None:
             wrong.append(f"{name} is missing")
+            continue
+        if "mount" in facts:
+            mount = found.get("mount")
+            if mount is None or not numpy.allclose(facts["mount"], mount, rtol=0, atol=0.0001):
+                wrong.append(f"{name} changed transform")
             continue
         wrong += [f"{name} has other {kind}: {found.get(kind)} instead of {value}"
                   for kind, value in facts.items() if found.get(kind) != value]
@@ -571,6 +578,11 @@ def main():
         left_out = ready_textures()
         shown = {item.name: shown_uvs(item) for item in bpy.context.view_layer.objects if item.type == "MESH"}
         left_out += use_first_uv_map()
+        # FBX changes the world axes but keeps Blender-local axes on empties.
+        # Make a socket's +Y up and +Z out in the importing engine too.
+        for item in scene.objects:
+            if item.type == "EMPTY" and item.name.startswith("socket_"):
+                item.matrix_basis = item.matrix_basis @ Matrix.Rotation(numpy.pi / 2, 4, "X")
         before = {**described(), "shown": shown}
         write_names_only()
 

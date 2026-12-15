@@ -238,3 +238,13 @@ matching a module's name counts), so it stays well inside the Blender server's 8
 command limit; a module imported by a name built at run time isn't sent.
 `pack_context` with `module` returns one module's whole text. Releases contain no
 scripts, so modules and the `catkit_*` helpers never ship.
+
+## Named spots
+
+[Kit spots](../guide/kits.md#named-spots) are Empty nodes. In jointed models they stay
+children of their part while its joint moves it. The model checks read the GLB at rest,
+flag repeated or malformed socket names, transformed parents outside a hinge, scale and
+mirroring, and note spots more than half a model span outside its bounds. The release
+manifest lists each piece's spots in model space, in metres and XYZW quaternions.
+The FBX exporter turns each Empty's local axes into the same frame. Check pack compares
+the imported GLB and FBX mounts in Godot within 2 mm and half a degree.

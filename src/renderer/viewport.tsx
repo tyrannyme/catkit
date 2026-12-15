@@ -1,3 +1,4 @@
+import { nearestSpot, type Snap } from "../shared/scene-fit.ts";
 import { createViewportLights } from "./viewport-lights.ts";
 import {
   type ReactNode,
@@ -144,7 +145,7 @@ interface Props {
   /** A click on an object or on empty space; `additive` when Ctrl or Shift was held. */
   onPick(objectId: string | null, additive: boolean): void;
   onTransform(changes: TransformChange[]): Promise<void>;
-  onDropModel(modelId: string, position: [number, number, number]): void;
+  onDropModel(modelId: string, position: [number, number, number], snap?: Snap): void;
   onDropFile(file: File): void;
   /**
    * An offscreen viewport for agents: one renderer serves every pack, frames are
@@ -225,7 +226,7 @@ interface Runtime {
   preview(modelId: string | null): void;
   movePreview(x: number, y: number, snap: boolean): boolean;
   hidePreview(): void;
-  placePreview(): Promise<[number, number, number] | null>;
+  placePreview(): Promise<{ position: [number, number, number] | null; snap: Snap | undefined }>;
 }
 
 function enableShadows(root: THREE.Object3D): void {
@@ -572,7 +573,22 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
       };
       const motionDuration = (spatial = true) => (reduceMotion.matches ? (spatial ? 0 : 120) : 220);
 
+      const mounts = (o: SceneObject) => {
+        const asset = placed.get(o.id);
+        return asset ? assetLoader.spots(asset.content) : [];
+      };
       const editor = createViewportTransform({
+        findSnap(id, moving) {
+          const asset = placed.get(id);
+          if (asset)
+            return nearestSpot(
+              requestedState.scene.objects,
+              mounts,
+              moving,
+              assetLoader.spots(asset.content),
+              id,
+            );
+        },
         camera,
         canvas: renderer.domElement,
         world,
@@ -755,7 +771,19 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         invalidate();
       };
 
+      const markers = new THREE.Group();
+      const updateMarkers: Array<() => void> = [];
+      const dot = new THREE.SphereGeometry(1, 12, 8);
+      const blue = new THREE.MeshBasicMaterial({
+        color: 0x32d6ff,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+      });
+      world.add(markers);
       const disposeSelectionHelpers = () => {
+        markers.clear();
+        updateMarkers.length = 0;
         for (const helper of selectionHelpers) {
           world.remove(helper);
           helper.geometry.dispose();
@@ -785,6 +813,23 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             const helper = new THREE.BoxHelper(asset.root, 0xdf7a4e);
             world.add(helper);
             selectionHelpers.push(helper);
+            for (const spot of assetLoader.spots(asset.content)) {
+              const marker = new THREE.Mesh(dot, blue);
+              marker.renderOrder = 1000;
+              updateMarkers.push(() => {
+                marker.position.fromArray(spot.position).applyMatrix4(asset.root.matrixWorld);
+                const height =
+                  camera instanceof THREE.OrthographicCamera
+                    ? (camera.top - camera.bottom) / camera.zoom
+                    : 2 *
+                      marker.position.distanceTo(camera.position) *
+                      Math.tan((camera.fov * Math.PI) / 360);
+                marker.scale.setScalar(
+                  (height * 5) / Math.max(1, renderer.domElement.clientHeight),
+                );
+              });
+              markers.add(marker);
+            }
           }
         invalidate();
       };
@@ -1241,6 +1286,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             publishClip();
           }
           for (const helper of selectionHelpers) helper.update();
+          for (const update of updateMarkers) update();
           controls.update();
           draw();
         },
@@ -1662,7 +1708,16 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             point = down.intersectObjects(surfaces, true)[0]?.point;
           }
           const valid = point && point.distanceTo(camera.position) < 200;
-          placement.move(valid ? [point.x, point.y, point.z] : null);
+          const mount =
+            valid && snapping && placement.root
+              ? nearestSpot(
+                  requestedState.scene.objects,
+                  mounts,
+                  { position: point.toArray(), rotation: [0, 0, 0], scale: 1 },
+                  assetLoader.spots(placement.root),
+                )
+              : undefined;
+          placement.move(valid ? [point.x, point.y, point.z] : null, mount);
           invalidate();
           return !!valid;
         },
@@ -1670,7 +1725,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           placement.move(null);
           invalidate();
         },
-        placePreview: () => placement.position(),
+        placePreview: async () => ({ snap: placement.snap, position: await placement.position() }),
         view: navigation.view,
         toggleProjection: navigation.toggleProjection,
         camera: navigation.getCamera,
@@ -1715,6 +1770,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             if (ghost) ghost.visible = false;
             const gizmoVisible = editor.helper.visible;
             editor.helper.visible = false;
+            markers.visible = false;
             for (const helper of selectionHelpers) helper.visible = false;
             frame!.invalidateScene();
             let image: string | null;
@@ -1746,6 +1802,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
               tracing.endCapture();
               if (ghost) ghost.visible = ghostVisible;
               editor.helper.visible = gizmoVisible;
+              markers.visible = true;
               for (const helper of selectionHelpers) helper.visible = true;
               frame!.invalidateScene();
               // Offscreen, nobody sees the canvas between captures.
@@ -1961,6 +2018,8 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         instancing.dispose();
         modelWireframe?.dispose();
         modelRig?.dispose();
+        dot.dispose();
+        blue.dispose();
         for (const asset of allAssets) assetLoader.dispose(asset.root);
         for (const asset of parked.values()) assetLoader.dispose(asset.root);
         for (const asset of staged.values()) assetLoader.dispose(asset.root);
@@ -2047,8 +2106,8 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           const pending = runtime.current?.placePreview();
           runtime.current?.hidePreview();
           void pending
-            ?.then((position) => {
-              if (position) onDropModel(modelId, position);
+            ?.then(({ position, snap }) => {
+              if (position) onDropModel(modelId, position, snap);
             })
             .catch((cause: unknown) =>
               setError(cause instanceof Error ? cause.message : "Could not place model."),

@@ -1,7 +1,7 @@
 import { toolOutput, toolOutputPart } from "eve/tools";
 import { defineTool } from "../lib/define-tool.ts";
 import { z } from "zod";
-import { getPack } from "../../src/main/store.ts";
+import { getPack, sceneFit, modelSpots } from "../../src/main/store.ts";
 import { callPlayground, quickLook, selection } from "../lib/playground.ts";
 import { writablePack } from "../lib/pack-access.ts";
 import { colorSlots } from "./arrange_playground.ts";
@@ -27,7 +27,7 @@ function union(boxes: Bounds[]): Bounds {
 
 export default defineTool({
   description:
-    "SEE the current playground as an image, with actual loaded world bounds, object IDs, visibility, camera and viewport size. hdris lists the pack's HDRI environment maps, with the sun found in each, for arrange_playground environment.hdri. Hidden objects retain their individual bounds for editing but are excluded from scene bounds and pixels. modelColors lists the colour slots of each model in the scene, which arrange_playground colors can override per copy; an object's colors are its current overrides. Opens the requested pack's playground and waits for models and transforms to settle. This inspection is transient; use capture_playground to save a deliverable. Coordinates are Y-up; rotations are radians. Omitted sceneId uses the first scene. A scene of more than 80 objects lists its objects only as objectsByModel and groups (counts and bounds; the 100 most used models and first 100 groups, with modelsOmitted and groupsOmitted counting the rest); pass objectQuery (part of a model or group name) or objectIds for those objects' transforms, bounds and colours, up to 150 at a time.",
+    "modelSpots lists mounts for arrange_playground spots arrays (onto takes modelId). fit lists joint gaps. SEE the current playground as an image, with actual loaded world bounds, object IDs, visibility, camera and viewport size. hdris lists the pack's HDRI environment maps, with the sun found in each, for arrange_playground environment.hdri. Hidden objects retain their individual bounds for editing but are excluded from scene bounds and pixels. modelColors lists the colour slots of each model in the scene, which arrange_playground colors can override per copy; an object's colors are its current overrides. Opens the requested pack's playground and waits for models and transforms to settle. This inspection is transient; use capture_playground to save a deliverable. Coordinates are Y-up; rotations are radians. Omitted sceneId uses the first scene. A scene of more than 80 objects lists its objects only as objectsByModel and groups (counts and bounds; the 100 most used models and first 100 groups, with modelsOmitted and groupsOmitted counting the rest); pass objectQuery (part of a model or group name) or objectIds for those objects' transforms, bounds and colours, up to 150 at a time.",
   inputSchema: z.object({
     packId: z.string().uuid(),
     sceneId: z.string().uuid().optional(),
@@ -89,9 +89,21 @@ export default defineTool({
         ? byModel.slice(0, summaryLimit).map(({ modelId }) => modelId)
         : listed.map((object) => object.modelId),
     );
+    const spots = modelSpots(pack);
     const { objects: _loaded, models, ...rest } = inspection;
     return {
       ...rest,
+      fit: sceneFit(pack, inspection.scene, spots),
+      modelSpots: [...described]
+        .filter((id) => spots(id).length)
+        .slice(0, 12)
+        .map((modelId) => ({
+          modelId,
+          count: spots(modelId).length,
+          names: spots(modelId)
+            .slice(0, 12)
+            .map((s) => s.name),
+        })),
       ...selection(rest.selectedObjectIds),
       scene: summary ? (({ groups: _groups, ...other }) => other)(sceneRest) : sceneRest,
       models: models.filter((model) => described.has(model.id)),

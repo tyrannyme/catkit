@@ -1,3 +1,4 @@
+import { glbSpots } from "../../src/shared/glb-spots.ts";
 import { isCardMaterial } from "../../src/shared/glb-complexity.ts";
 import { createHash } from "node:crypto";
 import {
@@ -521,9 +522,38 @@ export function evaluateChecks(
     else passed.push("size");
   }
 
+  const mounts: string[] = [];
+  if (glb) {
+    try {
+      const result = glbSpots(glb);
+      limited(result.errors, errors, (n) => n + " more spot errors.");
+      const bounds = facts.bounds;
+      const distant: string[] = [];
+      for (const {
+        name,
+        position: [x, y, z],
+      } of result.spots) {
+        mounts.push(name);
+        if (bounds) {
+          const span = Math.max(...bounds.max.map((v, i) => v - bounds.min[i]!));
+          if (
+            [x, -z, y].some(
+              (v, i) => v < bounds.min[i]! - span / 2 || v > bounds.max[i]! + span / 2,
+            )
+          )
+            distant.push(name + " lies far outside the model.");
+        }
+      }
+      limited(distant, notes, (n) => n + " more distant spots.");
+      if (mounts.length && !result.errors.length)
+        passed.push(mounts.length + (mounts.length === 1 ? " spot" : " spots"));
+    } catch {
+      errors.push("Could not read spots from the GLB.");
+    }
+  }
+  const points = [...mounts, ...(facts.empties ?? [])];
   const missing = (acceptance.requiredParts ?? []).filter(
-    (pattern) =>
-      !matching(pattern).length && !facts.empties?.some((name) => partMatches(pattern, name)),
+    (pattern) => !matching(pattern).length && !points.some((name) => partMatches(pattern, name)),
   );
   const known = `Parts: ${quote(names.slice(0, 12))}${names.length > 12 ? ", …" : ""}.`;
   if (missing.length) errors.push(`Missing parts: ${quote(missing)}. ${known}`);

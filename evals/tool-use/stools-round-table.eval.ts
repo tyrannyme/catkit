@@ -49,8 +49,10 @@ export const spec: ToolUseCase = {
     if (stools.length !== 8) return [...problems, `added ${stools.length} stools`];
     if (
       stools.some(
-        ({ position: [x, y, z] }) =>
-          Math.abs(Math.hypot(x, z) - radius) > 0.05 || Math.abs(y) > 0.05,
+        ({ position }) =>
+          !position ||
+          Math.abs(Math.hypot(position[0], position[2]) - radius) > 0.05 ||
+          Math.abs(position[1]) > 0.05,
       )
     )
       problems.push("stools are not on a 1.2 m circle on the ground");

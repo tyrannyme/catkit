@@ -16,6 +16,8 @@
   them, gaps and parts that float.
 - `print()` output comes back with the result, up to a limit.
 
+Use `catkit_spot("lamp", at=(0, 0, 2))` for a mount. See [named spots](kits.md#named-spots).
+
 ## Sharing code
 
 `pack_module` saves Python that model scripts import by name. It sees the same names as a script.

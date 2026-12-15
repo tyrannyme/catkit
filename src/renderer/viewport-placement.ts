@@ -1,3 +1,4 @@
+import type { Snap } from "../shared/scene-fit.ts";
 import * as THREE from "three";
 
 type Point = [number, number, number];
@@ -12,12 +13,15 @@ export function createViewportPlacement(
   let generation = 0;
   let ghost: THREE.Group | null = null;
   let point: Point | null = null;
+  let snap: Snap | undefined;
   let offset = 0;
   let loading: Promise<number> | null = null;
   const update = () => {
     if (!ghost) return;
     ghost.visible = point !== null;
-    if (point) ghost.position.set(point[0], point[1] + offset, point[2]);
+    ghost.rotation.set(...(snap?.rotation ?? ([0, 0, 0] as Point)));
+    if (snap) ghost.position.fromArray(snap.position);
+    else if (point) ghost.position.set(point[0], point[1] + offset, point[2]);
   };
   const clear = () => {
     generation += 1;
@@ -25,6 +29,7 @@ export function createViewportPlacement(
       world.remove(ghost);
       disposeRoot(ghost);
     }
+    snap = undefined;
     ghost = null;
     loading = null;
     point = null;
@@ -63,11 +68,16 @@ export function createViewportPlacement(
         if (token === generation) onError(error);
       }
     },
-    move(next: Point | null) {
+    move(next: Point | null, mount?: Snap) {
+      snap = mount;
       point = next;
       update();
     },
+    get snap() {
+      return snap;
+    },
     async position(): Promise<Point | null> {
+      if (snap) return snap.position;
       const at = point;
       const pending = loading;
       if (!at || !pending) return null;

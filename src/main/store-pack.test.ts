@@ -926,3 +926,29 @@ test("the picture credits visible support models omitted from the scene GLB once
   );
   assert.deepEqual(Buffer.from(files["Scenes/market-square.png"]!), showcase().picture);
 });
+
+test("manifest spots and showcase instances refer to the shipped GLB", async () => {
+  const pack = willowMarket();
+  const model = getPack(pack.id).models[0]!;
+  const file = path.join(dataDirectory, "packs", pack.id, selectedRevision(model)!.path);
+  const { document, binary } = parseGlb(fs.readFileSync(file));
+  const gltf = document as { nodes: unknown[]; scenes: Array<{ nodes: number[] }> };
+  gltf.scenes[0]!.nodes.push(gltf.nodes.length);
+  gltf.nodes.push({ name: "socket_lamp", translation: [0, 1, 0] });
+  fs.writeFileSync(file, writeGlb(gltf, binary));
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
+  assert.deepEqual(manifest.pieces[0].spots, [
+    { name: "socket_lamp", position: [0, 1, 0], rotation: [0, 0, 0, 1] },
+  ]);
+  const scene = JSON.parse(strFromU8(files[manifest.scene.settings]!));
+  assert.deepEqual(scene.objects, [
+    {
+      id: "cart-1",
+      glb: "GLB/market-cart.glb",
+      position: [0, 0, 0],
+      rotation: [0, 0, 0, 1],
+      scale: 1,
+    },
+  ]);
+});

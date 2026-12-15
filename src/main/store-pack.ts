@@ -1,3 +1,4 @@
+import { glbSpots } from "../shared/glb-spots.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import type { Pack } from "../shared/pack.ts";
@@ -148,6 +149,8 @@ export function storePackFiles(
       });
       if (file.kind !== "glb") continue;
       try {
+        const { spots } = glbSpots(bytes);
+        if (spots.length) piece.spots = spots;
         const clips = glbClips(bytes);
         if (clips.length) piece.clips = clips;
         const expressions = glbExpressions(bytes);

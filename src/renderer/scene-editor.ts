@@ -1,3 +1,4 @@
+import { carryPieces } from "../shared/scene-fit.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Pack } from "@shared/pack.ts";
 import { tidyGroups } from "../shared/scene-groups.ts";
@@ -70,7 +71,7 @@ export function useSceneEditor(
   const edit = useCallback(
     (change: Edit, name?: string) => {
       if (!active) return Promise.reject(new Error("This scene is no longer available."));
-      return active.edit((scene) => tidyGroups(change(scene)), name);
+      return active.edit((scene) => tidyGroups(carryPieces(scene, change(scene))), name);
     },
     [active],
   );

@@ -23,6 +23,7 @@ const collections: Record<string, { kind: string; items(pack: Pack): Named[] }> 
 const fields: Record<string, keyof typeof collections> = {
   model: "model",
   models: "model",
+  onto: "model",
   modelId: "model",
   modelIds: "model",
   sceneId: "scene",

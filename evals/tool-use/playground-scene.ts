@@ -130,13 +130,19 @@ export function playgroundStubs(options: {
   placed: Placed[];
   /** The scene arrange_playground answers with. */
   after: Placed[];
+  modelSpots?: Array<{ modelId: string; count: number; names: string[] }>;
   /** The scene's lights after arranging, as the call is expected to add them. */
   lights?: unknown[];
 }): ToolStub[] {
   const { packId, placed, after, lights } = options;
   // Through JSON, as reply() does, so what the model reads is exactly what the stub holds.
   const look = (scenePlaced: Placed[], sceneLights?: unknown[]) => ({
-    response: JSON.parse(JSON.stringify(inspection(packId, scenePlaced, sceneLights))),
+    response: JSON.parse(
+      JSON.stringify({
+        ...inspection(packId, scenePlaced, sceneLights),
+        modelSpots: options.modelSpots,
+      }),
+    ),
   });
   const known = new Set(placed.map((item) => item.n));
   return [

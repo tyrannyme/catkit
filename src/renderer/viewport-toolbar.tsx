@@ -154,7 +154,7 @@ export function ViewportToolbar({
           <button
             type="button"
             aria-label="Snap transforms"
-            title="Snap: 0.25 units · 15° · 0.1 scale (or hold Ctrl)"
+            title="Snap: free spots or 0.25 units · 15° · 0.1 scale (or hold Ctrl)"
             aria-pressed={snap}
             onClick={onSnap}
           >

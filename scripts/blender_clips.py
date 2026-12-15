@@ -297,6 +297,22 @@ def catkit_humanoid_bones(joints):
 def catkit_clip_helpers(scene):
     """The functions asset code uses to read and change the scene's clips and skeleton."""
 
+    def spot(name, at, out=(0, -1, 0), part=None):
+        """A mount in Blender coordinates, local to its optional carrying part."""
+        forward = Vector(out)
+        if not forward.length:
+            raise ValueError("Give the spot a nonzero outward direction.")
+        forward.normalize()
+        up = Vector((0, 0, 1)) if abs(forward.z) < 0.999999 else Vector((0, 1, 0))
+        right = up.cross(forward).normalized()
+        obj = bpy.data.objects.new("socket_" + name, None)
+        scene.collection.objects.link(obj)
+        obj.parent = scene.objects[part] if isinstance(part, str) else part
+        obj.location = at
+        obj.rotation_mode = "QUATERNION"
+        obj.rotation_quaternion = Matrix((right, -forward, forward.cross(right))).transposed().to_quaternion()
+        return obj
+
     def save(clips):
         if clips:
             scene[CATKIT_CLIPS_PROPERTY] = json.dumps(clips, sort_keys=True)
@@ -349,6 +365,7 @@ def catkit_clip_helpers(scene):
         return catkit_expression_report(scene)[0]
 
     return {
+        "catkit_spot": spot,
         "catkit_add_clip": add_clip,
         "catkit_remove_clip": remove_clip,
         "catkit_clips": clips,
@@ -1018,7 +1035,8 @@ def catkit_rig(scene, warnings=None):
     skeleton = skeleton or {"bones": {}, "meshes": [], "attach": {}}
     _skeleton_objects(scene, skeleton)
     skinned = set(skeleton["meshes"])
-    parts = [obj for obj in scene.objects if obj.type in {"MESH", "EMPTY"} and obj.name not in skinned]
+    parts = [obj for obj in scene.objects if obj.type in {"MESH", "EMPTY"} and obj.name not in skinned
+             and not (obj.type == "EMPTY" and obj.name.startswith("socket_"))]
     names = {obj.name for obj in parts}
     clash = sorted({obj.name for obj in scene.objects} & set(skeleton["bones"]))
     if clash:

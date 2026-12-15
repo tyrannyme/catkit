@@ -1,4 +1,13 @@
 import { validateBytes } from "gltf-validator";
+import { carryPieces, checkFit, type Spots } from "../shared/scene-fit.ts";
+import { showcaseScene } from "../shared/store-pack.ts";
+import { glbSpots, type Spot } from "../shared/glb-spots.ts";
+import {
+  shotsSchema,
+  worldSchema,
+  packFilmSchema,
+  validateAttachments,
+} from "../shared/scene-shots.ts";
 import {
   documentPagePath,
   documentTextPath,
@@ -231,6 +240,12 @@ const mutatePack = <T>(packId: string, mutate: () => T): T =>
 
 function writePack(pack: Pack, touch = true): Pack {
   assertFileLockHeld(packLockPath(pack.id));
+  if (pack.films) packFilmSchema.array().parse(pack.films);
+  if (pack.world) {
+    const { sceneId, shotId } = worldSchema.parse(pack.world);
+    if (!pack.scenes.find((s) => s.id === sceneId)?.shots?.some((s) => s.id === shotId))
+      throw new Error("Choose a saved shot for the pack world.");
+  }
   lastWritten = pack;
   ensureChatThreads(pack);
   if (touch) pack.updatedAt = now();
@@ -394,6 +409,8 @@ export function updatePack(packId: string, patch: PackPatch): Pack {
       if (patch.license.trim()) pack.license = patch.license;
       else delete pack.license;
     }
+    if (patch.world === null) delete pack.world;
+    else if (patch.world !== undefined) pack.world = worldSchema.parse(patch.world);
     if (patch.releaseNotes !== undefined) {
       if (patch.releaseNotes.length > 20_000) throw new Error("The release notes are too long.");
       if (patch.releaseNotes.trim()) pack.releaseNotes = patch.releaseNotes;
@@ -1469,10 +1486,12 @@ export function deleteModel(packId: string, modelId: string): Pack {
     pack.models.splice(index, 1);
     // A group whose only members were this model's copies goes with them.
     pack.scenes = pack.scenes.map((scene) =>
-      tidyGroups({
-        ...scene,
-        objects: scene.objects.filter((object) => object.modelId !== modelId),
-      }),
+      tidyGroups(
+        carryPieces(scene, {
+          ...scene,
+          objects: scene.objects.filter((object) => object.modelId !== modelId),
+        }),
+      ),
     );
     return writePack(pack);
   });
@@ -2254,6 +2273,8 @@ function writeScene(packId: string, scene: PlaygroundScene, pack = getPack(packI
   if (scene.postprocessing !== undefined) postprocessingSchema.parse(scene.postprocessing);
   if (scene.lights !== undefined) sceneLightsSchema.parse(scene.lights);
   if (scene.particles !== undefined) sceneParticlesSchema.parse(scene.particles);
+  if (scene.shots !== undefined) shotsSchema.parse(scene.shots);
+  validateAttachments(scene.objects);
   if (scene.groups !== undefined) sceneGroupsSchema.parse(scene.groups);
   if (hdri && !pack.hdris?.some((item) => item.path === hdri.path))
     throw new Error(`The pack has no HDRI ${hdri.path}. Import it first.`);
@@ -2277,6 +2298,7 @@ export function deleteScene(packId: string, sceneId: string): Pack {
     const index = pack.scenes.findIndex((scene) => scene.id === safeId(sceneId));
     if (index < 0) throw new Error("Scene not found.");
     pack.scenes.splice(index, 1);
+    if (pack.world?.sceneId === sceneId) delete pack.world;
     if (pack.showcaseSceneId === sceneId) delete pack.showcaseSceneId;
     for (const [capture, sourceSceneId] of Object.entries(pack.captureScenes ?? {})) {
       if (sourceSceneId === sceneId) delete pack.captureScenes![capture];
@@ -2886,18 +2908,21 @@ export async function restoreBackup(archivePath: string, run?: ArchiveRun): Prom
 export async function checkPack(packId: string): Promise<PackCheckReport> {
   const pack = getPack(packId);
   const { pieces, skipped } = planPackCheck(pack);
+  const mounts = new Map<string, Spot[]>();
   const fbx = new Map<string, { file: string } | { error: string }>();
   for (const piece of pieces) {
     const glb = fileInPack(packId, piece.file);
     try {
       const bytes = fs.readFileSync(glb);
       piece.clips = glbClips(bytes);
+      const { spots } = glbSpots(bytes);
+      if (spots.length) mounts.set(piece.revisionId, spots);
       if (piece.skeleton === "humanoid")
         piece.skeletonIssues = humanoidIssues(parseGlb(bytes).document as GlbDocument);
     } catch {
       continue; // Godot reports why the file does not load.
     }
-    if (!piece.clips.length) continue;
+    if (!piece.clips.length && !mounts.has(piece.revisionId)) continue;
     const file = fbxCopyPath(glb);
     try {
       await keepFbxCopy(packId, piece.file);
@@ -2907,14 +2932,14 @@ export async function checkPack(packId: string): Promise<PackCheckReport> {
     }
   }
   const copies = [...fbx].flatMap(([id, copy]) =>
-    "file" in copy ? [{ id: `${id}.fbx`, file: copy.file }] : [],
+    "file" in copy ? [{ id: `${id}.fbx`, file: copy.file, spots: mounts.get(id) }] : [],
   );
   // Godot measures each piece as a release ships it, with its collision.
   const shipped = temporaryFolder("check-glb");
   const unsafe: GodotMeasurement[] = [];
   let measuredPieces: Awaited<ReturnType<typeof measureInGodot>>;
   try {
-    const inputs: Array<{ id: string; file: string }> = [];
+    const inputs: Array<{ id: string; file: string; spots?: Spot[] | undefined }> = [];
     for (const [index, piece] of pieces.entries()) {
       // Fitting shapes takes milliseconds per piece, which a big pack adds up to seconds.
       await new Promise(setImmediate);
@@ -2942,7 +2967,7 @@ export async function checkPack(packId: string): Promise<PackCheckReport> {
       } catch {
         // Godot reports why the file does not load.
       }
-      inputs.push({ id: piece.revisionId, file });
+      inputs.push({ id: piece.revisionId, file, spots: mounts.get(piece.revisionId) });
     }
     // Each humanoid plays the next one's clips, so with two or more every one is tried.
     const given = new Set(inputs.map(({ id }) => id));
@@ -3098,6 +3123,38 @@ type RuleInputs = Pick<
   | "tilingMaterials"
   | "colorTextures"
 >;
+export function modelSpots(pack: Pack): Spots {
+  const models = new Map(pack.models.map((m) => [m.id, m]));
+  const cache = new Map<string, Spot[]>();
+  return (id) => {
+    const model = models.get(id);
+    if (!cache.has(id)) {
+      const revision = model && selectedRevision(model);
+      try {
+        cache.set(id, revision ? fileSpots(pack.id, revision.path) : []);
+      } catch {
+        cache.set(id, []);
+      }
+    }
+    return cache.get(id)!;
+  };
+}
+export function sceneFit(pack: Pack, scene: PlaygroundScene, spots = modelSpots(pack)) {
+  return checkFit(scene.objects, spots, new Map(pack.models.map((m) => [m.id, m.name])));
+}
+const spotCache = new Map<string, Spot[]>();
+export function fileSpots(packId: string, relative: string) {
+  const file = fileInPack(packId, relative);
+  const key = file + "\0" + fileStamp(file);
+  let spots = spotCache.get(key);
+  if (!spots) {
+    spots = glbSpots(fs.readFileSync(file)).spots;
+    spotCache.set(key, spots);
+    if (spotCache.size > maxCachedComplexity) spotCache.delete(spotCache.keys().next().value!);
+  }
+  return spots;
+}
+
 const complexityCache = new Map<string, RuleInputs>();
 const maxCachedComplexity = 2000;
 
@@ -3141,6 +3198,16 @@ export function releaseCheck(packId: string): ReleaseCheck {
   const pack = getPack(packId);
   const history = pack.releaseHistory ?? [];
   const { pieces: planned, issues } = planStorePack(pack);
+  const scene = showcaseScene(pack);
+  if (scene) {
+    const fit = sceneFit(pack, scene);
+    for (const text of fit.issues)
+      issues.push({ area: "scene", warning: true, text, message: scene.name + " — " + text });
+    if (fit.count > fit.issues.length) {
+      const text = fit.count - fit.issues.length + " more spot warnings.";
+      issues.push({ area: "scene", warning: true, text, message: text });
+    }
+  }
   const changes = releaseChanges(planned, history);
   const deliverables = pack.models.filter(
     (model) => (model.role ?? "deliverable") === "deliverable",

@@ -443,6 +443,14 @@ export function ContextInspector({
               }
             >
               <div className="context-selection">
+                {selectedObject.attached && (
+                  <p
+                    className="context-field-hint"
+                    title="Move this piece on its own to detach it."
+                  >
+                    Attached to {selectedObject.attached.spot}
+                  </p>
+                )}
                 <XyzField
                   key={`${selectedObject.id}-position`}
                   label="Position"

@@ -49,6 +49,14 @@ export const acceptanceSchema = z.object({
   voxelSize: optional(z.number().min(0.001).max(10)).describe(
     "Voxel models only: meters per voxel, the pack's one voxel size (such as 0.0625). The checks then require every face on an axis and every vertex on that grid.",
   ),
+  edges: optional(
+    z.object({
+      xMin: optional(partName),
+      xMax: optional(partName),
+      yMin: optional(partName),
+      yMax: optional(partName),
+    }),
+  ),
   grid: optional(
     z.object({
       x: optional(z.number().positive().max(100)),
@@ -126,10 +134,11 @@ export function describePivot(pivot: DeclaredPivot): string {
 
 type Defined<T> = { [K in keyof T]-?: Exclude<T[K], null | undefined> };
 export type Acceptance = Partial<
-  Omit<Defined<z.infer<typeof acceptanceSchema>>, "size" | "pivot" | "grid"> & {
+  Omit<Defined<z.infer<typeof acceptanceSchema>>, "size" | "pivot" | "grid" | "edges"> & {
     size: Partial<Defined<NonNullable<z.infer<typeof acceptanceSchema>["size"]>>>;
     pivot: DeclaredPivot;
     grid: KitGrid;
+    edges: Partial<Record<"xMin" | "xMax" | "yMin" | "yMax", string>>;
   }
 >;
 
@@ -141,18 +150,21 @@ export function cleanAcceptance(input: z.infer<typeof acceptanceSchema>): Accept
         ([, item]) => item !== null && item !== undefined && !(Array.isArray(item) && !item.length),
       ),
     );
-  const { size, pivot, grid, ...rest } = clean(input) as Omit<
+  const { size, pivot, grid, edges, ...rest } = clean(input) as Omit<
     Acceptance,
-    "size" | "pivot" | "grid"
+    "size" | "pivot" | "grid" | "edges"
   > & {
     size?: Record<string, unknown>;
     pivot?: z.infer<typeof acceptanceSchema>["pivot"];
+    edges?: Record<string, unknown>;
     grid?: Record<string, unknown>;
   };
   const dimensions = size ? clean(size) : {};
+  const sides = edges ? clean(edges) : {};
   const cells = grid ? clean(grid) : {};
   return {
     ...rest,
+    ...(Object.keys(sides).length ? { edges: sides } : {}),
     ...(Object.keys(dimensions).length ? { size: dimensions } : {}),
     ...(Object.keys(cells).length ? { grid: cells } : {}),
     ...(pivot
