@@ -18,7 +18,7 @@ operation → Renderer (src/engine/renderer.ts)
 | `src/headless/browser.ts`           | Launch flags for each platform, the sandbox, a temporary profile, start and stop.                  |
 | `src/headless/cdp.ts`               | The DevTools protocol over a pipe, so no debugging port is open.                                   |
 | `src/headless/renderer.ts`          | Serves the page and the packs on a secret loopback address, proves what draws and runs commands.   |
-| `src/shared/headless-page.ts`       | The commands the page takes: `playground`, `turnaround` and `showcase`.                            |
+| `src/shared/headless-page.ts`       | The commands the page takes: `playground`, `turnaround`, `showcase` and `effects`.                          |
 | `src/renderer/headless.tsx`         | The page.                                                                                          |
 | `src/renderer/viewport-host.ts`     | How a viewport reads packs: the preload bridge in the studio, HTTP on this page.                   |
 | `src/renderer/playground-runner.ts` | Runs one playground request in a viewport, for both.                                               |
