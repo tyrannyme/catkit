@@ -47,7 +47,7 @@ const index = packIndex({
 });
 
 const text =
-  'Coincident faces: "Back strip" and "Worktop" share a plane with different colours at (0.21, 0.3, 0.91)';
+  'Coincident faces: "Back strip" and "Worktop" share a plane with different colours at X=0.210, Y=0.300, Z=0.910 m (Blender, Z up), where triangles 7 of "Back strip" and 5 of "Worktop" in the exported GLB lie in one plane';
 
 const closeUps = {
   ...inspected({

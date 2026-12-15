@@ -44,21 +44,22 @@ def _construction_parts(scene):
             for polygon in mesh.polygons:
                 loop = [weld[i] for i in polygon.vertices]
                 material = names[polygon.material_index] if polygon.material_index < len(names) else ""
-                groups.setdefault(find(loop[0]), []).append((loop, paint[polygon.index], material))
+                groups.setdefault(find(loop[0]), []).append((loop, paint[polygon.index], material, polygon.index))
             # Cards, open pieces all on a cutout material, are one part per object: a
             # canopy's leaves are one mass that rests on its branches, not loose pieces.
             cards = [key for key, group in groups.items() if _open_cutout(group, cutout)]
             if len(cards) > 1:
                 groups[cards[0]] = [face for key in cards for face in groups.pop(key)]
             for key, group in groups.items():
-                polygons = [loop for loop, _, _ in group]
+                polygons = [loop for loop, *_ in group]
                 ids = sorted({i for polygon in polygons for i in polygon})
                 local = {old: new for new, old in enumerate(ids)}
                 verts = [positions[i] for i in ids]
                 polys = [[local[i] for i in polygon] for polygon in polygons]
                 part = _construction_part(obj.name, verts, polys)
-                part["paint"] = [look for _, look, _ in group]
-                part["material"] = [material for _, _, material in group]
+                part["paint"] = [look for _, look, _, _ in group]
+                part["material"] = [material for _, _, material, _ in group]
+                part["faces"] = [index for *_, index in group]
                 part["card"] = key in cards
                 parts.append(part)
         finally:
@@ -74,10 +75,10 @@ def _cutout(material):
 
 def _open_cutout(group, cutout):
     """Whether a connected piece is a card: every face on a cutout material, with an open edge."""
-    if not cutout or any(material not in cutout for _, _, material in group):
+    if not cutout or any(material not in cutout for _, _, material, _ in group):
         return False
     edges = {}
-    for loop, _, _ in group:
+    for loop, *_ in group:
         for k in range(len(loop)):
             edge = (min(loop[k], loop[k - 1]), max(loop[k], loop[k - 1]))
             edges[edge] = edges.get(edge, 0) + 1
@@ -410,6 +411,39 @@ def _face_samples(corners, spacing, most=500):
     return points[::math.ceil(len(points) / most)]
 
 
+# Two surfaces that cross flicker only where they are closer than a depth buffer can tell, a strip
+# along the line where they meet. At this slope the strip is a tenth of the model's radius wide,
+# and one to three pixels at any distance where a game's depth buffer is that coarse.
+_CROSSING_SLOPE = .01
+
+
+def _parts_ways(a, b, point, normal, other, radius, touch):
+    """Whether part b's surface, `other` its normal, leaves part a's within a short step of `point`:
+    they cross there and share no patch. Small faces that end before they part still share one."""
+    slope = other - normal * other.dot(normal)
+    if slope.length <= _CROSSING_SLOPE:
+        return False
+    slope.normalize()
+    for step in (.05, .025, .0125):
+        for sign in (1, -1):
+            reach = radius * step
+            on, _, _, aside = a["bvh"].find_nearest(point + slope * sign * reach, reach)
+            # Past the edge of a, or where it turns away.
+            if on is None or aside > reach * .2:
+                continue
+            under, _, _, apart = b["bvh"].find_nearest(on, reach)
+            if under is not None and apart > touch and abs((on - under).dot(normal)) > .9 * apart:
+                return True
+    return False
+
+
+def _bent(samples):
+    """Whether faces that cross go round a bend together, as two tubes of one radius with their
+    sides cut differently do: one shape twice, in stripes all the way round."""
+    normals = [Vector(normal) for normal in {tuple(round(c, 2) for c in normal) for _, normal, _ in samples}]
+    return any(.76 < normal.dot(other) < .996 for k, normal in enumerate(normals) for other in normals[:k])
+
+
 def _overlaps(parts, everything, radius):
     """Faces of two parts lying in one plane and facing the same way, on the
     outside of the model.
@@ -417,13 +451,17 @@ def _overlaps(parts, everything, radius):
     Coincident surfaces flicker in a game engine (z-fighting) and render as black
     patches in a path tracer. Faces pressed back to back face opposite ways and
     are ordinary contact; faces inside an opening, looking at another face, are
-    rarely seen and would crowd out the exterior ones.
+    rarely seen and would crowd out the exterior ones. Faces that cross at a small
+    angle are left out, see _parts_ways.
+
+    Each sample is a point, the normal there, and the pair of faces: their indices in
+    their objects, part i's first, the angle between them in degrees and the distance.
     """
     touch, spacing, found, outward, sample = radius * 5e-4, radius * .01, {}, {}, _sampler()
 
     def shared(i, j):
         """Samples of part i's faces that lie in one of part j's."""
-        a, b, samples = parts[i], parts[j], []
+        a, b, samples, crossing = parts[i], parts[j], [], []
         for index, polygon in enumerate(a["polys"]):
             corners, normal = [a["verts"][k] for k in polygon], outward[i][index]
             if any(max(c[k] for c in corners) < b["min"][k] - touch or min(c[k] for c in corners) > b["max"][k] + touch
@@ -441,8 +479,13 @@ def _overlaps(parts, everything, radius):
                         continue
                 elif a["material"][index] == b["material"][face] and a["paint"][index] is None:
                     continue
-                samples.append((point, normal))
-        return samples
+                other = outward[j][face]
+                pair = a["faces"][index], b["faces"][face]
+                parting = _parts_ways(a, b, point, normal, other, radius, touch)
+                (crossing if parting else samples).append((point, normal, {
+                    "faces": pair if i < j else pair[::-1],
+                    "angle": math.degrees(normal.angle(other)), "distance": distance}))
+        return samples + crossing if _bent(crossing) else samples
 
     for i, a in enumerate(parts):
         for j in range(i + 1, len(parts)):
@@ -656,7 +699,7 @@ def catkit_contact_hotspots(scene, limit=9, findings=()):
             view = _gap_camera(everything, found[:6], center, radius, low.z)
         elif kind == "overlap":
             offset = radius * .002
-            points = [point + normal * offset for point, normal in found[:3]]
+            points = [point + normal * offset for point, normal, _ in found[:3]]
             view = _camera(everything, points, found[0][1], center, radius, radius * .03, set())
         elif kind == "seam":
             # Stand just off the painted face, on whichever side is outside.

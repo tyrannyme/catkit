@@ -5,6 +5,7 @@ Uses an isolated headless Blender process, not the live MCP scene.
 
 import importlib.util
 import json
+import math
 from pathlib import Path
 import tempfile
 import unittest
@@ -132,6 +133,42 @@ class CheckFactTests(unittest.TestCase):
                         found = facts()["overlaps"]
                         self.assertEqual([item["parts"] for item in found], [["Bed", "Stake"]])
                         self.assertAlmostEqual(found[0]["places"][0]["at"][axis], sign * length * .05, delta=length * 1e-3)
+
+    def test_faces_that_cross_at_a_small_angle_are_not_coincident(self):
+        def panel(angle, size=1):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            box("Wall", (0, .1, 1), (2, .2, 2), material("Plaster"))
+            bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, 1), rotation=(math.radians(90), 0, math.radians(angle)))
+            bpy.context.object.name = "Panel"
+            bpy.context.object.data.materials.append(material("Paint"))
+            bpy.context.view_layer.update()
+            return facts()["overlaps"]
+
+        # They flicker within a pixel or two of the line where they meet, and nowhere else.
+        self.assertEqual(panel(1), [])
+        self.assertEqual(panel(2, .3), [])
+        # Nearly in one plane, the strip is wide. A small panel ends before the two part.
+        for angle, size in ((0, 1), (.1, 1), (.3, 1), (1, .03)):
+            with self.subTest(angle=angle, size=size):
+                (found,) = panel(angle, size)
+                place = found["places"][0]
+                self.assertAlmostEqual(place["angle"], angle, delta=.01)
+                self.assertLess(place["distance"], 1e-3)
+                self.assertEqual([name for name, _ in place["faces"]], ["Panel", "Wall"])
+                # The faces it names hold the place it gives.
+                for name, index in place["faces"]:
+                    obj = bpy.data.objects[name]
+                    face = obj.data.polygons[index]
+                    away = (obj.matrix_world.inverted() @ Vector(place["at"]) - face.center).dot(face.normal)
+                    self.assertLess(abs(away), 1e-3)
+
+    def test_two_tubes_of_one_radius_are_coincident_all_round(self):
+        for name, sides, depth in (("Pipe", 32, 1), ("Sleeve", 24, .5)):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=.5, depth=depth, location=(0, 0, .5))
+            bpy.context.object.name = name
+            bpy.context.object.data.materials.append(material(name))
+        (found,) = facts()["overlaps"]
+        self.assertGreater(found["samples"], 100)
 
     def test_a_small_coincident_face_on_a_long_one_is_found(self):
         # The end of a stake, between the points a long board's own face is sampled at.

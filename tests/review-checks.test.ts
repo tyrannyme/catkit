@@ -190,7 +190,19 @@ test("a finding says where it is, and its place goes to the close-ups, errors fi
         {
           parts: ["Room", "Room"],
           samples: 60,
-          places: [spot(0.312, 40), spot(0.5, 12), spot(0.7, 8)],
+          places: [
+            {
+              ...spot(0.312, 40),
+              faces: [
+                ["Room", 4],
+                ["Room", 31],
+              ],
+              angle: 0.301,
+              distance: 0.00012,
+            },
+            spot(0.5, 12),
+            spot(0.7, 8),
+          ],
           placeCount: 4,
         },
       ],
@@ -230,7 +242,7 @@ test("a finding says where it is, and its place goes to the close-ups, errors fi
   );
   assert.match(
     checks.errors[1]!,
-    /two pieces of "Room" share a plane with different colours at X=0\.312, Y=-0\.250, Z=0\.900 m \(Blender, Z up\) and 3 more places, such as X=0\.500.*; X=0\.700.* m, which flickers/,
+    /two pieces of "Room" share a plane with different colours at X=0\.312, Y=-0\.250, Z=0\.900 m \(Blender, Z up\), where triangles 4 of "Room" and 31 of "Room" in the exported GLB are 0\.3° and 0\.12 mm apart and 3 more places, such as X=0\.500.*; X=0\.700.* m, which flickers/,
   );
   assert.match(
     checks.notes.join(),

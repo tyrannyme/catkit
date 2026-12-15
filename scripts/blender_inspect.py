@@ -528,11 +528,13 @@ def catkit_check_facts(scene):
     overlaps = {}
     for (i, j), samples in helpers["_overlaps"](parts, everything, radius).items():
         key = tuple(sorted((parts[i]["name"], parts[j]["name"])))
-        middle = sum((point for point, _ in samples), Vector()) / len(samples)
-        point = min((point for point, _ in samples), key=lambda point: (point - middle).length)
+        middle = sum((point for point, *_ in samples), Vector()) / len(samples)
+        point, _, pair = min(samples, key=lambda sample: (sample[0] - middle).length)
         overlaps.setdefault(key, []).append(
             {"samples": len(samples), "at": _place(point),
-             "size": round(min(parts[i]["dims"][2], parts[j]["dims"][2]), 4)})
+             "size": round(min(parts[i]["dims"][2], parts[j]["dims"][2]), 4),
+             "faces": sorted([parts[part]["name"], face] for part, face in zip((i, j), pair["faces"])),
+             "angle": round(pair["angle"], 2), "distance": round(pair["distance"], 6)})
     big = lambda part: part["dims"][1] >= .15 * radius
     gaps = {}
     for (i, j), samples in helpers["_gaps"](parts, everything, radius, big).items():

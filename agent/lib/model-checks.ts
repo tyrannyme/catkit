@@ -66,7 +66,16 @@ export type CheckFacts = {
   overlaps?: Array<{
     parts: [string, string];
     samples: number;
-    places?: Array<{ samples: number; at: Point; size: number }>;
+    places?: Array<{
+      samples: number;
+      at: Point;
+      size: number;
+      /** The two faces there: each one's object, and its index among that object's triangles. */
+      faces?: Array<[string, number]>;
+      /** Degrees between them, and metres. */
+      angle?: number;
+      distance?: number;
+    }>;
     placeCount?: number;
   }>;
   gaps?: Array<{ parts: [string, string]; width: number; at?: Point }>;
@@ -252,12 +261,20 @@ export function evaluateChecks(
   if (!floating.length) passed.push("floating parts");
 
   const overlaps = facts.overlaps ?? [];
+  const pairOf = ({
+    faces,
+    angle = 0,
+    distance = 0,
+  }: NonNullable<(typeof overlaps)[number]["places"]>[number]) =>
+    faces
+      ? `, where triangles ${faces.map(([name, index]) => `${index} of "${name}"`).join(" and ")} in the exported GLB ${angle < 0.01 && distance < 1e-5 ? "lie in one plane" : `are ${+angle.toFixed(2)}° and ${+(distance * 1000).toFixed(2)} mm apart`}`
+      : "";
   const sharing = (overlap: (typeof overlaps)[number], says: string, into = places) => {
     const spots = overlap.places ?? [];
     const others = (overlap.placeCount ?? spots.length) - 1;
     const next = spots.slice(1, 3).map(({ at }) => point(at));
     for (const spot of spots.slice(1, 3)) place("overlap", overlap.parts, spot, says, into);
-    return `${place("overlap", overlap.parts, spots[0] ?? {}, `${says}${where(spots[0]?.at)}`, into)}${others > 0 ? ` and ${count(others)} more ${others === 1 ? "place" : "places"}, such as ${next.join("; ")}` : ""}`;
+    return `${place("overlap", overlap.parts, spots[0] ?? {}, `${says}${where(spots[0]?.at)}${spots[0] ? pairOf(spots[0]) : ""}`, into)}${others > 0 ? ` and ${count(others)} more ${others === 1 ? "place" : "places"}, such as ${next.join("; ")}` : ""}`;
   };
   // A few samples is a sliver at an edge; more is a visible patch.
   limited(
