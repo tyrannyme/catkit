@@ -50,7 +50,8 @@ and a 22px status bar.
   elevated shadow) with 26px quiet buttons grouped by separators: transform tools,
   snap, world/local and undo at the top left; Annotate and Capture at the top right
   with the axis gizmo under them (click an axis end to look down it); the camera menu
-  (projection, front/right/top, framing, each with its key) at the bottom right; and
+  (projection, front/right/top, framing, each with its key, then the scene's saved
+  shots, each with a submenu) at the bottom right; and
   for the selection, the contextual task bar centred above the bottom edge (open
   the model, duplicate, hide, group, align, array, frame, Ask agent), whose labels
   drop below 640px.

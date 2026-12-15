@@ -226,10 +226,10 @@ export function createFilm({
   const tangent = new THREE.Vector3();
   const still = new THREE.Vector3();
   /**
-   * Shows the film at a time. Its last moment is where each motion ends, not where a loop restarts.
+   * Moves the objects to a time. The last moment is where each motion ends, not where a loop restarts.
    * Before the film's start everything comes the way it goes on, for the trails it has by then.
    */
-  const poseAt = (seconds: number): THREE.Camera => {
+  const moveAt = (seconds: number) => {
     const at = THREE.MathUtils.clamp(seconds, 0, film.seconds);
     const early = Math.min(seconds, 0);
     for (const { root, rest, path, clip, seat } of movers) {
@@ -261,7 +261,11 @@ export function createFilm({
         matrix.decompose(root.position, root.quaternion, root.scale);
       } else root.scale.copy(rest.scale);
     }
-    return aim(filmCamera(shot, at));
+  };
+  /** Shows the film at a time: its objects and its camera. */
+  const poseAt = (seconds: number): THREE.Camera => {
+    moveAt(seconds);
+    return aim(filmCamera(shot, THREE.MathUtils.clamp(seconds, 0, film.seconds)));
   };
 
   /** What stands elsewhere at the end than at the start, and is in the picture at either. */
@@ -332,6 +336,7 @@ export function createFilm({
   return {
     shot,
     notes,
+    moveAt,
     poseAt,
     jumps,
     /** Puts every object back where the scene has it. */
@@ -411,12 +416,12 @@ export interface FilmEffects {
 }
 
 /**
- * Takes a film's effects through its frames. They depend on all that came before, so `reach` poses
- * the scene and plays them for every frame up to the wanted one, from `ahead` frames before the
+ * Takes a film's effects through its frames. They depend on all that came before, so `reach` moves
+ * the objects and plays them for every frame up to the wanted one, from `ahead` frames before the
  * film; an earlier frame than the last starts them again.
  */
 export function filmRun(
-  film: Pick<Film, "shot" | "poseAt">,
+  film: Pick<Film, "shot" | "moveAt">,
   effects: FilmEffects | undefined,
   { fps, count, ahead }: { fps: number; count: number; ahead: number },
 ) {
@@ -431,7 +436,7 @@ export function filmRun(
       if (index < played) played = -Infinity;
       while (played < index) {
         played = Math.max(played + 1, -ahead);
-        film.poseAt(timeOf(played));
+        film.moveAt(timeOf(played));
         effects.play(played / fps, loop && played % count === 0);
       }
     },
@@ -594,6 +599,8 @@ export function createFilmPreview(film: Film, publish: (timeline: ClipTimeline |
   const { seconds, fps, loop: loops } = film.shot.film;
   const frames = Math.max(1, Math.round(seconds * fps));
   let time = 0;
+  /** How often a film that loops has run into its start since it was last taken elsewhere. */
+  let pass = 0;
   let playing = true;
   let loop = loops === true;
   let speed = 1;
@@ -623,6 +630,7 @@ export function createFilmPreview(film: Film, publish: (timeline: ClipTimeline |
   return {
     film,
     playing: () => playing,
+    at: () => ({ time, pass }),
     /** Whether the view is the film's, and nobody has turned it since. */
     following: () => following,
     /** Shows the film where the display's frame at `now` finds it. */
@@ -631,8 +639,10 @@ export function createFilmPreview(film: Film, publish: (timeline: ClipTimeline |
       time += (clock ? Math.min((now - clock) / 1000, 0.1) : 0) * speed;
       clock = now;
       if (time >= seconds) {
-        if (loop) time %= seconds;
-        else {
+        if (loop) {
+          time %= seconds;
+          if (loops) pass += 1;
+        } else {
           time = seconds;
           playing = false;
         }
@@ -647,6 +657,7 @@ export function createFilmPreview(film: Film, publish: (timeline: ClipTimeline |
     change({ time: at, step, playing: play, loop: again, speed: rate }: ClipChange) {
       if (again !== undefined) loop = again;
       if (rate !== undefined) speed = rate;
+      if (at !== undefined || step !== undefined) pass = 0;
       if (at !== undefined) time = THREE.MathUtils.clamp(at, 0, seconds);
       if (step !== undefined) {
         playing = false;
@@ -654,7 +665,7 @@ export function createFilmPreview(film: Film, publish: (timeline: ClipTimeline |
         time = (loop ? (next + frames) % frames : THREE.MathUtils.clamp(next, 0, frames)) / fps;
       }
       if (play !== undefined) {
-        if (play && time >= seconds) time = 0;
+        if (play && time >= seconds) time = pass = 0;
         playing = play;
         clock = 0;
       }
@@ -664,3 +675,31 @@ export function createFilmPreview(film: Film, publish: (timeline: ClipTimeline |
   };
 }
 export type FilmPreview = ReturnType<typeof createFilmPreview>;
+
+/**
+ * Plays a scene's effects along with a film in the viewport, tick by tick as in the finished one.
+ * Call what it returns for each frame that is drawn. Going back runs them again from before the
+ * film's start.
+ */
+export function previewEffects(
+  { film, at }: Pick<FilmPreview, "film" | "at">,
+  effects: FilmEffects,
+): () => void {
+  const own = filmFrames(film.shot.film, "webm", false);
+  const fps = 60;
+  const count = (own.count * fps) / own.fps;
+  const { reach } = filmRun(film, effects, {
+    fps,
+    count,
+    ahead: Math.ceil(effects.warm * fps) + 1,
+  });
+  let shown = -1;
+  return () => {
+    const { time, pass } = at();
+    const index = pass * count + Math.min(Math.floor(time * fps + 1e-6), count);
+    if (index === shown) return;
+    shown = index;
+    reach(index);
+    film.moveAt(time);
+  };
+}

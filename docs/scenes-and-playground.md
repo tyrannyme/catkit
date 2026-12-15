@@ -84,9 +84,10 @@ that jumps out of sight.
 folder, always out of sight, and a conversation's link to the file shows it in its folder. A GIF has at
 most 20 frames a second and 255 colours, and is several times larger than a WebM: film it at half the
 size. In the camera menu the shot shows its seconds, and **Play its film** plays it in the viewport on
-the timeline that clips have; particles and effects keep their own time there, and run as they will in
-the film only once it is exported. **Export WebM** there saves it where you choose, and turning the
-camera pauses it so you can look around.
+the timeline that clips have, with the scene's effects as they will be in the film. Only ambient
+particles keep their own time there, and a fade into the start shows once it is exported.
+**Export WebM** there saves it where you choose, and turning the camera pauses it so you can look
+around.
 
 On a GPU a 4-second film at 1280 × 720 takes about 3 seconds, and about 4 in a scene of 500 objects.
 Without one, each frame takes seconds.

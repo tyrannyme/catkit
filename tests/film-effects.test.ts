@@ -3,7 +3,13 @@ import { beforeEach, test } from "node:test";
 import * as THREE from "three";
 import type {} from "../src/renderer/globals.d.ts";
 import { viewportEffects } from "../src/renderer/viewport-effects.ts";
-import { createFilm, filmFrames, filmRun } from "../src/renderer/viewport-film.ts";
+import {
+  createFilm,
+  createFilmPreview,
+  filmFrames,
+  filmRun,
+  previewEffects,
+} from "../src/renderer/viewport-film.ts";
 import { installViewportHost } from "../src/renderer/viewport-host.ts";
 import { effectSetSchema, type SceneEffect } from "../src/shared/effects.ts";
 import type { Pack } from "../src/shared/pack.ts";
@@ -90,7 +96,7 @@ async function stage(rows: Omit<SceneEffect, "set">[]) {
       });
   const drawn = () => inOrder().toSorted();
   /** The film of a shot as the viewport makes it: its effects run, and each wanted frame drawn. */
-  const film = (motion: z.input<typeof filmSchema>, format: "webm" | "gif" | "sheet" = "webm") => {
+  const shoot = (motion: z.input<typeof filmSchema>, format: "webm" | "gif" | "sheet") => {
     const parsed = filmSchema.parse(motion) as ShotFilm;
     const shot = {
       name: "Pass",
@@ -115,6 +121,10 @@ async function stage(rows: Omit<SceneEffect, "set">[]) {
     });
     const { fps, count } = filmFrames(parsed, format, false);
     const needs = effects.film({ seconds: count / fps, loop: parsed.loop === true })!;
+    return { made, needs, fps, count };
+  };
+  const film = (motion: z.input<typeof filmSchema>, format: "webm" | "gif" | "sheet" = "webm") => {
+    const { made, needs, fps, count } = shoot(motion, format);
     const ahead = Math.ceil(needs.warm * fps) + 1;
     const run = filmRun(made, { warm: needs.warm, play: effects.play }, { fps, count, ahead });
     const at = (index: number) => {
@@ -124,7 +134,20 @@ async function stage(rows: Omit<SceneEffect, "set">[]) {
     };
     return { needs, count, at };
   };
-  return { effects, film, drawn, inOrder };
+  /** The film of a shot as the viewport plays it, drawn at a time on the display's clock. */
+  const preview = (motion: z.input<typeof filmSchema>) => {
+    const { made, needs } = shoot(motion, "webm");
+    const playing = createFilmPreview(made, () => {});
+    const run = previewEffects(playing, { warm: needs.warm, play: effects.play });
+    const at = (now: number) => {
+      playing.advance(now);
+      run();
+      effects.tick(0, eye);
+      return drawn();
+    };
+    return { playing, at, kite };
+  };
+  return { effects, film, preview, drawn, inOrder };
 }
 
 const circle: [number, number, number][] = [
@@ -208,6 +231,39 @@ test("an effect that plays once plays with the film, and once in each pass of a 
   assert.equal(at(0).length, 6);
   assert.equal(at(count - 1).length, 0);
   assert.equal(at(count).length, 6);
+});
+
+test("a film that plays in the viewport shows its effects as the finished one does", async () => {
+  const { film, preview } = await stage([
+    { effect: "smoke", position: [0, 0, 0], seed: 4 },
+    { effect: "trail", attach: tail },
+    { effect: "burst", position: [2, 0, 0] },
+  ]);
+  const motion = { seconds: 2, fps: 60 as const, loop: true, objects: flight(circle, true) };
+  const { at: made } = film(motion);
+  const wanted = new Map([0, 30, 90].map((index) => [index, made(index)]));
+  const { playing, at, kite } = preview(motion);
+  // A display's frames, some of them late.
+  let now = 1000;
+  const until = (seconds: number) => {
+    for (const end = now + seconds * 1000; now < end - 1e-6;)
+      at((now = Math.min(end, now + (now % 3 ? 16 : 50))));
+    return at(now);
+  };
+  assert.deepEqual(at(now), wanted.get(0));
+  assert.deepEqual(until(0.5), wanted.get(30));
+  assert.deepEqual(until(2), wanted.get(30), "a pass later");
+  playing.pause();
+  const { x } = kite.position;
+  assert.deepEqual(until(1), wanted.get(30), "they wait with it");
+  assert.equal(kite.position.x, x);
+  for (const index of [90, 0, 30]) {
+    playing.change({ time: index / 60 });
+    assert.deepEqual(at(now), wanted.get(index), `taken to frame ${index}`);
+  }
+  playing.change({ playing: true });
+  at(now);
+  assert.deepEqual(until(1), wanted.get(90));
 });
 
 test("a mount that flies on a path has its trail from the first frame, and none back to the start", async () => {

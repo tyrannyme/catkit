@@ -68,6 +68,7 @@ import {
   createFilmPreview,
   filmCamera,
   filmFrames,
+  previewEffects,
   shootFilm,
   type Film,
   type FilmPreview,
@@ -725,6 +726,8 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
       };
       /** The film that plays in the Scene view. */
       let filmPreview: FilmPreview | null = null;
+      /** Takes the scene's effects to where the film is; made once they have loaded. */
+      let filmEffects: (() => void) | null = null;
       /** The seconds that particles are at while a film is drawn; the wall clock's otherwise. */
       let filmClock: number | null = null;
       /** Ends the recording of the film that plays. */
@@ -733,6 +736,8 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         if (!filmPreview) return;
         filmPreview.film.restore();
         filmPreview = null;
+        filmEffects = null;
+        effects.film(null);
         timelineStore.set(null);
         setFilming(false);
         invalidate();
@@ -750,6 +755,12 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             return camera;
           },
         });
+      };
+      /** Makes the scene's effects ready for a film of a shot. */
+      const effectsFor = ({ film }: FilmRequest["shot"], format: FilmRequest["format"]) => {
+        const { fps, count } = filmFrames(film, format, false);
+        const filmed = effects.film({ seconds: count / fps, loop: film.loop === true });
+        return filmed && { ...filmed, play: effects.play };
       };
       const publishClip = () => timelineStore.set(clipModel?.player.timeline() ?? null);
       const playClip = (name: string | null, repetitions?: number) => {
@@ -1360,7 +1371,8 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
         instancing,
         assetRoots,
         particles: {
-          moving: () => particles.moving() || effects.moving(),
+          moving: () =>
+            particles.moving() || (effects.moving() && filmPreview?.playing() !== false),
           tick: (time, height) => {
             particles.tick(time, height);
             effects.tick(time, camera);
@@ -1402,7 +1414,14 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             }
             publishClip();
           }
-          filmPreview?.advance(now);
+          if (filmPreview) {
+            filmPreview.advance(now);
+            if (!filmEffects && !effects.pending()) {
+              const filmed = effectsFor(filmPreview.film.shot, "webm");
+              filmEffects = filmed ? previewEffects(filmPreview, filmed) : () => {};
+            }
+            filmEffects?.();
+          }
           for (const helper of selectionHelpers) helper.update();
           for (const update of updateMarkers) update();
           controls.update();
@@ -1670,8 +1689,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           const { position, target } = shot.camera;
           const distance = new THREE.Vector3(...position).distanceTo(new THREE.Vector3(...target));
           const shadows = environment.shadeAround(Math.min(distance * 3, 60));
-          const { fps, count } = filmFrames(shot.film, format, false);
-          const filmed = effects.film({ seconds: count / fps, loop: shot.film.loop === true });
+          const filmed = effectsFor(shot, format);
           for (const note of filmed?.notes ?? []) film.notes.add(note);
           try {
             return await withViewportSizeAsync(renderer, navigation, shot.width, shot.height, () =>
@@ -1679,7 +1697,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
                 film,
                 format,
                 fades: particles.moving() || filmed?.joins === false,
-                effects: filmed ? { warm: filmed.warm, play: effects.play } : undefined,
+                effects: filmed ?? undefined,
                 signal,
                 onFrame,
                 async draw(clock, onto) {
