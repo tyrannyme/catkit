@@ -39,6 +39,7 @@ import {
   updateModel,
   updatePack,
 } from "./store.ts";
+import { fileOperations } from "../engine/operations/files.ts";
 import { releaseOperations } from "../engine/operations/release.ts";
 import { knownLicense } from "../shared/licenses.ts";
 
@@ -212,6 +213,24 @@ test("a release's GLBs carry collision, and the revisions stay as they were", as
 
   const again = await prepareStorePack(pack.id, showcase());
   assert.deepEqual(again.files["GLB/market-cart.glb"], files["GLB/market-cart.glb"]);
+});
+
+test("GLB exports report the release size and leave collision out of the copy", async () => {
+  const pack = willowMarket();
+  const [cart, lantern] = getPack(pack.id).models;
+  updateModel(pack.id, lantern!.id, { collision: "none" });
+  const to = path.join(dataDirectory, "exports");
+  const operation = fileOperations.find(({ name }) => name === "export_models")!;
+  const { data } = await operation.run(
+    { packId: pack.id, models: [cart!.id, lantern!.id], format: "glb", to } as never,
+    { path: path.resolve, signal: new AbortController().signal, progress() {} } as never,
+  );
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const exported = (data as { files: { file: string; releaseBytes: number }[] }).files;
+  assert.equal(exported[0]!.releaseBytes, files["GLB/market-cart.glb"]!.length);
+  assert.ok(fs.statSync(exported[0]!.file).size < exported[0]!.releaseBytes);
+  assert.equal(exported[1]!.releaseBytes, files["GLB/Props/street-lantern.glb"]!.length);
+  assert.equal(fs.statSync(exported[1]!.file).size, exported[1]!.releaseBytes);
 });
 
 test("a model without collision still gets its release name, with the same geometry", async () => {

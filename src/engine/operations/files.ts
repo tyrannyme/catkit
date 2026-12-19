@@ -18,6 +18,7 @@ import {
   readRevisionVoxBytes,
 } from "../../main/store.ts";
 import { CatkitError } from "../../shared/errors.ts";
+import { addGlbCollision } from "../../main/glb-collision.ts";
 import { mergeGlbParts } from "../../main/glb-parts.ts";
 import { orderTextureSets } from "../../main/glb-texture-sets.ts";
 import { inspectGlbComplexity } from "../../shared/glb-complexity.ts";
@@ -208,7 +209,14 @@ export const fileOperations = [
       const pack = getPack(packId);
       const single = models.length === 1 && path.extname(to).toLowerCase() === `.${format}`;
       const used = new Set<string>();
-      const files: { model: string; file?: string; leftOut?: string[]; error?: string }[] = [];
+      const files: {
+        model: string;
+        file?: string;
+        releaseBytes?: number;
+        releaseError?: string;
+        leftOut?: string[];
+        error?: string;
+      }[] = [];
       for (const id of models) {
         signal.throwIfAborted();
         const model = pack.models.find((item) => item.id === id)!;
@@ -218,13 +226,33 @@ export const fileOperations = [
           files.push({ model: model.name, error: "It has no version yet." });
           continue;
         }
-        let stem = releaseSlug(model.name);
-        for (let again = 2; used.has(stem); again += 1)
-          stem = `${releaseSlug(model.name)}-${again}`;
+        const slug = releaseSlug(model.name);
+        let stem = slug;
+        for (let again = 2; used.has(stem); again += 1) stem = `${slug}-${again}`;
         used.add(stem);
         const file = single ? resolve(to) : path.join(resolve(to), `${stem}.${format}`);
         refuseExisting(file, overwrite);
         try {
+          if (format === "glb") {
+            const source = orderTextureSets(readModelBytes(packId, id));
+            const bytes = mergeGlbParts(source, stem);
+            writeWhole(file, bytes, { overwrite });
+            // Fitting can fail independently of exporting. A release keeps the original
+            // slug even when two files from different folders share a name here.
+            try {
+              const glb = stem === slug ? bytes : mergeGlbParts(source, slug);
+              const released = addGlbCollision(glb, model.collision, !!model.acceptance?.edges);
+              files.push({ model: model.name, file, releaseBytes: released.bytes.length });
+            } catch (cause) {
+              files.push({
+                model: model.name,
+                file,
+                releaseError: cause instanceof Error ? cause.message : String(cause),
+              });
+            }
+            await new Promise(setImmediate);
+            continue;
+          }
           let leftOut: string[] = [];
           if (format === "fbx") {
             const folder = temporaryFolder("export");
@@ -237,11 +265,9 @@ export const fileOperations = [
             }
           } else {
             const bytes =
-              format === "glb"
-                ? mergeGlbParts(orderTextureSets(readModelBytes(packId, id)), stem)
-                : format === "blend"
-                  ? revision.blendPath && readRevisionBlendBytes(packId, id, revision.id)
-                  : readRevisionVoxBytes(packId, id, revision.id);
+              format === "blend"
+                ? revision.blendPath && readRevisionBlendBytes(packId, id, revision.id)
+                : readRevisionVoxBytes(packId, id, revision.id);
             if (!bytes) throw new Error(`This version has no ${format} file.`);
             writeWhole(file, bytes, { overwrite });
           }

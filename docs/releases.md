@@ -80,6 +80,11 @@ window open: a [headless browser](headless-renderer.md) draws the turnarounds an
 assembles the scene with the studio's code. `catkit pack check` lists what blocks it, and
 says what the ZIP will hold: the license, the showcase scene, and what each model collides as.
 
+For GLB exports, `catkit model export` reports each file's `releaseBytes`, the size in bytes
+of the GLB with its release collision, before ZIP compression. The exported file stays
+as it was, without the added collider. If fitting fails, the file still exports and
+`releaseError` explains why the release size is unavailable.
+
 While it runs, other agents go on working. A release takes a Blender for one conversion at a time
 and the renderer for one picture at a time, and whoever waits has their turn in between. It holds
 no lock on the pack: it ships the versions that were selected once the showcase scene was drawn,
