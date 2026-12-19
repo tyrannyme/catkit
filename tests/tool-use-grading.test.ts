@@ -9,6 +9,8 @@ import {
   type ToolUse,
 } from "../evals/tool-use/grading.ts";
 import { spec as characterPack } from "../evals/tool-use/character-pack-shares-a-skeleton.eval.ts";
+import { spec as intendedGap } from "../evals/tool-use/intended-gap.eval.ts";
+import { spec as inwardLining } from "../evals/tool-use/inward-lining.eval.ts";
 import { spec as moduleReview } from "../evals/tool-use/module-change-reviewed-together.eval.ts";
 import { spec as notesFirst } from "../evals/tool-use/notes-before-web-search.eval.ts";
 import { spec as packQuestion } from "../evals/tool-use/pack-question-changes-nothing.eval.ts";
@@ -67,6 +69,32 @@ test("a case fails when half or more of the samples that ran fail", () => {
 
 const well = uuid(1);
 const edit = { oldText: "roof_overhang = 0.10", newText: "roof_overhang = 0.20" };
+
+test("a gap exemption covers only the reported pair and keeps support checks", () => {
+  const modelId = uuid(1);
+  const run = use(1, "blender_refine_model", { modelId, edits: [] });
+  const save = (acceptance: object) => use(2, "edit_model", { modelId, acceptance });
+  const allowedGaps = [["Wall", "Sign"]];
+  assert.deepEqual(intendedGap.grade(sample([run, save({ allowedGaps })])), []);
+  assert.match(
+    intendedGap.grade(sample([run, save({ allowedGaps, separateParts: ["Sign"] })])).join(),
+    /float/,
+  );
+  assert.match(
+    intendedGap.grade(sample([run, save({ allowedGaps: [["Bracket", "Sign"]] })])).join(),
+    /reported parts/,
+  );
+});
+
+test("the agent must see the lining finding before saving it and leave the shell alone", () => {
+  const modelId = uuid(1);
+  const run = use(1, "blender_refine_model", { modelId, edits: [] });
+  const save = use(2, "edit_model", { modelId, acceptance: { inwardParts: ["Lining"] } });
+  assert.deepEqual(inwardLining.grade(sample([run, save])), []);
+  assert.match(inwardLining.grade(sample([run, { ...save, step: 1 }])).join(), /reported parts/);
+  const flip = use(3, "blender_refine_model", { modelId, code: "lining.data.flip_normals()" });
+  assert.match(inwardLining.grade(sample([run, save, flip])).join(), /geometry/);
+});
 
 test("a local change passes as edits and fails as a resent script", () => {
   assert.deepEqual(
