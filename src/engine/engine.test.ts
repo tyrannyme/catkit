@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { testEngine } from "../../tests/fake-worker.ts";
+import { callers, testEngine } from "../../tests/fake-worker.ts";
 import { encodePng } from "../../agent/lib/image-limits.ts";
 import { addReference, getPack, updateModel } from "../main/store.ts";
 
@@ -747,6 +747,38 @@ test("a review of many models sends six pictures, and the call that shows each o
   const { reviewId } = data as Record<string, any>;
   const closeUps = await ask(`review_view { reviewId: "${reviewId}", view: "contacts" }`);
   assert.deepEqual([closeUps.data.shown.length, closeUps.data.without.length], [1, 11]);
+});
+
+test("finished review pictures survive a restart without reopening the review", async (t) => {
+  const { engine, ok, open, packId } = await market(t);
+  const models = ["Barrel", "Crate"];
+  await ok("build_models", { packId, models: models.map((model) => ({ model, code: "box()" })) });
+  const { reviewId } = await ok("review", { packId, models });
+  for (const model of models)
+    await ok("submit_review", { reviewId, verdicts: [{ model, verdict: "ready" }] });
+  await engine.close();
+  const next = open();
+  t.after(() => next.close());
+  const restarted = callers(next);
+  assert.deepEqual((await restarted.ok("list_reviews", { packId })).reviews, []);
+  const verdicts = [{ model: "Barrel", verdict: "ready" }];
+  assert.equal((await restarted.fails("submit_review", { reviewId, verdicts })).code, "not_found");
+  const viewed = await restarted.call("review_view", { reviewId });
+  assert.ok(viewed.ok && "result" in viewed);
+  assert.deepEqual(viewed.result.data, { view: "review", shown: models });
+  const images = viewed.result.images!;
+  assert.equal(images.length, 2);
+  fs.unlinkSync(images[0]!.path);
+  assert.deepEqual(await restarted.ok("review_view", { reviewId }), {
+    view: "review",
+    shown: ["Crate"],
+    without: ["Barrel"],
+  });
+  fs.unlinkSync(images[1]!.path);
+  assert.equal((await restarted.fails("review_view", { reviewId })).code, "not_found");
+  assert.deepEqual((await restarted.ok("review_view", { reviewId, view: "contacts" })).shown, [
+    "Barrel",
+  ]);
 });
 
 test("a person's review waits for them", async (t) => {

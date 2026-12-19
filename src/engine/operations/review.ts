@@ -380,13 +380,16 @@ export const reviewOperations = [
       view: z.enum(views).default("review"),
     }),
     run({ reviewId, model, models, view }, { services }) {
-      const { packId, images, briefs } = services.reviews.read(reviewId);
+      const { packId, images, briefs } = services.reviews.pictures(reviewId);
       const named = [...(models ?? []), ...(model === undefined ? [] : [model])];
       const wanted = named.length
         ? named.map((name) => findNamed(name, briefs, "model in this review"))
         : briefs;
+      const available = images.filter(
+        (image) => image.modelId && fs.existsSync(packFile(packId, image.path)),
+      );
       const found = wanted.flatMap(({ id, name }) => {
-        const image = images.find((item) => shows(item, id, view));
+        const image = available.find((item) => shows(item, id, view));
         return image ? [{ name, path: image.path }] : [];
       });
       const without = wanted
@@ -394,12 +397,14 @@ export const reviewOperations = [
         .filter((name) => !found.some((image) => image.name === name));
       if (!found.length) {
         const has = views.filter((item) =>
-          images.some((image) => wanted.some(({ id }) => shows(image, id, item))),
+          available.some((image) => wanted.some(({ id }) => shows(image, id, item))),
         );
         throw new CatkitError(
           "not_found",
           `${wanted.length > 1 ? "Those models have" : `${wanted[0]!.name} has`} no ${view} image in this review.`,
-          `There ${has.length === 1 ? "is" : "are"} ${has.join(", ")}.`,
+          has.length
+            ? `There ${has.length === 1 ? "is" : "are"} ${has.join(", ")}.`
+            : "No images remain for this selection.",
         );
       }
       const files = found.map((image) => packFile(packId, image.path));

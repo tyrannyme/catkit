@@ -24,10 +24,24 @@ export interface PendingReview extends OpenReview {
 
 const kept = 7 * 24 * 60 * 60 * 1000;
 
+type ReviewPictures = Pick<PendingReview, "packId" | "images"> & {
+  briefs: { id: string; name: string }[];
+};
+
 /** Reviews waiting for a verdict, on disk: the answer may come after the engine restarted. */
 export function createReviews(library: string) {
   const folder = path.join(library, "reviews");
   const fileOf = (id: string) => path.join(folder, `${id}.json`);
+  const picturesOf = (id: string) => path.join(folder, "finished", `${id}.json`);
+  // Keep the image index out of the scan for waiting reviews and discard the verdict inputs.
+  const finish = ({ id, packId, images, briefs }: PendingReview) => {
+    writeJson(picturesOf(id), {
+      packId,
+      images: images.filter((image) => image.modelId),
+      briefs: briefs.map(({ id, name }) => ({ id, name })),
+    } satisfies ReviewPictures);
+    fs.rmSync(fileOf(id), { force: true });
+  };
   const all = () => {
     if (!fs.existsSync(folder)) return [];
     return fs
@@ -36,7 +50,7 @@ export function createReviews(library: string) {
       .flatMap((name) => readDisposable<PendingReview>(path.join(folder, name)) ?? [])
       .filter((review) => {
         if (Date.now() - Date.parse(review.createdAt) < kept) return true;
-        fs.rmSync(fileOf(review.id), { force: true });
+        finish(review);
         return false;
       });
   };
@@ -44,7 +58,7 @@ export function createReviews(library: string) {
   const settle = (review: PendingReview, modelIds: string[]) => {
     const candidates = review.candidates.filter((item) => !modelIds.includes(item.modelId));
     if (candidates.length) writeJson(fileOf(review.id), { ...review, candidates });
-    else fs.rmSync(fileOf(review.id), { force: true });
+    else finish(review);
   };
   return {
     open(
@@ -53,7 +67,10 @@ export function createReviews(library: string) {
       images: ReviewImage[],
       who: { by: "agent" | "person"; owner: string },
     ): string {
-      const id = `review-${randomBytes(4).toString("hex")}`;
+      let id: string;
+      do {
+        id = `review-${randomBytes(4).toString("hex")}`;
+      } while (fs.existsSync(fileOf(id)) || fs.existsSync(picturesOf(id)));
       // The new renders replace any of the same models still waiting for a verdict.
       for (const other of all())
         if (other.packId === review.packId && other.mode === review.mode)
@@ -87,6 +104,10 @@ export function createReviews(library: string) {
         `No review ${id} waits for a verdict.`,
         "Run review again for those models.",
       );
+    },
+    pictures(id: string): ReviewPictures {
+      const saved = /^review-[0-9a-f]+$/.test(id) && readDisposable<ReviewPictures>(picturesOf(id));
+      return saved || this.read(id);
     },
     settle(id: string, modelIds: string[]): void {
       settle(this.read(id), modelIds);
