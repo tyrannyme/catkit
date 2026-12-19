@@ -199,7 +199,8 @@ export interface PlaygroundScene {
   /** Missing on scenes without groups. */
   groups?: SceneGroup[];
   background: "cream" | "sky" | "slate";
-  ground: "plain" | "grid";
+  /** none leaves out the floor, for a scene in the air or in space. */
+  ground: "plain" | "grid" | "none";
   lighting: "studio" | "warm" | "dusk";
   environment?: SceneEnvironment;
   terrain?: SceneTerrain;

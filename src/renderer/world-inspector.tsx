@@ -434,6 +434,15 @@ export function WorldInspector({
             <label className="inspector-check">
               <input
                 type="checkbox"
+                checked={scene.ground !== "none"}
+                onChange={(event) => onChange({ ground: event.target.checked ? "plain" : "none" })}
+              />
+              Show ground
+            </label>
+            <label className="inspector-check">
+              <input
+                type="checkbox"
+                disabled={scene.ground === "none"}
                 checked={scene.ground === "grid"}
                 onChange={(event) => onChange({ ground: event.target.checked ? "grid" : "plain" })}
               />

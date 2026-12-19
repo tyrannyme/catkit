@@ -114,8 +114,8 @@ export interface ShowcaseSceneSettings {
   sky: { topColor: string; horizonColor: string };
   /** Exponential squared fog, as three.js FogExp2: 1 - exp(-(density × distance)²). */
   fog: { color: string; density: number };
-  /** The endless floor around the terrain. */
-  ground: { color: string; height: number };
+  /** The endless floor around the terrain; `hidden` when the scene has none. */
+  ground: { color: string; height: number; hidden?: true };
   exposure: number;
   /**
    * The HDRI environment map, when the scene is lit by one; it then replaces the
@@ -199,7 +199,11 @@ export function showcaseSceneSettings(
       ? { topColor: environment.skyTop, horizonColor: environment.skyHorizon }
       : { topColor: environment.background, horizonColor: environment.background },
     fog: { color: environment.fogColor, density: environment.fogDensity },
-    ground: { color: environment.ground, height: sceneFloorHeight(scene.terrain) },
+    ground: {
+      color: environment.ground,
+      height: sceneFloorHeight(scene.terrain),
+      ...(scene.ground === "none" ? { hidden: true as const } : {}),
+    },
     exposure: environment.exposure,
     ...(hdri && settings
       ? {

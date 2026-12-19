@@ -269,7 +269,10 @@ export function createViewportEnvironment(
       for (const mesh of [...terrain, ...(water ? [water.mesh] : [])]) box.expandByObject(mesh);
       return box;
     },
-    surfaces: (): THREE.Object3D[] => [...terrain.slice().reverse(), floor],
+    surfaces: (): THREE.Object3D[] => [
+      ...terrain.slice().reverse(),
+      ...(floor.visible ? [floor] : []),
+    ],
     /** Reflections draw with a copy of the view's camera; keep its layers the view's own. */
     followCamera(camera: THREE.Camera) {
       if (water) water.reflectionCamera(camera).layers.mask = camera.layers.mask;
@@ -411,6 +414,7 @@ export function createViewportEnvironment(
       const fromFog = currentFog.density;
       const toFog = mode === "playground" ? to.fogDensity : 0;
       const toGrid = mode === "playground" && scene.ground === "grid" ? 0.26 : 0;
+      floor.visible = mode !== "playground" || scene.ground !== "none";
       return (progress: number) => {
         for (const { current, start, target } of colorTargets)
           current.lerpColors(start, target, progress);

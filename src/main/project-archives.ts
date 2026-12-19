@@ -375,7 +375,7 @@ function validPack(value: unknown, available: Set<string>, missing: string[]): v
         isId(scene.id) &&
         typeof scene.name === "string" &&
         ["cream", "sky", "slate"].includes(String(scene.background)) &&
-        ["plain", "grid"].includes(String(scene.ground)) &&
+        ["plain", "grid", "none"].includes(String(scene.ground)) &&
         ["studio", "warm", "dusk"].includes(String(scene.lighting)) &&
         validVector(scene.camera, 3) &&
         Array.isArray(scene.objects) &&

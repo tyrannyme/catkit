@@ -46,7 +46,7 @@ opens and again after every change:
   models stay in the picture only. README.txt and manifest.json list those omissions.
   The GLB leaves out lights, cameras and editing helpers. Its JSON records the saved
   camera and the resolved sun, sky,
-  ambient light, fog, floor and exposure, in the GLB's Y-up metres. The picture beside it is
+  ambient light, fog, floor (`hidden` when the scene has none) and exposure, in the GLB's Y-up metres. The picture beside it is
   1920 × 1080, drawn from the scene's saved camera. The store images' cover and turn show
   the same scene.
 - **Godot check** shows whether the latest pack check failed any piece or predates a

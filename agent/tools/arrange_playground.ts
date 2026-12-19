@@ -321,7 +321,10 @@ export const arrangementSchema = z
         "Make, change or dissolve groups; objectIds leave their old group. rotate and scale act about the members' centre. Applied last; objects added in this call have no IDs yet.",
       ),
     background: z.enum(["cream", "sky", "slate"]).optional(),
-    ground: z.enum(["plain", "grid"]).optional(),
+    ground: z
+      .enum(["plain", "grid", "none"])
+      .optional()
+      .describe("none leaves out the floor, for a scene in the air or in space."),
     lighting: z.enum(["studio", "warm", "dusk"]).optional(),
     environment: environmentPatchSchema
       .nullable()

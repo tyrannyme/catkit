@@ -56,7 +56,7 @@ const inspection = z.object({
     shots: shotsSchema.optional(),
     groups: sceneGroupsSchema.optional(),
     background: z.enum(["cream", "sky", "slate"]),
-    ground: z.enum(["plain", "grid"]),
+    ground: z.enum(["plain", "grid", "none"]),
     lighting: z.enum(["studio", "warm", "dusk"]),
     environment: environmentSchema.optional(),
     terrain: terrainSchema.optional(),

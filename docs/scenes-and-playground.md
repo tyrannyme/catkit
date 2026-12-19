@@ -24,6 +24,7 @@ isn't involved either way.
 field, bloom, color grading and particles. Terrain can be flat or shaped;
 `ground_playground` places standing objects on its surface. Environment overrides
 merge; `environment: null` resets them and `terrain: null` removes the base.
+`ground: "none"` leaves out the endless floor, for a scene in the air or in space.
 Choosing a backdrop or lighting preset clears the corresponding overrides.
 Presets are starting points: the saved capture is the evidence for composition,
 color, depth and atmosphere.
