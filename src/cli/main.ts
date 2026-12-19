@@ -394,9 +394,8 @@ async function main(words: string[]): Promise<number> {
 
   const operations = await loadOperations();
   wording = shellWording([guideOperation, doctorOperation, ...operations]);
-  const local = [guideOperation, doctorOperation, openOperation].find(
-    ({ cli }) => cli.path === first,
-  );
+  const locals = [guideOperation, doctorOperation, openOperation];
+  const local = locals.find(({ cli }) => cli.path === first);
   if (local) {
     const parsed = parseArguments(words.slice(1), local);
     if (parsed.flags.help) process.stdout.write(`${operationHelp(local, wording)}\n`);
@@ -429,8 +428,9 @@ async function main(words: string[]): Promise<number> {
       await client.close();
     }
   }
-  const paths = [...operations, ...ownCommands].map(({ cli }) => cli.path);
-  if (paths.some((item) => item.startsWith(`${first} `)) && (!second || second.startsWith("-"))) {
+  const paths = [...operations, ...ownCommands, ...locals].map(({ cli }) => cli.path);
+  const group = paths.some((item) => item.startsWith(`${first} `));
+  if (group && (!second || second.startsWith("-"))) {
     if (second && !words.includes("--help") && !words.includes("-h"))
       throw usageError(
         `catkit ${first} needs a command before its flags.`,
@@ -446,6 +446,13 @@ async function main(words: string[]): Promise<number> {
           .slice(0, 2)
           .filter((word) => !word.startsWith("-"))
           .join(" ");
+  // A tool's exact name, as in "model claim", is a better clue than spelling.
+  const exact = operations.find(({ name }) => name === (group ? second : first));
+  if (exact)
+    throw usageError(
+      `There is no command ${JSON.stringify(wanted)}. Try \`catkit ${exact.cli.path}\`.`,
+      `\`catkit ${exact.cli.path} --help\` shows what it takes.`,
+    );
   const names = first === "tool" ? operations.map(({ name }) => name) : paths;
   throw usageError(
     `There is no command ${JSON.stringify(wanted)}. Nearest: ${nearest(

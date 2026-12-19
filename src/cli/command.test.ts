@@ -298,6 +298,17 @@ test("model refine names the required note in help and when it is missing", asyn
   assert.match(missing.json().error.message, /catkit model refine needs --note/);
 });
 
+test("unknown commands suggest the tool's command or the nearest spelling", async (t) => {
+  const { run } = shell(t);
+  const claim = await run("model", "claim", "Crate");
+  assert.equal(claim.code, 2);
+  assert.match(claim.json().error.message, /catkit claim take/);
+  assert.match(claim.json().error.next, /catkit claim take --help/);
+  const typo = await run("doctro", "--text");
+  assert.equal(typo.code, 2);
+  assert.match(typo.err, /Nearest: doctor/);
+});
+
 test("a command's answer, errors and exit codes are for programs", { skip }, async (t) => {
   const { run } = shell(t);
   await run("pack", "create", "Market");
