@@ -202,9 +202,13 @@ test(
     updateModel(pack.id, model.id, { status: "ready" });
     const [checked] = (await checkPack(pack.id)).pieces;
     assert.deepEqual(checked!.importErrors, []);
-    const { min: _min, max: _max, ...leaf } = checked!.collision!.moving![0]!;
+    const { min: _min, max: _max, size: leafSize, ...leaf } = checked!.collision!.moving![0]!;
+    const { size, ...collision } = checked!.collision!;
+    const rounded = (sides?: number[]) => sides?.map((side) => +side.toFixed(4));
+    assert.deepEqual(rounded(size), [1.24, 2.2, 0.2]);
+    assert.equal(leafSize?.length, 3);
     assert.deepEqual(
-      { ...checked!.collision, moving: [leaf] },
+      { ...collision, moving: [leaf] },
       {
         shape: "trimesh",
         node: "Collision",
