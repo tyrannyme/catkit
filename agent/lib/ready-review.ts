@@ -80,6 +80,7 @@ export type ModelReview = Verdict & {
   name: string;
   status?: "ready" | "in-progress";
   superseded?: true;
+  supersededBy?: Superseded;
   /** The verdict was saved on the reviewed revision without changing the selected one. */
   earlierRevision?: true;
   next?: string;
@@ -230,7 +231,7 @@ function settleReview(
   mode: ReviewMode,
   fallback: "keep" | "ready",
   superseded?: Superseded | "recorded",
-): Pick<ModelReview, "earlierRevision" | "status" | "superseded" | "next"> {
+): Pick<ModelReview, "earlierRevision" | "status" | "superseded" | "supersededBy" | "next"> {
   if (superseded === "recorded") return { earlierRevision: true as const };
   // Required inspections must finish even when unavailable reviews normally pass.
   const kept =
@@ -249,7 +250,7 @@ function settleReview(
   const step = nextStep(review, mode, kept, superseded);
   return {
     ...(status && !superseded ? { status } : {}),
-    ...(superseded ? { superseded: true as const } : {}),
+    ...(superseded ? { superseded: true as const, supersededBy: superseded } : {}),
     ...(step ? { next: step } : {}),
   };
 }

@@ -640,13 +640,19 @@ test("after a rebuild, defects stay with the reviewed revision and approvals are
   assert.notEqual(rebuilt, reviewed);
   updateModel(packId, ids.Crate!, { status: "ready" });
   const defects = ["The lid is missing."];
-  const { reviews } = await ok("submit_review", {
+  const result = await ok("submit_review", {
     reviewId,
     verdicts: [
       { model: "Crate", verdict: "revise", defects },
       { model: "Barrel", verdict: "ready" },
     ],
   });
+  assert.equal(Object.keys(result)[0], "summary");
+  assert.deepEqual(result.summary, [
+    "Crate — accepted revise (1 defect on the earlier revision)",
+    "Barrel — refused (reviewed revision no longer selected)",
+  ]);
+  const { reviews } = result;
   assert.equal(reviews[0].earlierRevision, true);
   assert.equal(reviews[0].superseded, undefined);
   assert.equal(reviews[0].status, undefined);
@@ -658,6 +664,35 @@ test("after a rebuild, defects stay with the reviewed revision and approvals are
   assert.deepEqual(saved.reviews?.at(-1)?.defects, defects);
   const again = await ok("review", { packId, models: ["Crate"] });
   assert.deepEqual(again.models[0].lastFindings, defects);
+});
+
+test("a partial review submission reports every decision before long findings", async (t) => {
+  const models = ["Crate", "Barrel", "Cart"];
+  const { ok, packId, ids } = await market(t, models);
+  await ok("build_models", { packId, models: models.map((model) => ({ model, code: "box()" })) });
+  const { reviewId } = await ok("review", { packId, models });
+  const crate = { model: "Crate", verdict: "ready" };
+  const first = await ok("submit_review", { reviewId, verdicts: [crate] });
+  assert.deepEqual(first.summary, ["Crate — accepted ready"]);
+  assert.equal(first.waiting, 2);
+  updateModel(packId, ids.Cart!, { brief: "A cart with tall wheels." });
+  const defects = ["Missing hoop. ".repeat(40), "The base floats."];
+  const last = await ok("submit_review", {
+    reviewId,
+    verdicts: [
+      crate,
+      { model: "Barrel", verdict: "revise", defects },
+      { model: "Cart", verdict: "ready" },
+    ],
+  });
+  assert.deepEqual(last.summary, [
+    "Crate — refused (no longer waiting for a verdict)",
+    "Barrel — accepted revise (2 defects)",
+    "Cart — refused (brief, acceptance, references or style changed)",
+  ]);
+  assert.match(JSON.stringify(last).slice(0, 200), /Cart — refused/);
+  assert.deepEqual(last.reviews[0].defects, defects);
+  assert.equal(last.reviews[1].superseded, true);
 });
 
 test("a review over the limit explains how to split the work", async (t) => {

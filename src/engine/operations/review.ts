@@ -481,6 +481,19 @@ function byModel(
   );
 }
 
+/** Keep every decision ahead of the detailed findings, even in a truncated reply. */
+function decision(review?: ModelReview): string {
+  if (!review) return "refused (no longer waiting for a verdict)";
+  if (review.superseded)
+    return review.supersededBy === "revision"
+      ? "refused (reviewed revision no longer selected)"
+      : "refused (brief, acceptance, references or style changed)";
+  if (review.verdict === "ready") return "accepted ready";
+  const count = review.defects.length;
+  const where = review.earlierRevision ? " on the earlier revision" : "";
+  return `accepted revise (${count} defect${count === 1 ? "" : "s"}${where})`;
+}
+
 function settle(
   reviews: Run["services"]["reviews"],
   pending: PendingReview,
@@ -496,6 +509,12 @@ function settle(
   return {
     passed: outcomes.every(({ verdict, superseded }) => verdict === "ready" && !superseded),
     data: {
+      summary: [...verdicts.keys()].map((id) => {
+        const { name } = pending.briefs.find((item) => item.id === id)!;
+        const unique = !pending.briefs.some((item) => item.name === name && item.id !== id);
+        const label = unique && name.length <= 80 ? name.replaceAll(/\s+/g, " ") : id;
+        return `${label} — ${decision(outcomes.find((item) => item.modelId === id))}`;
+      }),
       reviews: outcomes.map(outcome),
       ...(waiting && { waiting, next: "Give the other models' verdicts with the same reviewId." }),
     },
