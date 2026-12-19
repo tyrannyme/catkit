@@ -233,6 +233,10 @@
 }
 
 /* Pieces */
+.release-collision {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
 .release-fold {
   display: inline-flex;
   align-items: center;

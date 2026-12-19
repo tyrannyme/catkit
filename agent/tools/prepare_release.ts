@@ -1,6 +1,6 @@
 import { defineTool } from "../lib/define-tool.ts";
 import { z } from "zod";
-import { getPack, releaseCheck, releaseSummary } from "../../src/main/store.ts";
+import { getPack, reviewRelease } from "../../src/main/store.ts";
 import { failuresShown } from "../../src/shared/store-pack.ts";
 import { writablePack } from "../lib/pack-access.ts";
 
@@ -15,7 +15,7 @@ export default defineTool({
   inputSchema: z.object({ packId: z.string().uuid() }),
   async execute({ packId }) {
     writablePack(packId);
-    const check = releaseCheck(packId);
+    const { check, summary } = await reviewRelease(packId);
     // A big pack shares most problems, such as 300 planned models "Not marked Ready":
     // each problem is listed once with the pieces it applies to, the first few named.
     const list = (warning: boolean) => {
@@ -64,7 +64,7 @@ export default defineTool({
             },
       blockers,
       warnings: list(true),
-      ...(await releaseSummary(packId)),
+      ...summary,
       godotCheck: check.godot && {
         checkedAt: check.godot.checkedAt,
         ...failuresShown(check.godot.failing),

@@ -99,6 +99,7 @@ function changeSummary(changes: ReturnType<typeof releaseChanges>): string {
   const parts = [
     changes.added.length && `${changes.added.length} new`,
     changes.updated.length && `${changes.updated.length} updated`,
+    changes.collisionChanges.length && plural(changes.collisionChanges.length, "collision change"),
     changes.removed.length && `${changes.removed.length} left out`,
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "no changes";
@@ -318,14 +319,7 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
       </div>
     );
   } else {
-    const changes =
-      check &&
-      releaseChanges(
-        check.pieces.flatMap((piece) =>
-          piece.revisionId ? [{ modelId: piece.modelId, revisionId: piece.revisionId }] : [],
-        ),
-        history,
-      );
+    const changes = check?.changes;
     page = (
       <>
         <h3>New release</h3>
@@ -575,6 +569,9 @@ function PiecesRow({
     (piece) => !byPiece.has(piece.modelId) && !sharedWarned.has(piece.modelId),
   );
   const [showPassing, setShowPassing] = useState(false);
+  const collisions = check.changes?.collisionChanges ?? [];
+  const [expanded, setExpanded] = useState<boolean>();
+  const showCollisions = expanded ?? collisions.length <= 3;
   const blockedCount = attention.filter((piece) => blocked(piece.modelId)).length;
   const warned = check.pieces.filter(
     (piece) =>
@@ -618,6 +615,38 @@ function PiecesRow({
         </span>
       </div>
       <p>Every deliverable model. Scene support models are left out.</p>
+      {!!collisions.length && (
+        <>
+          <button
+            type="button"
+            className="release-fold"
+            aria-expanded={showCollisions}
+            onClick={() => setExpanded(!showCollisions)}
+          >
+            {showCollisions ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={14} aria-hidden="true" />
+            )}
+            {plural(collisions.length, "collision change")}
+          </button>
+          {showCollisions && (
+            <div className="release-issues">
+              {collisions.map(({ modelId, name, before, after }) => (
+                <div className="release-issue" key={modelId}>
+                  <ModelThumbnail packId={pack.id} model={model(modelId)} />
+                  <div>
+                    <strong>{name}</strong>
+                    <p className="release-collision">
+                      {before} → {after}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
       {groups.map((row) => {
         const first = row.issues[0]!;
         const isBlocked = blocked(first.modelId);
@@ -1116,6 +1145,9 @@ function HistoryPage({
             .map(({ release, index }) => {
               const open = opened === release.sha256;
               const changes = releaseChanges(release.pieces, history.slice(0, index));
+              const collisions = new Map(
+                changes?.collisionChanges.map((item) => [item.modelId, item]),
+              );
               const changed = (id: string) =>
                 changes?.added.includes(id)
                   ? "new"
@@ -1160,6 +1192,7 @@ function HistoryPage({
                       <tbody>
                         {release.pieces.map((piece) => {
                           const tag = changed(piece.modelId);
+                          const collision = collisions.get(piece.modelId);
                           const current = pack.models.find((item) => item.id === piece.modelId);
                           return (
                             <tr key={piece.modelId}>
@@ -1167,6 +1200,11 @@ function HistoryPage({
                               <td title={piece.sha256}>
                                 Version {piece.versionNumber}
                                 {piece.revisionNote ? ` · ${piece.revisionNote}` : ""}
+                                {collision && (
+                                  <div className="release-collision">
+                                    Collision · {collision.before} → {collision.after}
+                                  </div>
+                                )}
                               </td>
                               <td>
                                 {tag && (

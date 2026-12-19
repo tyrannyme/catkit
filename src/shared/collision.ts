@@ -36,6 +36,8 @@ export interface MovingCollision {
   /** The GLB node that carries it. Records made before it was kept have none. */
   node?: string;
   shape: MovingShape;
+  /** The shape's dimensions at rest in GLB metres. */
+  size?: number[];
   /** The convex hull's points. */
   points?: number;
   /** The box around what it covers at rest, in the GLB's metres; the pack check holds the shape to it. */
@@ -49,6 +51,8 @@ export interface GlbCollision {
   shape?: CollisionShape;
   /** The GLB node that carries the static shape. Records made before it was kept have none. */
   node?: string;
+  /** The shape's dimensions at rest in GLB metres. */
+  size?: number[];
   /** The convex hull's points. */
   points?: number;
   /** The triangle mesh's triangles. */
@@ -71,6 +75,23 @@ export interface GlbCollisionResult {
 
 const sized = ({ points, triangles }: { points?: number; triangles?: number }) =>
   `${points ? ` of ${points} points` : ""}${triangles ? ` of ${triangles.toLocaleString("en-US")} triangles` : ""}`;
+
+/** What to compare between releases, including parts that move independently. */
+export function collisionSummary(collision?: GlbCollision): string {
+  if (!collision) return "None";
+  const dimensions = (size?: number[]) =>
+    size ? ` (${size.map((side) => +side.toFixed(6)).join(" × ")} m)` : "";
+  const moving = (collision.moving ?? [])
+    .map(
+      (item) =>
+        `${item.part ?? "Root"}: ${SHAPE_LABELS[item.shape]}${sized(item)}${dimensions(item.size)}`,
+    )
+    .sort();
+  const still = collision.shape
+    ? [`${SHAPE_LABELS[collision.shape]}${sized(collision)}${dimensions(collision.size)}`]
+    : [];
+  return [...still, ...moving].join("; ");
+}
 
 /** What a piece collides as, such as "Box; Box on leaf, following it…", or in short, "Box + Box on leaf". */
 export function describeCollision(collision: GlbCollision, short = false): string {

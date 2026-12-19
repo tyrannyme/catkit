@@ -507,7 +507,7 @@ function appendMesh(document: CollisionGlb, binary: Uint8Array, mesh: Mesh) {
     name: "Collision",
     primitives: [{ attributes: { POSITION: accessors.length - 2 }, indices: accessors.length - 1 }],
   });
-  return { binary: out, mesh: meshes.length - 1 };
+  return { binary: out, mesh: meshes.length - 1, size: sizeOf({ min, max }) };
 }
 
 /** The nodes some clip takes away from their rest pose, and those it scales to nothing. */
@@ -674,17 +674,19 @@ export function addGlbCollision(
               chooseCollisionShape(measureFill(mesh, bounds, hull), sizeOf(bounds), Boolean(hull)));
     if (moving && shape === "trimesh") shape = hull ? "convex" : "box";
     const centre = bounds.min.map((low, axis) => (low + bounds.max[axis]!) / 2) as Point;
-    const info: { points?: number; triangles?: number } = {};
+    const info: { points?: number; triangles?: number; size?: number[] } = {};
     if (shape === "capsule") {
       shapes.push({
         type: "capsule",
         capsule: { radius: capsule!.radius, height: capsule!.height },
       });
+      info.size = [2 * capsule!.radius, capsule!.height, 2 * capsule!.radius];
       return { shape, info, at: capsule!.centre };
     }
     if (shape === "box") {
       const size = sizeOf(bounds).map((side) => Math.max(side, THINNEST_BOX));
       if (tile) centre[1] = bounds.max[1] - size[1]! / 2;
+      info.size = size;
       shapes.push({ type: "box", box: { size } });
       return { shape, info, at: centre };
     }
@@ -697,6 +699,7 @@ export function addGlbCollision(
     const added = appendMesh(document, output, triangles);
     output = added.binary;
     shapes.push({ type: shape, [shape]: { mesh: added.mesh } });
+    info.size = added.size;
     if (shape === "trimesh") info.triangles = triangles.triangles.length / 3;
     else info.points = triangles.positions.length / 3;
     return { shape, info, at: [0, 0, 0] as Point };

@@ -270,6 +270,8 @@ export interface StoreRelease {
     /** The version's number in the model inspector, counting from 1. */
     versionNumber: number;
     revisionNote: string;
+    /** Missing from older releases. "None" means the piece shipped without a fitted shape. */
+    collisionSummary?: string;
     /** The piece's GLB. */
     sha256: string;
   }>;
@@ -479,24 +481,45 @@ export function nextReleaseVersion(history: readonly StoreRelease[] = []): strin
   return match ? `${match[1]}${Number(match[2]) + 1}` : "1.0";
 }
 
-/** How pieces differ from the last release: new ones, other versions, and ones no longer in it. */
+export interface CollisionChange {
+  modelId: string;
+  name: string;
+  before: string;
+  after: string;
+}
+
+/** How pieces differ from the last release, including overrides made without a revision. */
 export function releaseChanges(
-  pieces: ReadonlyArray<{ modelId: string; revisionId: string }>,
+  pieces: ReadonlyArray<{
+    modelId: string;
+    name: string;
+    revisionId: string;
+    collisionSummary?: string | undefined;
+  }>,
   history: readonly StoreRelease[] = [],
-): { added: string[]; updated: string[]; removed: string[] } | null {
+) {
   const last = history.at(-1);
   if (!last) return null;
-  const before = new Map(last.pieces.map((piece) => [piece.modelId, piece.revisionId]));
+  const previous = new Map(last.pieces.map((piece) => [piece.modelId, piece]));
+  const added: string[] = [];
+  const updated: string[] = [];
+  const collisionChanges: CollisionChange[] = [];
+  for (const { modelId, name, revisionId, collisionSummary: after } of pieces) {
+    const old = previous.get(modelId);
+    if (!old) {
+      added.push(modelId);
+      continue;
+    }
+    const before = old.collisionSummary;
+    const changed = before !== undefined && after !== undefined && before !== after;
+    if (changed) collisionChanges.push({ modelId, name, before, after });
+    if (changed || old.revisionId !== revisionId) updated.push(modelId);
+  }
   const current = new Set(pieces.map((piece) => piece.modelId));
-  return {
-    added: pieces.filter((piece) => !before.has(piece.modelId)).map((piece) => piece.modelId),
-    updated: pieces
-      .filter(
-        (piece) => before.has(piece.modelId) && before.get(piece.modelId) !== piece.revisionId,
-      )
-      .map((piece) => piece.modelId),
-    removed: last.pieces.filter((piece) => !current.has(piece.modelId)).map((piece) => piece.name),
-  };
+  const removed = last.pieces
+    .filter((piece) => !current.has(piece.modelId))
+    .map((piece) => piece.name);
+  return { added, updated, removed, collisionChanges };
 }
 
 /** The pack's name for file names, e.g. `WillowMarket`. */
@@ -722,6 +745,7 @@ export interface ReleaseCheck {
     change?: "new" | "updated";
   }>;
   issues: StoreIssue[];
+  changes: ReturnType<typeof releaseChanges>;
   /** Pieces in the last release that this one leaves out, by name. */
   removed: string[];
   /** The latest Godot pack check, if any: pieces that failed, and pieces not checked at their current version. */

@@ -106,6 +106,7 @@ import { mergeGlbParts, restoreGlbRig } from "./glb-parts.ts";
 import { orderTextureSets } from "./glb-texture-sets.ts";
 import {
   COLLISION_LABELS,
+  collisionSummary,
   describeCollision,
   type GlbCollisionResult,
 } from "../shared/collision.ts";
@@ -3111,10 +3112,15 @@ function collides(packId: string, model: PackModel): Collides | null {
   if (!revision) return null;
   const file = fileInPack(packId, revision.path);
   const tile = !!model.acceptance?.edges;
-  const key = `${file}\0${fileStamp(file)}\0${model.collision ?? ""}\0${tile}`;
+  const slug = releaseSlug(model.name);
+  const key = `${file}\0${fileStamp(file)}\0${slug}\0${model.collision ?? ""}\0${tile}`;
   let found = collisionCache.get(key);
   if (!found) {
-    const { collision, without } = addGlbCollision(fs.readFileSync(file), model.collision, tile);
+    const { collision, without } = addGlbCollision(
+      mergeGlbParts(orderTextureSets(fs.readFileSync(file)), slug),
+      model.collision,
+      tile,
+    );
     found = { ...(collision ? { collision } : {}), ...(without ? { without } : {}) };
     collisionCache.set(key, found);
     if (collisionCache.size > maxCachedComplexity)
@@ -3130,9 +3136,10 @@ const namedModels = 12;
  * What a release will hold beyond its models, to look at before building one: what each
  * model collides as, the showcase scene and its files, the licence and the notes.
  */
-export async function releaseSummary(packId: string) {
+export async function reviewRelease(packId: string) {
   const pack = getPack(packId);
   const { scene } = planStorePack(pack, { wip: true });
+  const summaries = new Map<string, string>();
   const shapes = new Map<string, string[]>();
   for (const model of pack.models) {
     if ((model.role ?? "deliverable") !== "deliverable") continue;
@@ -3141,16 +3148,21 @@ export async function releaseSummary(packId: string) {
     try {
       const found = collides(packId, model);
       if (!found) continue;
+      summaries.set(model.id, collisionSummary(found.collision));
       shape = found.collision
         ? describeCollision(found.collision, true)
         : `None: ${found.without ?? "no shape fits"}`;
     } catch {
       continue; // The check says that the GLB can't be read.
     }
-    shapes.set(shape, [...(shapes.get(shape) ?? []), model.name]);
+    const names = shapes.get(shape) ?? [];
+    names.push(model.name);
+    shapes.set(shape, names);
   }
   const groups = [...shapes].toSorted(([, a], [, b]) => b.length - a.length);
-  return {
+  const check = releaseCheck(packId, pack, summaries);
+  const changes = check.changes?.collisionChanges ?? [];
+  const summary = {
     license: pack.license ? describeLicense(pack.license) : null,
     releaseNotes: pack.releaseNotes?.trim().slice(0, 300) ?? null,
     showcaseScene: scene
@@ -3161,6 +3173,8 @@ export async function releaseSummary(packId: string) {
         }
       : null,
     collision: {
+      ...(changes.length && { changes: changes.slice(0, namedModels) }),
+      ...(changes.length > namedModels && { moreChanges: changes.length - namedModels }),
       shapes: groups.slice(0, 20).map(([shape, models]) => ({
         shape,
         models: models.slice(0, namedModels),
@@ -3171,6 +3185,7 @@ export async function releaseSummary(packId: string) {
         'edit_model { modelId, collision: "box" }, or "convex", "trimesh" or "none"; "auto" goes back to the shape that fits',
     },
   };
+  return { check, summary };
 }
 
 /** The newest report's path in the pack. */
@@ -3324,8 +3339,11 @@ function fileComplexity(packId: string, relative: string): RuleInputs {
  * Runs the store ZIP's checks, adds each piece's pack-rule results as warnings and
  * compares the pieces with the last release and the latest Godot check.
  */
-export function releaseCheck(packId: string): ReleaseCheck {
-  const pack = getPack(packId);
+export function releaseCheck(
+  packId: string,
+  pack = getPack(packId),
+  summaries?: ReadonlyMap<string, string>,
+): ReleaseCheck {
   const history = pack.releaseHistory ?? [];
   const { pieces: planned, issues } = planStorePack(pack);
   const scene = showcaseScene(pack);
@@ -3338,7 +3356,15 @@ export function releaseCheck(packId: string): ReleaseCheck {
       issues.push({ area: "scene", warning: true, text, message: text });
     }
   }
-  const changes = releaseChanges(planned, history);
+  const changes = releaseChanges(
+    planned.map(({ modelId, name, revisionId }) => ({
+      modelId,
+      name,
+      revisionId,
+      collisionSummary: summaries?.get(modelId),
+    })),
+    history,
+  );
   const deliverables = pack.models.filter(
     (model) => (model.role ?? "deliverable") === "deliverable",
   );
@@ -3395,6 +3421,7 @@ export function releaseCheck(packId: string): ReleaseCheck {
       };
     }),
     issues,
+    changes,
     removed: changes?.removed ?? [],
     godot: report && {
       checkedAt: report.checkedAt,
@@ -3562,6 +3589,7 @@ export function recordRelease(
           versionNumber:
             (model?.revisions.findIndex((item) => item.id === piece.revisionId) ?? 0) + 1,
           revisionNote: piece.revisionNote,
+          collisionSummary: collisionSummary(piece.collision),
           sha256: files[glb.path]!.sha256,
         };
       }),

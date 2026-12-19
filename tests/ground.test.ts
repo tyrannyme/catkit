@@ -103,6 +103,7 @@ test("ground collision keeps steep banks and flat surfaces, never their hulls", 
   assert.deepEqual(addGlbCollision(ramp(), "convex", true).collision, {
     shape: "trimesh",
     triangles: 2,
+    size: [1, 1, 1],
     node: "Collision",
   });
   for (const [height, shape] of [

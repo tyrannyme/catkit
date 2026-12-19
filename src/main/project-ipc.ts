@@ -20,6 +20,7 @@ import {
   modelCollision,
   planBuild,
   releaseCheck,
+  reviewRelease,
   releaseFile,
   saveTurnaround,
 } from "./store.ts";
@@ -71,7 +72,11 @@ export function registerProjectIpc() {
     (_event, packId: string, modelId: string, revisionId: string, base64: string) =>
       saveTurnaround(packId, modelId, revisionId, base64),
   );
-  ipcMain.handle("catkit:release-check", (_event, packId: string) => releaseCheck(packId));
+  ipcMain.handle("catkit:release-check", async (_event, packId: string) =>
+    getPack(packId).releaseHistory?.length
+      ? (await reviewRelease(packId)).check
+      : releaseCheck(packId),
+  );
   ipcMain.handle(
     "catkit:build-store-pack",
     async (

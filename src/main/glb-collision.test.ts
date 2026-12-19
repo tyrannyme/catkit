@@ -105,11 +105,13 @@ const manifest = (bytes: Uint8Array) => parseGlb(bytes).document as Glb;
 
 /** A piece's collision without its nodes' names or the boxes its moving shapes are held to. */
 const plain = (collision: ReturnType<typeof addGlbCollision>["collision"]) => {
-  const { node: _node, ...still } = collision ?? {};
+  const { node: _node, size: _size, ...still } = collision ?? {};
   return collision?.moving
     ? {
         ...still,
-        moving: collision.moving.map(({ node: _name, min: _min, max: _max, ...rest }) => rest),
+        moving: collision.moving.map(
+          ({ node: _name, size: _dimensions, min: _min, max: _max, ...rest }) => rest,
+        ),
       }
     : still;
 };

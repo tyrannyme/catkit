@@ -9,8 +9,7 @@ import {
   hasFbxCopy,
   keepFbxCopy,
   packFile,
-  releaseCheck,
-  releaseSummary,
+  reviewRelease,
   saveTurnaround,
 } from "../../main/store.ts";
 import type { Showcase } from "../../main/store-pack.ts";
@@ -165,7 +164,10 @@ export const releaseOperations = [
     targets: () => [],
     async run({ packId, godot }) {
       if (godot) await checkPack(packId);
-      const { version, pieces, issues, godot: checked } = releaseCheck(packId);
+      const {
+        check: { version, pieces, issues, godot: checked },
+        summary,
+      } = await reviewRelease(packId);
       const last = getPack(packId).releaseHistory?.at(-1);
       const blockers = grouped(
         packId,
@@ -194,7 +196,7 @@ export const releaseOperations = [
           blockers,
           warnings: warnings.slice(0, 20),
           ...(warnings.length > 20 && { moreWarnings: warnings.length - 20 }),
-          ...(await releaseSummary(packId)),
+          ...summary,
           godot: checked
             ? godotFindings(packId, checked)
             : "Not checked. prepare_release { godot: true } loads every model in Godot and measures its size, pivot, collision and clips there.",

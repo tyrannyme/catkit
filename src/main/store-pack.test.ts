@@ -18,6 +18,7 @@ import starter from "../../guide/examples/starter.fx.json" with { type: "json" }
 import { saveEffects, readAssetBytes } from "./store.ts";
 import {
   nextReleaseVersion,
+  releaseChanges,
   planStorePack,
   storePackFileName,
   validReleaseVersion,
@@ -34,7 +35,7 @@ import {
   recordRelease,
   releaseCheck,
   releaseFile,
-  releaseSummary,
+  reviewRelease,
   setScene,
   updateModel,
   updatePack,
@@ -781,6 +782,37 @@ test("versions count up from 1.0 and name the file", () => {
     assert.equal(validReleaseVersion(version), false, version);
 });
 
+test("a release compares the fitted collider and overrides, even on the same revision", async () => {
+  const pack = willowMarket();
+  const { files, pieces } = await prepareFiles(pack.id, showcase());
+  const zip = path.join(dataDirectory, "market.zip");
+  await writeStorePack(files, pieces, zip);
+  const history = recordRelease(pack.id, "1.0", zip, files, pieces).releaseHistory!;
+  const cart = pieces[0]!;
+  assert.deepEqual((await reviewRelease(pack.id)).check.changes?.collisionChanges, []);
+
+  updateModel(pack.id, cart.modelId, { collision: "none" });
+  const disabled = await reviewRelease(pack.id);
+  assert.equal(disabled.check.pieces[0]!.change, "updated");
+  assert.equal(disabled.summary.collision.changes?.[0]?.after, "None");
+
+  updateModel(pack.id, cart.modelId, { collision: null });
+  addRevision(pack.id, cart.modelId, glb("rock-large.glb"), "blender", "Solid body");
+  const { check, summary } = await reviewRelease(pack.id);
+  const change = check.changes!.collisionChanges[0]!;
+  assert.deepEqual(summary.collision.changes, [change]);
+  assert.match(change.before, /Triangle mesh of 608 triangles/);
+  assert.match(change.after, /Convex hull of 33 points/);
+
+  const prior = history[0]!.pieces;
+  const resized: StoreRelease["pieces"] = [{ ...prior[0]!, collisionSummary: "Box (1 × 2 × 3 m)" }];
+  const next = [{ ...prior[0]!, collisionSummary: "Box (1 × 4 × 3 m)" }];
+  const older = [{ ...history[0]!, pieces: resized }];
+  assert.deepEqual(releaseChanges(next, older)?.updated, [cart.modelId]);
+  delete resized[0]!.collisionSummary;
+  assert.deepEqual(releaseChanges(next, older)?.collisionChanges, []);
+});
+
 test("a built release is recorded in History with its piece versions and hashes", async () => {
   const pack = willowMarket();
   await assert.rejects(prepareStorePack(pack.id, showcase(), "one"), /dotted numbers/);
@@ -1140,7 +1172,7 @@ test("a release's summary says what it will hold before it is built", async () =
   updatePack(pack.id, { license: "cc0" });
   const cart = getPack(pack.id).models[0]!;
   updateModel(pack.id, cart.id, { collision: "none" });
-  const summary = await releaseSummary(pack.id);
+  const { summary } = await reviewRelease(pack.id);
   assert.equal(summary.license, "Creative Commons Zero v1.0 Universal (CC0-1.0), in full");
   assert.equal(summary.showcaseScene?.name, "Market Square");
   assert.deepEqual(summary.collision.shapes.flatMap(({ models }) => models).toSorted(), [

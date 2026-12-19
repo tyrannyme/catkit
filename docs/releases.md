@@ -127,6 +127,13 @@ release before. **Show in folder** opens the file while it is still where it was
 saved. Old releases are not rebuilt; keep the ZIP you uploaded, and backups keep
 every version.
 
+**New release** and **History** show changes to collision since the preceding release.
+`catkit pack check` lists them in `collision.changes`, with `before` and `after` for
+each piece. They include the shape, its dimensions in metres at rest, the number
+of triangles or hull points and which parts move. Changing a collision setting
+alone can mark a piece updated. Older History entries without collision data
+still compare revisions.
+
 **Store images**, between them, renders the cover, grid, turn and piece images for the
 store page; see [Itch images](#itch-images).
 
