@@ -442,8 +442,10 @@ class ReviewColourTests(unittest.TestCase):
             image = bpy.data.images.load(str(Path(work) / "preview.png"))
             width, height = image.size
             pixels = image.pixels[:]
-            # Flat background stays a single shade after conversion to 8-bit PNG.
-            self.assertEqual(len(set(pixels[:100 * 4:4])), 1)
+            # Grain flips the 8-bit shade from pixel to pixel along a flat background; a
+            # renderer's faint gradient may step once or twice in 100 pixels.
+            reds = pixels[:100 * 4:4]
+            self.assertLessEqual(sum(a != b for a, b in zip(reds, reds[1:])), 2)
             start = ((height // 2) * width + width // 2) * 4
             red, green, blue = pixels[start:start + 3]
             bpy.data.images.remove(image)
