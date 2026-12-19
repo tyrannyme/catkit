@@ -236,6 +236,21 @@ test("GLB exports report the release size and leave collision out of the copy", 
   assert.equal(fs.statSync(exported[1]!.file).size, exported[1]!.releaseBytes);
 });
 
+test("the manifest names the renamed part a game finds in the GLB", async () => {
+  const pack = willowMarket();
+  acceptedPiece(pack.id, "Cart", "cart.glb");
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const { pieces } = JSON.parse(strFromU8(files["manifest.json"]!));
+  const cart = pieces.find((piece: { name: string }) => piece.name === "Cart");
+  const shipped = parseGlb(files["GLB/cart.glb"]!).document as GlbDocument;
+  assert.equal(shipped.scenes![0]!.name, "cart");
+  assert.deepEqual(cart.parts, ["cart_part", "Group", "Group"]);
+  assert.deepEqual(
+    cart.parts,
+    shipped.nodes!.filter((node) => node.mesh !== undefined).map((node) => node.name),
+  );
+});
+
 test("a model without collision still gets its release name, with the same geometry", async () => {
   const pack = willowMarket();
   const cart = getPack(pack.id).models.find((model) => model.name === "Market Cart")!;

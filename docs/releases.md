@@ -162,8 +162,11 @@ for the parts that never move, and in `moving` a `node` with the `part` it follo
 `"leaf collision"` and `"leaf"`. A skinned piece's body follows no part, so it has no `part`. Godot
 writes `_` for characters its node names can't hold, such as a point.
 
-A model is named after its file in an engine. A part with that same name gets `_part` added in the release,
-because Godot would call the model `crate2` otherwise. The revision keeps its names.
+The scene root takes the file stem. In `crate.glb`, a part named `crate` becomes
+`crate_part` so Godot keeps the root named `crate` instead of numbering it `crate2`.
+If `crate_part` is taken, CatKit tries `crate_part2`, then `crate_part3` and so on.
+Bones and the saved revision keep their names. Look up released mesh nodes by the
+final names in the piece's `parts` list.
 
 Blender files hold their pictures and any font their text uses, and no folder of your computer. Check
 that the font's license lets you share it, or turn the text into a mesh first.

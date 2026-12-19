@@ -56,6 +56,14 @@ what came out different, and why.
   license, and the showcase scene with a picture of it. `wip: true` makes a draft of an unfinished pack. It never replaces a file unless you say
   `overwrite: true`.
 
+Each piece in `manifest.json` lists its drawn `triangles`, number of `materials` and
+final mesh node names in `parts`. Use those names for lookups in the released GLB.
+Even a model with just **one mesh** can ship with a new part name. Compare the
+part name with the **lowercase file stem**. If they match,
+CatKit adds `_part` to the part so Godot keeps the root name. For example, the model
+`Crate` ships as `crate.glb`. Its root is `crate`, so look up its mesh named `crate`
+as `crate_part` (or `crate_part2` if taken). The saved revision keeps the original name.
+
 ## Files
 
 - `export_models` writes models as GLB, Blend, FBX or VOX to a folder. `Market stall` becomes
