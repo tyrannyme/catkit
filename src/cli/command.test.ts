@@ -289,6 +289,15 @@ test("only someone who can read the library reaches its engine", async (t) => {
   assert.equal(await request(found, { authorization, host: `evil.example:${found.port}` }), 403);
 });
 
+test("model refine names the required note in help and when it is missing", async (t) => {
+  const { run } = shell(t);
+  const help = await run("model", "refine", "--help");
+  assert.match(help.out, /--note STRING.*\(required\)/);
+  const missing = await run("model", "refine", "Crate", "--code", box);
+  assert.equal(missing.code, 2);
+  assert.match(missing.json().error.message, /catkit model refine needs --note/);
+});
+
 test("a command's answer, errors and exit codes are for programs", { skip }, async (t) => {
   const { run } = shell(t);
   await run("pack", "create", "Market");
