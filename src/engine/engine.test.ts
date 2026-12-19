@@ -626,6 +626,40 @@ test("an agent reviews what was built, and only that makes it ready", async (t) 
   );
 });
 
+test("after a rebuild, defects stay with the reviewed revision and approvals are refused", async (t) => {
+  const { ok, packId, ids } = await market(t);
+  const models = ["Crate", "Barrel"];
+  const buildBoth = (code: string) =>
+    ok("build_models", { packId, models: models.map((model) => ({ model, code })) });
+  await buildBoth("base()");
+  const { reviewId } = await ok("review", { packId, models });
+  const crate = () => getPack(packId).models.find(({ id }) => id === ids.Crate)!;
+  const reviewed = crate().selectedRevisionId;
+  await buildBoth("with_lid()");
+  const rebuilt = crate().selectedRevisionId;
+  assert.notEqual(rebuilt, reviewed);
+  updateModel(packId, ids.Crate!, { status: "ready" });
+  const defects = ["The lid is missing."];
+  const { reviews } = await ok("submit_review", {
+    reviewId,
+    verdicts: [
+      { model: "Crate", verdict: "revise", defects },
+      { model: "Barrel", verdict: "ready" },
+    ],
+  });
+  assert.equal(reviews[0].earlierRevision, true);
+  assert.equal(reviews[0].superseded, undefined);
+  assert.equal(reviews[0].status, undefined);
+  assert.equal(reviews[1].superseded, true);
+  const saved = crate();
+  assert.equal(saved.status, "ready");
+  assert.equal(saved.selectedRevisionId, rebuilt);
+  assert.equal(saved.reviews?.at(-1)?.revisionId, reviewed);
+  assert.deepEqual(saved.reviews?.at(-1)?.defects, defects);
+  const again = await ok("review", { packId, models: ["Crate"] });
+  assert.deepEqual(again.models[0].lastFindings, defects);
+});
+
 test("a review over the limit explains how to split the work", async (t) => {
   const models = Array.from({ length: 13 }, (_, index) => `Crate ${index + 1}`);
   const { packId, fails } = await market(t, models);

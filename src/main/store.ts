@@ -1436,7 +1436,7 @@ export type Superseded = "revision" | "inputs";
 
 /**
  * Validate the whole batch against one locked snapshot before any sibling changes status.
- * Returns the models whose verdict no longer counts, and why.
+ * Returns the models whose inputs changed, including defects saved for an earlier revision.
  */
 export function commitReviews(
   packId: string,
@@ -1446,12 +1446,13 @@ export function commitReviews(
     isCurrent: (pack: Pack, model: PackModel) => boolean;
     status?: PackModel["status"];
     record?: ModelReviewRecord;
+    keepEarlierDefects?: boolean;
   }>,
   abortSignal?: AbortSignal,
-): Map<string, Superseded> {
+): Map<string, Superseded | "recorded"> {
   return mutatePack(packId, () => {
     const pack = getPack(packId);
-    const superseded = new Map<string, Superseded>();
+    const superseded = new Map<string, Superseded | "recorded">();
     const accepted = changes.flatMap((change) => {
       const model = pack.models.find((item) => item.id === change.modelId);
       const overtaken =
@@ -1460,6 +1461,15 @@ export function commitReviews(
           : !change.isCurrent(pack, model)
             ? "inputs"
             : undefined;
+      if (
+        overtaken === "revision" &&
+        change.keepEarlierDefects &&
+        change.record?.verdict === "revise" &&
+        model?.revisions.some(({ id }) => id === change.revisionId)
+      ) {
+        superseded.set(change.modelId, "recorded");
+        return [{ model, change }];
+      }
       if (!model || overtaken) {
         superseded.set(change.modelId, overtaken ?? "revision");
         return [];
@@ -1469,7 +1479,7 @@ export function commitReviews(
     abortSignal?.throwIfAborted();
     for (const { model, change } of accepted) {
       if (change.record) appendReview(pack, model, change.record);
-      if (change.status) model.status = change.status;
+      if (change.status && !superseded.has(model.id)) model.status = change.status;
     }
     if (accepted.length) writePack(pack);
     return superseded;

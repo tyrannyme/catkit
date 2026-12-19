@@ -80,6 +80,8 @@ export type ModelReview = Verdict & {
   name: string;
   status?: "ready" | "in-progress";
   superseded?: true;
+  /** The verdict was saved on the reviewed revision without changing the selected one. */
+  earlierRevision?: true;
   next?: string;
   /** Empty when there are none, including when the review was unavailable. */
   defects: string[];
@@ -227,8 +229,9 @@ function settleReview(
   review: ModelReview,
   mode: ReviewMode,
   fallback: "keep" | "ready",
-  superseded?: Superseded,
-) {
+  superseded?: Superseded | "recorded",
+): Pick<ModelReview, "earlierRevision" | "status" | "superseded" | "next"> {
+  if (superseded === "recorded") return { earlierRevision: true as const };
   // Required inspections must finish even when unavailable reviews normally pass.
   const kept =
     mode === "ready" &&
@@ -909,8 +912,8 @@ export type OpenReview = {
 };
 
 /**
- * Records verdicts from a reviewer outside CatKit. They count only for the inputs it
- * was shown: a model changed since comes back superseded, as with CatKit's own reviewer.
+ * A reviewer outside CatKit can report defects after a rebuild. Approval still
+ * requires the reviewed revision and its inputs to be current.
  */
 export function recordVerdicts(
   review: OpenReview,
@@ -929,16 +932,17 @@ export function recordVerdicts(
     const verdict = readVerdict(entry, candidate.findings, face);
     if (!verdict) throw new CatkitError("bad_input", `${name} needs a verdict with its defects.`);
     const defects = [...new Set([...candidate.measured, ...verdict.defects])];
-    return [
-      { candidate, name, face, defects, outcome: defects.length ? "revise" : "ready" } as const,
-    ];
+    const revise = entry.verdict === "revise";
+    const outcome = revise || defects.length ? "revise" : "ready";
+    return [{ candidate, name, face, defects, revise, outcome } as const];
   });
   const assetHashes = new Map<string, string>();
   const superseded = commitReviews(
     packId,
-    judged.map(({ candidate, face, defects, outcome }) => ({
+    judged.map(({ candidate, face, defects, revise, outcome }) => ({
       modelId: candidate.modelId,
       revisionId: candidate.revisionId,
+      keepEarlierDefects: revise,
       ...(mode === "ready" && { status: outcome === "ready" ? "ready" : "in-progress" }),
       record: {
         mode,
