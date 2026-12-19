@@ -283,6 +283,54 @@ const otherObjectId = "a3b1c9d2-47e0-4f3a-8c26-91d7e5f0b842";
 const palette = "The palette for catkit_make_palette(), by name; the pack's only one if left out.";
 const references = "Reference images to expose as catkit_references[id] paths.";
 
+const buildModel = agentTool(blenderCreateModel, {
+  name: "blender_create_model",
+  summary: "Build a planned model's first version with Blender Python",
+  description:
+    "Build a planned model's first version from Blender Python in an empty scene. Saves the script, GLB and Blender file, and returns geometry, automatic checks and a preview. If it fails nothing is saved: correct the code and call again. To change a model that has a version, use blender_refine_model.",
+  kind: "blender",
+  listed: true,
+  cli: { path: "model build", positional: ["modelId"] },
+  shape: built,
+  fields: {
+    code: blenderCode,
+    note: "What this version is, in a line.",
+    paletteId: palette,
+    referenceIds: references,
+    preview: "False skips the picture; the checks still run.",
+    world: "False skips the second picture, in the pack's world.",
+  },
+});
+
+const refineModel = agentTool(blenderRefineModel, {
+  name: "blender_refine_model",
+  summary: "Change a model with edits to its script or new Blender Python",
+  description:
+    "Save a new version of a model. Send one of: edits, exact replacements in the selected version's script ([] reruns it on changed modules), or code, which runs on its saved scene, or from an empty one with rebuild: true. Fails with `conflict` if someone else changed the model since.",
+  kind: "blender",
+  listed: true,
+  cli: { path: "model refine", positional: ["modelId"] },
+  examples: { edits },
+  shape: built,
+  fields: {
+    edits: "Applied in order to the script shown last in pack_context's sourceScripts.",
+    code: blenderCode,
+    note: "What changed, in a line.",
+    rebuild: "Run code from an empty scene as the model's whole new script.",
+    paletteId: palette,
+    referenceIds: references,
+    preview: "False skips the picture; the checks still run.",
+    world: "False skips the second picture, in the pack's world.",
+    expectedSelectedRevisionId: "The version you based this on; the one selected now if left out.",
+  },
+  // Waiting in line must not make a change to a newer version than its author saw.
+  prepare: (input) => ({
+    ...input,
+    expectedSelectedRevisionId:
+      input.expectedSelectedRevisionId ?? modelIn(input)?.selectedRevisionId,
+  }),
+});
+
 /** The agent's tools, each with its place in the command line and a description for outside agents. */
 export const toolOperations: Operation[] = [
   agentTool(saveEffects, {
@@ -396,52 +444,20 @@ export const toolOperations: Operation[] = [
     cli: { path: "model plan-one", positional: ["name"] },
     examples: { acceptance },
   }),
-  agentTool(blenderCreateModel, {
-    name: "blender_create_model",
-    summary: "Build a planned model's first version with Blender Python",
-    description:
-      "Build a planned model's first version from Blender Python in an empty scene. Saves the script, GLB and Blender file, and returns geometry, automatic checks and a preview. If it fails nothing is saved: correct the code and call again. To change a model that has a version, use blender_refine_model.",
-    kind: "blender",
-    listed: true,
-    cli: { path: "model build", positional: ["modelId"] },
-    shape: built,
-    fields: {
-      code: blenderCode,
-      note: "What this version is, in a line.",
-      paletteId: palette,
-      referenceIds: references,
-      preview: "False skips the picture; the checks still run.",
-      world: "False skips the second picture, in the pack's world.",
+  buildModel,
+  {
+    ...refineModel,
+    run(input: Record<string, unknown>, run) {
+      // A complete script needs no earlier scene. Use the first build's guard even if
+      // another job has finished a version while this one waited.
+      const first =
+        input.rebuild &&
+        input.code &&
+        input.edits == null &&
+        input.expectedSelectedRevisionId == null;
+      return (first ? buildModel : refineModel).run(input as never, run);
     },
-  }),
-  agentTool(blenderRefineModel, {
-    name: "blender_refine_model",
-    summary: "Change a model with edits to its script or new Blender Python",
-    description:
-      "Save a new version of a model. Send one of: edits, exact replacements in the selected version's script ([] reruns it on changed modules), or code, which runs on its saved scene, or from an empty one with rebuild: true. Fails with `conflict` if someone else changed the model since.",
-    kind: "blender",
-    listed: true,
-    cli: { path: "model refine", positional: ["modelId"] },
-    examples: { edits },
-    shape: built,
-    fields: {
-      edits: "Applied in order to the script shown last in pack_context's sourceScripts.",
-      code: blenderCode,
-      note: "What changed, in a line.",
-      rebuild: "Run code from an empty scene as the model's whole new script.",
-      paletteId: palette,
-      referenceIds: references,
-      preview: "False skips the picture; the checks still run.",
-      world: "False skips the second picture, in the pack's world.",
-      expectedSelectedRevisionId:
-        "The version you based this on; the one selected now if left out.",
-    },
-    // Waiting in line must not make a change to a newer version than its author saw.
-    prepare: (input) => ({
-      expectedSelectedRevisionId: modelIn(input)?.selectedRevisionId ?? undefined,
-      ...input,
-    }),
-  }),
+  },
   savesPicture(
     agentTool(blenderInspectModel, {
       name: "blender_inspect_model",

@@ -41,6 +41,22 @@ test("a build saves a version, its picture as a file, and the job that made it",
   assert.equal(revision!.jobId, reply.jobId);
 });
 
+test("a rebuild can make the first version and then replace its script", async (t) => {
+  const { ok, fails } = await market(t);
+  const rebuild = build("Barrel", "box()", { rebuild: true, preview: false });
+  const refine = "blender_refine_model";
+  await fails(refine, build("Barrel"));
+  await fails(refine, { ...rebuild, edits: [] });
+  await fails(refine, { ...rebuild, expectedSelectedRevisionId: crypto.randomUUID() });
+  const first = await ok(refine, rebuild);
+  assert.equal(first.revisionCount, 1);
+  assert.equal(first.parentRevisionId, undefined);
+  const second = await ok(refine, { ...rebuild, code: "larger()" });
+  assert.equal(second.revisionCount, 2);
+  assert.equal(second.parentRevisionId, first.revisionId);
+  assert.equal(second.scriptBase, "empty");
+});
+
 test("a backup makes the folder it goes in, and a restore says which file isn't there", async (t) => {
   const { ok, fails, packId } = await market(t);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "catkit-test-"));
