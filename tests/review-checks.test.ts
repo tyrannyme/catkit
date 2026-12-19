@@ -166,6 +166,19 @@ test("measured defects are errors that name their parts; likely intended ones ar
   assert.equal(evaluateChecks({ ...chest(), error: "ValueError: boom" }).status, "unavailable");
 });
 
+test("an inward shell can be intentional without accepting a patch of flipped faces", () => {
+  const shell = { name: "Lining.001", faces: 6, inverted: 6, doubleSided: false };
+  const acceptance = { inwardParts: ["Lining"] };
+  const whole = chest({ inverted: [shell] });
+  assert.match(evaluateChecks(whole).errors.join(), /inwardParts/);
+  assert.equal(evaluateChecks(whole, undefined, acceptance).status, "pass");
+  const patch = { ...shell, inverted: 1 };
+  assert.equal(evaluateChecks(chest({ inverted: [patch] }), undefined, acceptance).status, "fail");
+  const sheet = evaluateChecks(chest({ inverted: [{ ...patch, open: true }] }));
+  assert.equal(sheet.status, "pass");
+  assert.match(sheet.notes.join(), /inconsistent winding/);
+});
+
 test("a finding says where it is, and its place goes to the close-ups, errors first", () => {
   const places: Finding[] = [];
   const spot = (x: number, samples: number) => ({

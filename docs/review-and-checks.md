@@ -36,6 +36,13 @@ shows it. `blender_query_model`
 runs Python against the selected revision and returns what it prints, without
 saving a revision.
 
+Shaded inspection views and review sheets cull back faces on single-sided materials.
+Wireframe shows all the triangles. Checks measure each closed shell separately, even
+where two meet at a vertex. For a shell intended to be seen from inside, set
+`acceptance.inwardParts` to its part name in a list, such as `["Lining"]`. A patch of
+reversed faces still fails. Open sheets have no inherent outside. Inconsistent winding
+gets a note, and the front and back views show which side is visible.
+
 ## Character portraits
 
 `blender_inspect_model` with `view: "portrait"` shows the front and both

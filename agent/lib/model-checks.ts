@@ -84,6 +84,7 @@ export type CheckFacts = {
     name: string;
     faces: number;
     inverted: number;
+    open?: boolean;
     doubleSided: boolean;
     at?: Point;
     size?: number;
@@ -296,13 +297,18 @@ export function evaluateChecks(
     );
   if (!overlaps.length) passed.push("z-fighting");
 
-  const inverted = facts.inverted ?? [];
+  const inverted = (facts.inverted ?? []).filter(
+    (part) =>
+      part.open ||
+      part.inverted !== part.faces ||
+      !acceptance.inwardParts?.some((pattern) => partMatches(pattern, part.name)),
+  );
   limited(
     inverted
-      .filter((part) => !part.doubleSided)
+      .filter((part) => !part.open && !part.doubleSided)
       .map(
         (part) =>
-          `${place("inside out", [part.name], part, `Inside out: ${part.inverted} of ${part.faces} faces of "${part.name}" point inward${part.at ? `, such as the one${where(part.at)}` : ""}`)}, and its material culls back faces, so engines show it with holes. Flip those normals outward.`,
+          `${place("inside out", [part.name], part, `Inside out: ${part.inverted} of ${part.faces} faces of "${part.name}" point inward${part.at ? `, such as the one${where(part.at)}` : ""}`)}, and its material culls back faces, so engines show it with holes. Flip those normals outward.${part.inverted === part.faces ? " For a shell seen from inside, name it in acceptance.inwardParts." : ""}`,
       ),
     errors,
     (n) => `Inside out: ${n} more parts.`,
@@ -310,6 +316,16 @@ export function evaluateChecks(
   for (const part of inverted.filter((item) => item.doubleSided).slice(0, 3))
     notes.push(
       `${part.inverted} of ${part.faces} faces of "${part.name}" point inward${part.at ? `, such as the one${where(part.at)}` : ""}; its double-sided material hides the holes, but shading may be dark. Flip them outward.`,
+    );
+  for (const part of inverted.filter((item) => item.open).slice(0, 3))
+    notes.push(
+      place(
+        "inside out",
+        [part.name],
+        part,
+        `Open surface "${part.name}" has inconsistent winding${where(part.at)}. Check both sides for missing faces.`,
+        doubtful,
+      ),
     );
   if (!inverted.length) passed.push("inside-out faces");
 

@@ -98,6 +98,38 @@ class CheckFactTests(unittest.TestCase):
         lid = next(item for item in found["objects"] if item["name"] == "Lid")
         self.assertEqual(lid["triangles"], 12)
 
+    def test_shells_touching_at_one_corner_have_independent_winding(self):
+        wood = material("Wood", culled=True)
+        stand = box("Stand", (0, 0, .5), (1, 1, 1), wood)
+        cap = box("Cap", (.6, .6, 1.1), (.2, .2, .2), wood)
+        cap.data.flip_normals()
+        stand.select_set(True)
+        bpy.context.view_layer.objects.active = stand
+        bpy.ops.object.join()
+        stand.scale.x = -1
+        (item,) = facts()["inverted"]
+        self.assertEqual((item["name"], item["faces"], item["inverted"]), ("Stand", 6, 6))
+        self.assertLessEqual(item["at"][0], -.5)
+
+    def test_open_sheet_reports_only_inconsistent_winding(self):
+        mesh = bpy.data.meshes.new("Fold")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2), (2, 0, 3)])
+        mesh.materials.append(material("Paper", culled=True))
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new("Fold", mesh))
+        (item,) = facts()["inverted"]
+        self.assertTrue(item["open"])
+        mesh.polygons[1].flip()
+        mesh.update()
+        self.assertEqual(facts()["inverted"], [])
+
+    def test_only_the_material_of_the_flipped_face_matters(self):
+        cube = box("Cube", (0, 0, .5), (1, 1, 1), material("Paint", culled=True))
+        cube.data.materials.append(material("Lining"))
+        cube.data.polygons[0].material_index = 1
+        cube.data.polygons[0].flip()
+        (item,) = facts()["inverted"]
+        self.assertTrue(item["doubleSided"])
+
     def test_a_loose_piece_inside_a_part_is_named_by_itself(self):
         # A signal arm of 16 cm with a glass that touches nothing: the arm itself is held.
         mast = box("Mast", (0, 0, .08), (.008, .008, .16), material("Wood"))
@@ -353,6 +385,24 @@ class CheckFactTests(unittest.TestCase):
 
 
 class ReviewColourTests(unittest.TestCase):
+    def test_back_faces_disappear_only_on_single_sided_materials(self):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        for x in (-.5, .5):
+            bpy.ops.mesh.primitive_plane_add(size=.8, location=(x, 0, 0), rotation=(-math.pi / 2, 0, 0))
+            red = material("Red", culled=x < 0)
+            red.use_nodes = True
+            red.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1, 0, 0, 1)
+            bpy.context.object.data.materials.append(red)
+        with tempfile.TemporaryDirectory() as work:
+            namespace = {"catkit_scene": bpy.context.scene, "catkit_view": "front", "catkit_output_dir": work}
+            exec((ROOT / "scripts/blender_inspect.py").read_text(), namespace)
+            image = bpy.data.images.load(str(Path(work) / "preview.png"))
+            pixels = image.pixels[:]
+            bpy.data.images.remove(image)
+        for x, red in ((220, False), (548, True)):
+            index = (384 * 768 + x) * 4
+            self.assertEqual(pixels[index] - pixels[index + 1] > .4, red)
+
     def test_lit_faces_keep_a_saturated_palette_colour(self):
         # Neon green #39ff9c read as pastel mint under AgX and the old lamps.
         bpy.ops.wm.read_factory_settings(use_empty=True)

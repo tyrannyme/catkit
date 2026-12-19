@@ -41,8 +41,14 @@ def _construction_parts(scene):
                 parent[a] = b
             groups = {}
             cutout = {material.name for material in mesh.materials if _cutout(material)}
+            # glTF reverses the front-face convention under a mirrored node transform.
+            mirrored = evaluated.matrix_world.determinant() < 0
             for polygon in mesh.polygons:
                 loop = [weld[i] for i in polygon.vertices]
+                if mirrored:
+                    loop.reverse()
+                    if paint[polygon.index]:
+                        paint[polygon.index][1].reverse()
                 material = names[polygon.material_index] if polygon.material_index < len(names) else ""
                 groups.setdefault(find(loop[0]), []).append((loop, paint[polygon.index], material, polygon.index))
             # Cards, open pieces all on a cutout material, are one part per object: a

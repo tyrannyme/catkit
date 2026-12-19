@@ -1,4 +1,4 @@
-"""Render the job's imported GLB without changing its materials or geometry."""
+"""Check and render the imported GLB in a disposable scene."""
 
 import json
 import math
@@ -260,39 +260,51 @@ def compose_contacts(output_dir, spots, tile=512, columns=3, prefix="contact", n
 
 
 def _inside_out(part):
-    """The faces of a closed part whose winding points inward.
-
-    Consistent winding crosses each shared edge once each way; neighbours are
-    flipped to agree with a seed face, and the signed volume says which side
-    is out. Open surfaces, like leaves and cloth, have no inside and are skipped.
-    """
-    polys, edge_faces = part["polys"], part["edge_faces"]
-    if any(len(faces) != 2 for faces in edge_faces.values()):
-        return []
-    flip, verts = {}, part["verts"]
+    """Check each edge-connected shell independently, even when two share a vertex."""
+    polys, edges, verts = part["polys"], part["edge_faces"], part["verts"]
+    flip = {}
     for seed in range(len(polys)):
         if seed in flip:
             continue
-        flip[seed], queue = False, [seed]
+        flip[seed], queue, shell = False, [seed], []
+        closed = True
         while queue:
             face = queue.pop()
+            shell.append(face)
             polygon = polys[face]
-            for k in range(len(polygon)):
-                a, b = polygon[k], polygon[(k + 1) % len(polygon)]
-                for other in edge_faces[(min(a, b), max(a, b))]:
-                    if other == face or other in flip:
-                        continue
-                    ring = polys[other]
-                    same = any(ring[m] == a and ring[(m + 1) % len(ring)] == b for m in range(len(ring)))
-                    flip[other] = flip[face] != same
-                    queue.append(other)
-    volume = 0.0
-    for face, polygon in enumerate(polys):
-        sign = -1 if flip[face] else 1
-        for k in range(1, len(polygon) - 1):
-            volume += sign * verts[polygon[0]].dot(verts[polygon[k]].cross(verts[polygon[k + 1]]))
-    # Positive volume means the faces that kept their winding point outward.
-    return [face for face in flip if flip[face] == (volume > 0)]
+            for k, a in enumerate(polygon):
+                b = polygon[(k + 1) % len(polygon)]
+                shared = edges[min(a, b), max(a, b)]
+                if len(shared) != 2:
+                    closed = False
+                    continue
+                other = shared[0] if shared[1] == face else shared[1]
+                if other in flip:
+                    continue
+                ring = polys[other]
+                same = ring[(ring.index(a) + 1) % len(ring)] == b
+                flip[other] = flip[face] != same
+                queue.append(other)
+
+        if closed:
+            # Keep the origin nearby so a tiny detail far from zero keeps its sign.
+            origin = verts[polys[seed][0]]
+            volume = 0.0
+            for face in shell:
+                polygon = polys[face]
+                start = verts[polygon[0]] - origin
+                for k in range(1, len(polygon) - 1):
+                    cross = (verts[polygon[k]] - origin).cross(verts[polygon[k + 1]] - origin)
+                    volume += (-1 if flip[face] else 1) * start.dot(cross)
+            if volume == 0:
+                continue
+            wrong = volume > 0
+        else:
+            # An open sheet has no inside. Only inconsistent winding is knowable.
+            wrong = sum(flip[face] for face in shell) <= len(shell) / 2
+        flipped = [face for face in shell if flip[face] == wrong]
+        if flipped:
+            yield closed, len(shell), flipped
 
 
 def _place(point):
@@ -566,15 +578,19 @@ def catkit_check_facts(scene):
 
     inverted = {}
     for part in parts:
-        flipped = _inside_out(part)
-        if flipped:
-            known = inverted.setdefault(part["name"], {"name": part["name"], "faces": 0, "inverted": 0,
-                                                       "at": _place(_face_centre(part, flipped[0])),
-                                                       "size": round(part["dims"][2], 4),
-                                                       "doubleSided": True})
-            known["faces"] += len(part["polys"])
+        for closed, count, flipped in _inside_out(part):
+            culled = [face for face in flipped if part["material"][face] not in double_sided]
+            # An open surface can only warrant a note. Two-sided sheets show both ways.
+            if not closed and not culled:
+                continue
+            key = part["name"], closed, not culled, len(flipped) == count
+            known = inverted.setdefault(key, {
+                "name": part["name"], "faces": 0, "inverted": 0,
+                "at": _place(_face_centre(part, (culled or flipped)[0])),
+                "size": round(part["dims"][2], 4), "doubleSided": not culled,
+                **({} if closed else {"open": True})})
+            known["faces"] += count
             known["inverted"] += len(flipped)
-            known["doubleSided"] &= all(material in double_sided for material in part["material"])
     return {
         "objects": objects, "materials": sorted(materials), "parts": len(parts),
         "empties": sorted(obj.name for obj in scene.objects if obj.type == "EMPTY"),
@@ -590,6 +606,44 @@ def catkit_check_facts(scene):
         "nonManifold": list(non_manifold.values()),
         "grid": grid,
     }
+
+
+def _cull_back_faces(scene):
+    """Cycles ignores the viewport culling flag. Let rays through the back instead."""
+    materials = set()
+    default = None
+    for obj in scene.objects:
+        if obj.type != "MESH":
+            continue
+        # A glTF primitive without a material is single-sided too.
+        if not obj.material_slots:
+            obj.data.materials.append(None)
+        for slot in obj.material_slots:
+            if not slot.material:
+                if default is None:
+                    default = bpy.data.materials.new("CatKit default")
+                    default.use_backface_culling = True
+                slot.material = default
+            if slot.material.use_backface_culling:
+                materials.add(slot.material)
+    for material in materials:
+        material.use_nodes = True
+        tree = material.node_tree
+        surface = tree.get_output_node("CYCLES").inputs["Surface"]
+        if not surface.is_linked:
+            continue
+        mix = tree.nodes.new("ShaderNodeMixShader")
+        # Shadow and bounce rays travel from the receiver towards the light.
+        # Reverse the test for them or a missing panel leaves a solid black shadow.
+        transparent = tree.nodes.new("ShaderNodeMath")
+        transparent.operation = "COMPARE"
+        transparent.inputs[2].default_value = .5
+        tree.links.new(tree.nodes.new("ShaderNodeNewGeometry").outputs["Backfacing"], transparent.inputs[0])
+        tree.links.new(tree.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], transparent.inputs[1])
+        tree.links.new(transparent.outputs[0], mix.inputs[0])
+        tree.links.new(surface.links[0].from_socket, mix.inputs[1])
+        tree.links.new(tree.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[2])
+        tree.links.new(mix.outputs[0], surface)
 
 
 def render_inspection(scene, view, output_dir):
@@ -725,6 +779,8 @@ def render_inspection(scene, view, output_dir):
         bpy.context.view_layer.material_override = clay
         scene.cycles.samples = 96
         scene.cycles.use_denoising = False
+    else:
+        _cull_back_faces(scene)
     tile = 512 if view == "review" or close_ups else 768
     scene.render.resolution_x = tile
     scene.render.resolution_y = tile
