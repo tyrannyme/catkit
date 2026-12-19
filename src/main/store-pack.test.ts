@@ -200,6 +200,8 @@ test("a release's GLBs carry collision, and the revisions stay as they were", as
   );
   assert.ok(entry.collision.shape);
   assert.equal(entry.triangles, original.triangles);
+  assert.equal(entry.materials, original.uniqueMaterials);
+  assert.deepEqual(entry.parts, ["cart", "Group", "Group"]);
   const listed = manifest.files.find(
     (file: { path: string }) => file.path === "GLB/market-cart.glb",
   );
@@ -658,6 +660,8 @@ test("an animated piece lists its clips in the manifest and README", async () =>
   const { files } = await prepareStorePack(pack.id, showcase());
   const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
   const critter = manifest.pieces.find((piece: { name: string }) => piece.name === "Critter");
+  assert.equal(critter.materials, 0);
+  assert.deepEqual(critter.parts.toSorted(), ["body", "head", "leg_l", "leg_r"]);
   assert.deepEqual(critter.clips, [
     { name: "die", seconds: 1, loop: false },
     { name: "hit", seconds: 0.417, loop: false },

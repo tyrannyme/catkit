@@ -170,7 +170,9 @@ export function storePackFiles(
       });
       if (file.kind !== "glb") continue;
       try {
-        piece.triangles = inspectGlbComplexity(bytes).triangles;
+        const { triangles, uniqueMaterials } = inspectGlbComplexity(bytes);
+        piece.triangles = triangles;
+        piece.materials = uniqueMaterials;
         const { spots } = glbSpots(bytes);
         if (spots.length) piece.spots = spots;
         const grid = tile && tileGrid(bytes, model!.acceptance!);
@@ -180,6 +182,9 @@ export function storePackFiles(
         const expressions = glbExpressions(bytes);
         if (expressions.length) piece.expressions = expressions;
         const document = parseGlb(bytes).document as GlbDocument;
+        piece.parts = (document.nodes ?? []).flatMap(({ mesh, name }) =>
+          mesh !== undefined && name ? [name] : [],
+        );
         if (hasHumanoidSkeleton(document)) piece.skeleton = "humanoid";
         if (
           document.meshes?.some(({ primitives }) =>

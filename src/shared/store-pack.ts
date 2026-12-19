@@ -45,6 +45,10 @@ export interface StorePiece {
   spots?: import("./glb-spots.ts").Spot[];
   /** Read from the GLB when the ZIP is built: what it draws, without its collision. */
   triangles?: number;
+  /** Distinct materials used by the drawn geometry. */
+  materials?: number;
+  /** Names of mesh nodes in the shipped GLB, in node order. */
+  parts?: string[];
   /** Read from the GLB when the ZIP is built; animated pieces only. */
   clips?: GlbClip[];
   /** Read from the GLB when the ZIP is built; the morph targets of expressive pieces only. */
@@ -53,7 +57,7 @@ export interface StorePiece {
   skeleton?: "humanoid";
   /** Read from the GLB when the ZIP is built: some of its colour is on the mesh itself. */
   vertexColors?: true;
-  /** Added to the GLB when the ZIP is built; pieces that move have none. */
+  /** Added to the GLB when the ZIP is built. */
   collision?: GlbCollision;
 }
 

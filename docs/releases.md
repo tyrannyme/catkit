@@ -154,7 +154,10 @@ in a glTF mesh that no node draws. The revision in the pack is unchanged: `src/m
 shape when a release is built, after [each moving part became one node](animation.md#jointed-animation), so a GLB in a release differs from its revision, and
 `manifest.json` and History hash the one in the ZIP. FBX and Blend files have no collision.
 
-In `manifest.json`, a piece's `triangles` counts what its GLB draws, without collision. Its `collision` names the GLB node of each shape: `node` beside `shape`
+In `manifest.json`, a piece's `triangles` counts what its GLB draws, without collision.
+`materials` counts the distinct materials that geometry uses. `parts` lists each named
+mesh node once in GLB node order, including repeated names. A node with several
+materials still has one entry. Its `collision` names the GLB node of each shape: `node` beside `shape`
 for the parts that never move, and in `moving` a `node` with the `part` it follows, such as
 `"leaf collision"` and `"leaf"`. A skinned piece's body follows no part, so it has no `part`. Godot
 writes `_` for characters its node names can't hold, such as a point.
