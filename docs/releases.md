@@ -134,6 +134,11 @@ of triangles or hull points and which parts move. Changing a collision setting
 alone can mark a piece updated. Older History entries without collision data
 still compare revisions.
 
+On a large pack, `catkit pack check` shows the first few names per shape and counts
+the rest. When the list of shapes, names or changes is shortened, `collision.report`
+points to a JSON file with every group under `shapes`, each with its full `models`
+list, and every collision change under `changes`. The job keeps the file for a day.
+
 **Store images**, between them, renders the cover, grid, turn and piece images for the
 store page; see [Itch images](#itch-images).
 

@@ -3136,7 +3136,7 @@ const namedModels = 12;
  * What a release will hold beyond its models, to look at before building one: what each
  * model collides as, the showcase scene and its files, the licence and the notes.
  */
-export async function reviewRelease(packId: string) {
+export async function reviewRelease(packId: string, reportFile?: () => string) {
   const pack = getPack(packId);
   const { scene } = planStorePack(pack, { wip: true });
   const summaries = new Map<string, string>();
@@ -3162,6 +3162,33 @@ export async function reviewRelease(packId: string) {
   const groups = [...shapes].toSorted(([, a], [, b]) => b.length - a.length);
   const check = releaseCheck(packId, pack, summaries);
   const changes = check.changes?.collisionChanges ?? [];
+  // A single jointed model can have hundreds of independently moving parts.
+  const preview = <T>(items: T[], budget: number) => {
+    const shown: T[] = [];
+    for (const item of items) {
+      budget -= JSON.stringify(item).length;
+      if (budget < 0) break;
+      shown.push(item);
+    }
+    return shown;
+  };
+  const shownChanges = preview(changes.slice(0, namedModels), 5000);
+  const shownShapes = preview(
+    groups.slice(0, 20).map(([shape, models]) => ({
+      shape,
+      models: models.slice(0, namedModels),
+      ...(models.length > namedModels && { moreModels: models.length - namedModels }),
+    })),
+    8000,
+  );
+  const moreChanges = changes.length - shownChanges.length;
+  const moreShapes = groups.length - shownShapes.length;
+  let report: string | undefined;
+  if (reportFile && (moreChanges || moreShapes || shownShapes.some((group) => group.moreModels))) {
+    report = reportFile();
+    const all = { shapes: groups.map(([shape, models]) => ({ shape, models })), changes };
+    writeWhole(report, JSON.stringify(all, null, 2));
+  }
   const summary = {
     license: pack.license ? describeLicense(pack.license) : null,
     releaseNotes: pack.releaseNotes?.trim().slice(0, 300) ?? null,
@@ -3173,14 +3200,11 @@ export async function reviewRelease(packId: string) {
         }
       : null,
     collision: {
-      ...(changes.length && { changes: changes.slice(0, namedModels) }),
-      ...(changes.length > namedModels && { moreChanges: changes.length - namedModels }),
-      shapes: groups.slice(0, 20).map(([shape, models]) => ({
-        shape,
-        models: models.slice(0, namedModels),
-        ...(models.length > namedModels && { moreModels: models.length - namedModels }),
-      })),
-      ...(groups.length > 20 && { moreShapes: groups.length - 20 }),
+      ...(changes.length && { changes: shownChanges }),
+      ...(moreChanges && { moreChanges }),
+      shapes: shownShapes,
+      ...(moreShapes && { moreShapes }),
+      ...(report && { report }),
       change:
         'edit_model { modelId, collision: "box" }, or "convex", "trimesh" or "none"; "auto" goes back to the shape that fits',
     },

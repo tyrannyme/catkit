@@ -954,7 +954,10 @@ test("prepare_release says why each piece failed in Godot, for the first dozen",
     }),
   );
   const operation = releaseOperations.find(({ name }) => name === "prepare_release")!;
-  const { data } = await operation.run({ packId: pack.id, godot: false } as never, {} as never);
+  const { data } = await operation.run(
+    { packId: pack.id, godot: false } as never,
+    { folder: dataDirectory } as never,
+  );
   const { godot } = data as {
     godot: { failed: number; failing: object[]; alsoFailing: string[]; report: string };
   };

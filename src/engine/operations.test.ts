@@ -131,7 +131,17 @@ test("reads stay short and quick on a pack with hundreds of everything", async (
   };
   fs.writeFileSync(path.join(checks, "godot-1.json"), JSON.stringify(report));
   await measure("prepare_release", { packId: "Huge" }, 14_000);
-  const { godot } = await ok("prepare_release", { packId: "Huge" });
+  const { godot, collision } = await ok("prepare_release", { packId: "Huge" });
+  // The builds above also gave some of the planned models their first GLB.
+  const withGlb = getPack(pack.id).models.filter((model) => model.revisions.length);
+  assert.equal(collision.shapes[0].models.length, 12);
+  assert.equal(collision.shapes[0].moreModels, withGlb.length - 12);
+  const full = JSON.parse(fs.readFileSync(collision.report, "utf8"));
+  assert.deepEqual(
+    full.shapes[0].models,
+    withGlb.map(({ name }) => name),
+  );
+  assert.equal(full.shapes[0].shape, collision.shapes[0].shape);
   assert.deepEqual(
     [
       godot.checked,

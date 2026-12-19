@@ -162,12 +162,12 @@ export const releaseOperations = [
       godot: z.boolean().default(false).describe("Also check the models in Godot."),
     }),
     targets: () => [],
-    async run({ packId, godot }) {
+    async run({ packId, godot }, run) {
       if (godot) await checkPack(packId);
       const {
         check: { version, pieces, issues, godot: checked },
         summary,
-      } = await reviewRelease(packId);
+      } = await reviewRelease(packId, () => path.join(run.folder, "collision.json"));
       const last = getPack(packId).releaseHistory?.at(-1);
       const blockers = grouped(
         packId,
