@@ -1,6 +1,6 @@
 import { starterMount } from "../shared/starter-effects.ts";
 import path from "node:path";
-import { effectEditSchema, effectSetSchema } from "../shared/effects.ts";
+import { effectEditSchema, effectSetSchema, effectText } from "../shared/effects.ts";
 import { glbSpots } from "../shared/glb-spots.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -278,7 +278,7 @@ export function storePackFiles(
     const names = Object.keys(table.effects);
     if (!names.length) continue;
     const file = `effects/${set}.fx.json`;
-    addReleaseFile(file, "effect-table", bytes);
+    addReleaseFile(file, "effect-table", effectText(table));
     const scenes = names.map((name) => {
       const mount = starterMount(table, name);
       if (mount) mounts.push(`${set}/${name}  ${mount}`);

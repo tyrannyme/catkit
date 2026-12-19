@@ -48,9 +48,11 @@ export const effectSchema = z.strictObject({
   loop: int(3600).optional(),
   seed: int(65535).optional(),
 });
+export const EFFECTS_FORMAT = "particle-effects";
 export const effectSetSchema = z
   .strictObject({
-    format: z.literal("catkit-effects"),
+    // Files saved before the format had a neutral name still read, under the new one.
+    format: z.enum([EFFECTS_FORMAT, "catkit-effects"]).overwrite(() => EFFECTS_FORMAT),
     version: z.literal(1),
     kinds: z.record(effectName, kindSchema),
     effects: z.record(effectName, effectSchema),
@@ -111,7 +113,7 @@ export function effectText(table: EffectSet) {
       .map(([name, row]) => JSON.stringify(name) + ":" + JSON.stringify(row))
       .join(",\n");
   return (
-    '{"format":"catkit-effects","version":1,\n"kinds":{\n' +
+    `{"format":"${EFFECTS_FORMAT}","version":1,\n"kinds":{\n` +
     rows(table.kinds) +
     '},\n"effects":{\n' +
     rows(table.effects) +
@@ -194,7 +196,7 @@ export function effectRows(table: EffectSet, name: string): EffectSet {
     if (k.leaves) names.add(k.leaves.kind);
   }
   return {
-    format: "catkit-effects",
+    format: EFFECTS_FORMAT,
     version: 1,
     effects: { [name]: effect },
     kinds: Object.fromEntries([...names].map((k) => [k, table.kinds[k]!])),

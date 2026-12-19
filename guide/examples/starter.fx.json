@@ -1,4 +1,4 @@
-{"format":"catkit-effects","version":1,
+{"format":"particle-effects","version":1,
 "kinds":{
 "flame":{"shape":"glow","colors":["FFF4B0","FFB21B","FF5917","C52910"],"life":[13,22],"radius":[54,0],"grow":"late","vary":380,"rise":1850,"wind":120,"fade":250},
 "heart":{"shape":"glow","colors":["FFFFDB","FFEA73","FFAB14"],"life":[8,16],"radius":[43,0],"grow":"late","rise":1400},

@@ -2,6 +2,7 @@ import { validateBytes } from "gltf-validator";
 import {
   sceneEffectSchema,
   effectEditSchema,
+  EFFECTS_FORMAT,
   effectSetSchema,
   effectText,
   type EffectSet,
@@ -3617,7 +3618,7 @@ export function saveEffects(packId: string, input: unknown) {
     const table: EffectSet =
       current || edit.restore
         ? readEffects(packId, edit.set, edit.restore)
-        : { format: "catkit-effects", version: 1, kinds: {}, effects: {} };
+        : { format: EFFECTS_FORMAT, version: 1, kinds: {}, effects: {} };
     for (const key of ["effects", "kinds"] as const) {
       for (const name of edit.remove?.[key] ?? []) {
         if (!Object.hasOwn(table[key], name)) throw new Error("Unknown row " + name);

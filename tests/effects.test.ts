@@ -384,3 +384,12 @@ test("scene effects follow a named mount, reject unknown spots and leave with th
   await edit({ removals: [to] });
   assert.deepEqual(scene().effects, []);
 });
+
+test("effect tables saved under the format's earlier name read and write with the new one", () => {
+  const old = JSON.parse(effectText(sample));
+  old.format = "catkit-effects";
+  const table = effectSetSchema.parse(old);
+  assert.equal(table.format, "particle-effects");
+  assert.ok(effectText(table).startsWith('{"format":"particle-effects","version":1,'));
+  assert.equal(effectSetSchema.safeParse({ ...old, format: "other-effects" }).success, false);
+});

@@ -4,7 +4,7 @@ An effect set is UTF-8 JSON in `effects/<set>.fx.json`. Each named effect plays 
 
 ```json
 {
-  "format": "catkit-effects",
+  "format": "particle-effects",
   "version": 1,
   "kinds": {
     "dot": { "shape": "glow", "colors": ["FFFFFF", "000000"], "life": [2, 2], "radius": [10, 0], "leaves": { "kind": "dust", "every": 1 }, "becomes": "dust" },
@@ -16,7 +16,7 @@ An effect set is UTF-8 JSON in `effects/<set>.fx.json`. Each named effect plays 
 }
 ```
 
-All four top-level fields are required. Names match `^[a-z][a-z0-9_]{0,63}$`. Avoid reserved device names for filenames. Reject unknown fields, unsupported versions, missing kind references and cycles through either child field, even in unused rows. All table numbers are integers. Ranges include both ends. Units are millimetres, seconds for rates, ticks (1/60 s) for times, degrees for angles and thousandths (‰) for fractions. Use a right-handed frame with +Y up and +Z out. Keep fractions during simulation.
+All four top-level fields are required. Readers also take `"format": "catkit-effects"`, the same format under an earlier name, and CatKit writes it back as `particle-effects`. Names match `^[a-z][a-z0-9_]{0,63}$`. Avoid reserved device names for filenames. Reject unknown fields, unsupported versions, missing kind references and cycles through either child field, even in unused rows. All table numbers are integers. Ranges include both ends. Units are millimetres, seconds for rates, ticks (1/60 s) for times, degrees for angles and thousandths (‰) for fractions. Use a right-handed frame with +Y up and +Z out. Keep fractions during simulation.
 
 ## Kinds
 
