@@ -781,6 +781,8 @@ def render_inspection(scene, view, output_dir):
         scene.cycles.samples = 96
         scene.cycles.use_denoising = False
     else:
+        # Dithering adds a grain pattern to flat colours after denoising.
+        scene.render.dither_intensity = 0
         _cull_back_faces(scene)
     tile = 512 if view == "review" or close_ups else 768
     scene.render.resolution_x = tile

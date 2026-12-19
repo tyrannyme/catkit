@@ -442,6 +442,8 @@ class ReviewColourTests(unittest.TestCase):
             image = bpy.data.images.load(str(Path(work) / "preview.png"))
             width, height = image.size
             pixels = image.pixels[:]
+            # Flat background stays a single shade after conversion to 8-bit PNG.
+            self.assertEqual(len(set(pixels[:100 * 4:4])), 1)
             start = ((height // 2) * width + width // 2) * 4
             red, green, blue = pixels[start:start + 3]
             bpy.data.images.remove(image)
