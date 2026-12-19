@@ -143,8 +143,9 @@ shared edge alone does not count as a patch.
 
 A gap is a panel's edge, or the end of a post, that runs along another part without reaching it. Sides more
 than 15° apart are a shape and not a slit, as under a swept fin or between leaves, and so is the air beside
-a limb or a block. If a gap is meant, name a part in `separateParts`: no gap is then noted at
-that part, and it may stand apart from the rest.
+a limb or a block. A backing behind the panels can close the slit. For an intended gap, set
+`acceptance.allowedGaps` to pairs of names such as `[["Flag", "Post"]]`. Order does not matter.
+Both parts still need support. A part in `separateParts` may float and gets no gap notes at all.
 
 A review that an outside agent or a person judges comes back as pictures. One model brings all of
 its own. Several bring a numbered sheet of their review sheets, then their clips, portraits,

@@ -412,11 +412,16 @@ export function evaluateChecks(
   const gaps = (facts.gaps ?? []).filter(
     (gap) =>
       (voxel === undefined || !steps(gap.width, voxel, 1e-4)) &&
-      !gap.parts.some((name) => separate.some((pattern) => partMatches(pattern, name))),
+      !gap.parts.some((name) => separate.some((pattern) => partMatches(pattern, name))) &&
+      !acceptance.allowedGaps?.some(
+        ([a, b]) =>
+          (partMatches(a, gap.parts[0]) && partMatches(b, gap.parts[1])) ||
+          (partMatches(b, gap.parts[0]) && partMatches(a, gap.parts[1])),
+      ),
   );
   for (const gap of gaps.slice(0, 3))
     notes.push(
-      `${place("gap", gap.parts, gap, `Gap: ${named(gap.parts)} leave a ${length(gap.width)} slit between panels${where(gap.at)}`, doubtful)}; close it. If it is meant, or the close-up shows none, name one of them in acceptance separateParts: it then counts as a part that stands apart.`,
+      `${place("gap", gap.parts, gap, `Gap: ${named(gap.parts)} leave a ${length(gap.width)} slit between panels${where(gap.at)}`, doubtful)}; close it if unintended. To allow only this gap, add ${JSON.stringify(gap.parts)} to acceptance.allowedGaps. Both parts still need support.`,
     );
   const degenerate = facts.objects.filter((object) => object.degenerate);
   if (degenerate.length)

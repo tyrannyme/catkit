@@ -187,6 +187,23 @@ test("matching paint over the same patch is a render note, even with many sample
   assert.match(checks.notes.join(), /"Disk", "Tab".*matching colours/);
 });
 
+test("an allowed gap excuses only that pair and neither part may float", () => {
+  const checks = evaluateChecks(
+    chest({
+      gaps: [
+        { parts: ["Body", "Hinge.001"], width: 0.02 },
+        { parts: ["Lid", "Hinge.001"], width: 0.02 },
+      ],
+      floating: [{ parts: ["Hinge.001"], partCount: 1, gap: 0.02, above: 0.5, size: 0.1 }],
+    }),
+    undefined,
+    { allowedGaps: [["Hinge*", "body"]] },
+  );
+  assert.match(checks.errors.join(), /Floating: "Hinge.001"/);
+  assert.doesNotMatch(checks.notes.join(), /Body/);
+  assert.match(checks.notes.join(), /\["Lid","Hinge.001"\] to acceptance.allowedGaps/);
+});
+
 test("a finding says where it is, and its place goes to the close-ups, errors first", () => {
   const places: Finding[] = [];
   const spot = (x: number, samples: number) => ({

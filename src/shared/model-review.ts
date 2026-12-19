@@ -43,6 +43,7 @@ export const acceptanceSchema = z.object({
     "Each part matching the first name must touch one matching the second.",
   ),
   mustNotIntersect: optional(z.array(pair).max(40)),
+  allowedGaps: optional(z.array(pair).max(40)),
   inwardParts: optional(z.array(partName).max(40)),
   separateParts: optional(z.array(partName).max(40)).describe(
     "Parts meant to float or stand apart, such as a halo or sparks; the floating check skips them.",

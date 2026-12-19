@@ -361,7 +361,9 @@ def _gaps(parts, everything, radius, big):
                     # a beam with plaster behind both, is not a hole.
                     middle = point + direction * distance / 2
                     across = b["thin"] if b["thin"] is not None else direction.cross(edge).normalized()
-                    reach = max(3 * distance, 2 * b["dims"][0])
+                    # A recessed backing can be much farther away than the thickness
+                    # of the trim. Look as far as the narrower panel is wide.
+                    reach = max(3 * distance, 2 * b["dims"][0], min(b["dims"][1], parts[j]["dims"][1]))
                     # Start a step back: a frame's rear edge lies on the wall behind it.
                     if any(everything.bvh.ray_cast(middle - across * sign * 1e-3, across * sign, reach)[0] is not None
                            for sign in (1, -1)):

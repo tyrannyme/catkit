@@ -246,6 +246,14 @@ class CheckFactTests(unittest.TestCase):
         box("Post", (-1.3, -1.3, .97), (.4, .4, 1.94))
         self.assertEqual([gap["parts"] for gap in facts()["gaps"]], [["Post", "Slab"]])
 
+    def test_deep_backing_closes_a_channel_between_thin_panels(self):
+        box("Frame", (-.45, 0, 1), (.85, .04, 2))
+        box("Edge", (.21, 0, 1), (.37, .04, 2))
+        (gap,) = facts()["gaps"]
+        self.assertAlmostEqual(gap["width"], .05, places=3)
+        box("Backing", (0, .24, 1), (1.8, .04, 2))
+        self.assertEqual(facts()["gaps"], [])
+
     def test_a_small_coincident_face_on_a_long_one_is_found(self):
         # The end of a stake, between the points a long board's own face is sampled at.
         for names in (("Bed", "Stake"), ("Plank", "Leg")):
