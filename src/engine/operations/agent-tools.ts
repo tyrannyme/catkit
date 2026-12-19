@@ -166,7 +166,7 @@ function viewShown(data: Record<string, unknown>) {
 }
 
 /** A scene without what only the studio's agent works with, and the rest where it is asked for. */
-function sceneShown(data: Record<string, unknown>, { include }: Record<string, unknown>) {
+export function sceneShown(data: Record<string, unknown>, { include }: Record<string, unknown>) {
   const wanted = include as string[];
   const { scene, models, objects, objectsByModel, camera, bounds, modelColors, hdris } = data as {
     scene: Record<string, unknown>;
@@ -192,12 +192,14 @@ function sceneShown(data: Record<string, unknown>, { include }: Record<string, u
   const kept = Object.entries(data).filter(([key]) =>
     /^(objectCount|objectsOmitted|modelsOmitted|groupsOmitted|picture)$/.test(key),
   );
+  const fit = data.fit as { count: number } | undefined;
   return {
     sceneId: data.sceneId,
     name,
     camera: nearCamera(camera),
     bounds: nearBox(bounds),
     ...Object.fromEntries(kept),
+    ...(fit?.count && { fit }),
     ...(objectsByModel && {
       objectsByModel: objectsByModel.map((item) => ({ ...item, bounds: nearBox(item.bounds) })),
     }),

@@ -15,7 +15,7 @@ import {
 import { checkPiece, type PackCheckReport } from "../shared/pack-check.ts";
 import { describeOperation } from "./operation.ts";
 import { operations } from "./operations.ts";
-import { studioOnly } from "./operations/agent-tools.ts";
+import { sceneShown, studioOnly } from "./operations/agent-tools.ts";
 
 test("every tool of the studio's agent is an operation or says why not", () => {
   const files = fs
@@ -193,4 +193,20 @@ test("nobody invents an ID: new items come without one and keep the one they get
     pack().scenes[0]!.lights!.map((light) => [light.id, light.intensity]),
     [[id, 3]],
   );
+});
+
+test("scene show keeps the fit findings when there are any", () => {
+  const data = {
+    sceneId: "s",
+    scene: { id: "s", name: "Line" },
+    models: [],
+    camera: { position: [0, 0, 0], target: [0, 0, 0] },
+    bounds: { min: [0, 0, 0], max: [1, 1, 1] },
+    modelColors: {},
+    hdris: [],
+  };
+  const issues = ["Tile edges disagree at row 1, column 1 (Bank) and row 1, column 2 (Grass)."];
+  const shown = (fit: object) => sceneShown({ ...data, fit }, { include: [] }) as { fit?: object };
+  assert.deepEqual(shown({ count: 1, issues }).fit, { count: 1, issues });
+  assert.equal(shown({ count: 0, issues: [] }).fit, undefined);
 });
