@@ -249,7 +249,7 @@ function readable(schema: JsonSchema, fields: Record<string, string>, name?: str
   }
   const unbounded = (key: string) => Math.abs(Number(kept[key])) === Number.MAX_SAFE_INTEGER;
   for (const key of ["minimum", "maximum"]) if (unbounded(key)) delete kept[key];
-  if (kept.default === null) delete kept.default;
+  if (kept.default === null || kept.default === false) delete kept.default;
   const description = name === undefined ? kept.description : (fields[name] ?? kept.description);
   return {
     ...kept,

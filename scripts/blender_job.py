@@ -163,9 +163,14 @@ def run_catkit_job(config):
                 raise RuntimeError("Blender could not import the selected GLB.")
             catkit_restore_loops(config["input"], scene)
             catkit_restore_skinned_names(config["input"], scene)
-        # Asset code edits plain parented parts; the clip rig is rebuilt after it.
-        catkit_unrig(scene)
-        catkit_rest_armatures(scene)
+        inspecting_pose = "inspectAt" in config
+        if inspecting_pose:
+            frame = config["inspectAt"] * scene.render.fps / scene.render.fps_base
+            scene.frame_set(int(frame), subframe=frame % 1)
+        else:
+            # Asset code edits plain parented parts; the clip rig is rebuilt after it.
+            catkit_unrig(scene)
+            catkit_rest_armatures(scene)
         namespace = {
             "bpy": bpy, "catkit_scene": scene,
             "catkit_output_dir": config["work"], "__name__": "__catkit_job__",
@@ -256,10 +261,12 @@ def run_catkit_job(config):
         bpy.context.view_layer.update()
         catkit_resolve_palette_gradients(scene)
         catkit_check_expression_modifiers(scene)
-        clip_warnings = catkit_left_behind(scene)
-        clips = catkit_rig(scene, clip_warnings)
-        if catkit_imported_armatures(scene):
-            catkit_track_active_actions(scene)
+        clip_warnings, clips = [], []
+        if not inspecting_pose:
+            clip_warnings = catkit_left_behind(scene)
+            clips = catkit_rig(scene, clip_warnings)
+            if catkit_imported_armatures(scene):
+                catkit_track_active_actions(scene)
         rig_clips = catkit_armature_clips(scene)
         imported_rigs = catkit_imported_armatures(scene)
         skeleton = catkit_saved_skeleton(scene)

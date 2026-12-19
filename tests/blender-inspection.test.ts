@@ -4,10 +4,43 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
+import { inspectionGlb } from "../agent/lib/inspection-glb.ts";
 import { buildBlenderJobScript } from "../agent/lib/blender-job.ts";
 
 const blender = process.env.CATKIT_TEST_BLENDER ?? "blender";
 const available = spawnSync(blender, ["--version"], { timeout: 10_000 }).status === 0;
+
+test(
+  "inspect frames one mesh at a fractional time in the requested clip",
+  { skip: !available, timeout: 180_000 },
+  (t) => {
+    // The handle moves only through its parent. The first clip closes the door.
+    const bytes = fs.readFileSync("fixtures/hinged-door.glb");
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "catkit-inspect-node-"));
+    t.after(() => fs.rmSync(work, { recursive: true, force: true }));
+    const input = path.join(work, "input.glb");
+    const report = path.join(work, "report.json");
+    const inspectAt = 0.78;
+    fs.writeFileSync(input, inspectionGlb(bytes, "handle", "open", inspectAt));
+    assert.throws(() => inspectionGlb(bytes, "Lost"), /No GLB node/);
+    assert.throws(() => inspectionGlb(bytes, "handle", "Lost"), /No clip/);
+    assert.throws(() => inspectionGlb(bytes, "handle", "open", 2), /ends at/);
+    const script = path.join(work, "job.py");
+    const code = "catkit_view = 'front'\n" + fs.readFileSync("scripts/blender_inspect.py", "utf8");
+    fs.writeFileSync(script, buildBlenderJobScript({ work, input, report, code, inspectAt }));
+    const result = spawnSync(
+      blender,
+      ["--background", "--factory-startup", "--python-exit-code", "1", "--python", script],
+      { encoding: "utf8", timeout: 150_000 },
+    );
+    assert.equal(result.status, 0, result.error?.message ?? result.stdout + result.stderr);
+    const geometry = JSON.parse(fs.readFileSync(report, "utf8"));
+    assert.equal(geometry.meshCount, 1);
+    assert.equal(geometry.objects[0].name, "handle");
+    assert.ok(geometry.bounds.max[1] < -0.7, JSON.stringify(geometry.bounds));
+    assert.equal(fs.readFileSync(path.join(work, "preview.png")).readUInt32BE(16), 768);
+  },
+);
 
 test(
   "inspection renders an exported GLB and preserves the original scene",

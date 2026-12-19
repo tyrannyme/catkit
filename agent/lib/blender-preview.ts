@@ -108,6 +108,7 @@ export async function renderBlenderPreview(options: {
   model: Buffer;
   userPrompt: string;
   view?: BlenderView;
+  inspectAt?: number | undefined;
   /** Also measure the automatic checks' facts in the same job. */
   checks?: boolean;
   /** Close-ups of painted places to render after the view, as a second image. */
@@ -124,6 +125,7 @@ export async function renderBlenderPreview(options: {
       : undefined;
   const result = await runBlenderJob({
     input: options.model,
+    inspectAt: options.inspectAt,
     code: `catkit_view = ${JSON.stringify(options.view ?? "perspective")}\ncatkit_checks = ${options.checks ? "True" : "False"}\n${paintViews ? `import json\ncatkit_paint_views = json.loads(${JSON.stringify(JSON.stringify(paintViews))})\n` : ""}${options.findings?.length ? `import json\ncatkit_findings = json.loads(${JSON.stringify(JSON.stringify(options.findings))})\n` : ""}${inspectScript()}`,
     userPrompt: options.userPrompt,
     exportModel: false,

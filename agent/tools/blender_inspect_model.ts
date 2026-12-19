@@ -2,6 +2,7 @@ import { toolOutput, toolOutputPart } from "eve/tools";
 import { defineTool } from "../lib/define-tool.ts";
 import { z } from "zod";
 import { getPack, readModelBytes } from "../../src/main/store.ts";
+import { inspectionGlb } from "../lib/inspection-glb.ts";
 import { inspectGlbValidation } from "../lib/glb-validation.ts";
 import { selectedRevision } from "../../src/shared/pack.ts";
 import {
@@ -45,6 +46,9 @@ export default defineTool({
     packId: z.string().uuid(),
     modelId: z.string().uuid(),
     userPrompt: z.string().min(1).describe("The user's asset request, quoted verbatim."),
+    node: z.string().min(1).max(255).nullish(),
+    clip: z.string().min(1).max(255).nullish(),
+    seconds: z.number().nonnegative().nullish(),
     view: z
       .enum([
         "perspective",
@@ -64,12 +68,16 @@ export default defineTool({
       ])
       .default("perspective"),
   }),
-  async execute({ packId, modelId, userPrompt, view }, ctx) {
+  async execute({ packId, modelId, userPrompt, view, node, clip, seconds }, ctx) {
     readablePack(packId);
     const model = getPack(packId).models.find((item) => item.id === modelId);
     const revision = model && selectedRevision(model);
     if (!revision) throw new Error("This model needs a selected GLB to inspect.");
     const bytes = readModelBytes(packId, modelId);
+    if (seconds != null && !clip) throw new Error("Give the clip to inspect at that time.");
+    const focused = node || clip;
+    if (focused && ["world", "contacts", "expressions"].includes(view))
+      throw new Error("Use a single angle, review, portrait or wireframe with node or clip.");
     if (view === "world") {
       const { world, worldBase64 } = await worldPicture(packId, modelId, bytes, ctx.abortSignal);
       return { modelId, revisionId: revision.id, view, world, base64: worldBase64 };
@@ -89,7 +97,10 @@ export default defineTool({
         findings,
       );
     const result = await renderBlenderPreview({
-      model: bytes,
+      model: focused
+        ? inspectionGlb(bytes, node ?? undefined, clip ?? undefined, seconds ?? 0)
+        : bytes,
+      inspectAt: focused ? (seconds ?? 0) : undefined,
       userPrompt,
       view,
       findings,
@@ -100,6 +111,8 @@ export default defineTool({
       revisionId: revision.id,
       validation,
       view,
+      ...(node && { node }),
+      ...(clip && { clip, seconds: seconds ?? 0 }),
       report: inspectionReport(view, result.report),
       ...(result.reviewLayout ? { reviewLayout: result.reviewLayout } : {}),
       ...(result.contactLayout

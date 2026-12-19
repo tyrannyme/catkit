@@ -85,6 +85,7 @@ interface BlenderJobConfig {
   polyhavenRoot?: string;
   extraMeshRoot?: string;
   input?: string;
+  inspectAt?: number;
   sourceInput?: string;
   /** A MagicaVoxel file the asset code reads as catkit_source_vox. */
   voxInput?: string;
@@ -141,6 +142,8 @@ run_catkit_job(json.loads(${JSON.stringify(JSON.stringify(config))}))
 
 export async function runBlenderJob(options: {
   input?: Buffer;
+  /** Inspect the active imported clip at this time in seconds, keeping the rig intact. */
+  inspectAt?: number | undefined;
   sourceBlend?: Buffer;
   /** The scene's MagicaVoxel source, exposed to the code as catkit_source_vox. */
   sourceVox?: Buffer;
@@ -204,6 +207,7 @@ export async function runBlenderJob(options: {
     ...(options.palette ? { palette: options.palette } : {}),
     ...(options.modules ? { modules: modulesNamedBy(options.code, options.modules) } : {}),
     report: path.join(work, "report.json"),
+    ...(options.inspectAt !== undefined && { inspectAt: options.inspectAt }),
     ...(options.input ? { input: path.join(work, "input.glb") } : {}),
     ...(options.sourceBlend ? { sourceInput: path.join(work, "input.blend") } : {}),
     ...(options.sourceVox ? { voxInput: path.join(work, "input.vox") } : {}),

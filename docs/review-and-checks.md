@@ -43,6 +43,13 @@ where two meet at a vertex. For a shell intended to be seen from inside, set
 reversed faces still fails. Open sheets have no inherent outside. Inconsistent winding
 gets a note, and the front and back views show which side is visible.
 
+To frame one mesh on its own, pass its exact GLB node name to inspect. A group
+frames its descendant meshes. For a pose, give the clip and a time in seconds
+from the start (zero by default). For example,
+`catkit model inspect Display --node "Flag 2" --clip Slide --seconds 0.3 --view front`.
+Any single angle, review, portrait or wireframe works. The geometry report covers
+the selected meshes at that time. Validation still covers the original file.
+
 ## Character portraits
 
 `blender_inspect_model` with `view: "portrait"` shows the front and both
