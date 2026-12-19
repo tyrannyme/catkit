@@ -478,7 +478,14 @@ def _bent(samples):
     return any(.76 < normal.dot(other) < .996 for k, normal in enumerate(normals) for other in normals[:k])
 
 
-def _overlaps(parts, everything, radius):
+def _within_face(part, face, point, margin):
+    """A shared edge puts samples on both faces but never inside either."""
+    polygon, verts = part["polys"][face], part["verts"]
+    return all(_segment_distance(point, verts[polygon[k - 1]], verts[v]) > margin
+               for k, v in enumerate(polygon))
+
+
+def _overlaps(parts, everything, radius, matching_paint=False):
     """Faces of two parts lying in one plane and facing the same way, on the
     outside of the model.
 
@@ -495,7 +502,7 @@ def _overlaps(parts, everything, radius):
 
     def shared(i, j):
         """Samples of part i's faces that lie in one of part j's."""
-        a, b, samples, crossing = parts[i], parts[j], [], []
+        a, b, samples, crossing, matching = parts[i], parts[j], [], [], []
         for index, polygon in enumerate(a["polys"]):
             corners, normal = [a["verts"][k] for k in polygon], outward[i][index]
             if any(max(c[k] for c in corners) < b["min"][k] - touch or min(c[k] for c in corners) > b["max"][k] + touch
@@ -506,20 +513,27 @@ def _overlaps(parts, everything, radius):
                 if (location is None or outward[j][face].dot(normal) <= .999
                         or everything.bvh.ray_cast(point + normal * touch * 2, normal)[0] is not None):
                     continue
-                # Matching colors flicker invisibly; only a color change shows.
+                other = outward[j][face]
                 colors = _color_at(a, index, point, sample), _color_at(b, face, location, sample)
                 if colors[0] is not None and colors[1] is not None:
-                    if float(numpy.abs(colors[0] - colors[1]).max()) < .06:
+                    same = float(numpy.abs(colors[0] - colors[1]).max()) < .06
+                else:
+                    same = a["material"][index] == b["material"][face] and a["paint"][index] is None
+                if same:
+                    # Identical paint hides depth flicker. Exactly coincident patches can
+                    # still cast black wedges in Cycles, even on a single material.
+                    if (not matching_paint or distance > radius * 1e-6 or (normal - other).length > 1e-5
+                            or not _within_face(b, face, location, radius * 1e-5)):
                         continue
-                elif a["material"][index] == b["material"][face] and a["paint"][index] is None:
-                    continue
-                other = outward[j][face]
+                    into = matching
+                else:
+                    into = crossing if _parts_ways(a, b, point, normal, other, radius, touch) else samples
                 pair = a["faces"][index], b["faces"][face]
-                parting = _parts_ways(a, b, point, normal, other, radius, touch)
-                (crossing if parting else samples).append((point, normal, {
+                into.append((point, normal, {
                     "faces": pair if i < j else pair[::-1],
-                    "angle": math.degrees(normal.angle(other)), "distance": distance}))
-        return samples + crossing if _bent(crossing) else samples
+                    "angle": math.degrees(normal.angle(other)), "distance": distance,
+                    "sameColor": same}))
+        return (samples + crossing if _bent(crossing) else samples) or matching
 
     for i, a in enumerate(parts):
         for j in range(i + 1, len(parts)):
@@ -530,7 +544,8 @@ def _overlaps(parts, everything, radius):
                 if part not in outward:
                     outward[part] = _outward(parts[part], radius * 1e-4)[0]
             # A large face is sampled so far apart that a small one can lie between the points.
-            samples = max(shared(i, j), shared(j, i), key=len)
+            samples = max(shared(i, j), shared(j, i),
+                          key=lambda hits: (bool(hits) and not hits[0][2]["sameColor"], len(hits)))
             if samples:
                 found[i, j] = samples
     return found

@@ -538,11 +538,11 @@ def catkit_check_facts(scene):
 
     everything = helpers["_Scene"](parts)
     overlaps = {}
-    for (i, j), samples in helpers["_overlaps"](parts, everything, radius).items():
+    for (i, j), samples in helpers["_overlaps"](parts, everything, radius, matching_paint=True).items():
         key = tuple(sorted((parts[i]["name"], parts[j]["name"])))
         middle = sum((point for point, *_ in samples), Vector()) / len(samples)
         point, _, pair = min(samples, key=lambda sample: (sample[0] - middle).length)
-        overlaps.setdefault(key, []).append(
+        overlaps.setdefault((key, pair["sameColor"]), []).append(
             {"samples": len(samples), "at": _place(point),
              "size": round(min(parts[i]["dims"][2], parts[j]["dims"][2]), 4),
              "faces": sorted([parts[part]["name"], face] for part, face in zip((i, j), pair["faces"])),
@@ -600,7 +600,8 @@ def catkit_check_facts(scene):
         "floating": floating,
         "overlaps": [{"parts": list(key), "samples": sum(place["samples"] for place in places),
                       "places": sorted(places, key=lambda place: -place["samples"])[:6],
-                      "placeCount": len(places)} for key, places in overlaps.items()],
+                      "placeCount": len(places), **({"sameColor": True} if same else {})}
+                     for (key, same), places in overlaps.items()],
         "gaps": [{"parts": list(key), **gap, "width": round(gap["width"], 4)} for key, gap in gaps.items()],
         "inverted": list(inverted.values()),
         "nonManifold": list(non_manifold.values()),

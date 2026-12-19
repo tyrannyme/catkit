@@ -65,6 +65,7 @@ export type CheckFacts = {
   }>;
   /** Coincident faces of two colours, by sample count, and the pieces' places, largest first. */
   overlaps?: Array<{
+    sameColor?: boolean;
     parts: [string, string];
     samples: number;
     places?: Array<{
@@ -264,7 +265,7 @@ export function evaluateChecks(
   );
   if (!floating.length) passed.push("floating parts");
 
-  const overlaps = facts.overlaps ?? [];
+  const overlaps = (facts.overlaps ?? []).filter((item) => !item.sameColor);
   const pairOf = ({
     faces,
     angle = 0,
@@ -294,6 +295,10 @@ export function evaluateChecks(
   for (const overlap of overlaps.filter((item) => item.samples < 3))
     notes.push(
       `${sharing(overlap, `A sliver of ${named(overlap.parts)} shares a plane`, doubtful)}; check it does not flicker.`,
+    );
+  for (const overlap of (facts.overlaps ?? []).filter((item) => item.sameColor).slice(0, 3))
+    notes.push(
+      `${sharing(overlap, `Coincident faces: ${named(overlap.parts)} overlap with matching colours`, doubtful)}. This can leave dark patches in renders. Recess one face or remove the overlap.`,
     );
   if (!overlaps.length) passed.push("z-fighting");
 

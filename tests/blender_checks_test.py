@@ -166,6 +166,22 @@ class CheckFactTests(unittest.TestCase):
                         self.assertEqual([item["parts"] for item in found], [["Bed", "Stake"]])
                         self.assertAlmostEqual(found[0]["places"][0]["at"][axis], sign * length * .05, delta=length * 1e-3)
 
+    def test_matching_paint_can_hide_a_coplanar_patch_but_a_shared_edge_is_safe(self):
+        paint = material("Blue")
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=.5, depth=.16)
+        disk = bpy.context.object
+        disk.data.materials.append(paint)
+        tab = box("Tab", (.52, 0, 0), (.18, .12, .16), paint)
+        (overlap,) = facts()["overlaps"]
+        self.assertTrue(overlap["sameColor"])
+        self.assertAlmostEqual(abs(overlap["places"][0]["at"][2]), .08)
+        tab.location.x = .59
+        self.assertEqual(facts()["overlaps"], [])
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        box("Left", (-.5, 0, 0), (1, 1, 1))
+        box("Right", (.5, 0, 0), (1, 1, 1))
+        self.assertEqual(facts()["overlaps"], [])
+
     def test_faces_that_cross_at_a_small_angle_are_not_coincident(self):
         def panel(angle, size=1):
             bpy.ops.wm.read_factory_settings(use_empty=True)

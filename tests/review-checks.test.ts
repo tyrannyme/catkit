@@ -179,6 +179,14 @@ test("an inward shell can be intentional without accepting a patch of flipped fa
   assert.match(sheet.notes.join(), /inconsistent winding/);
 });
 
+test("matching paint over the same patch is a render note, even with many samples", () => {
+  const checks = evaluateChecks(
+    chest({ overlaps: [{ parts: ["Disk", "Tab"], samples: 300, sameColor: true }] }),
+  );
+  assert.equal(checks.status, "pass");
+  assert.match(checks.notes.join(), /"Disk", "Tab".*matching colours/);
+});
+
 test("a finding says where it is, and its place goes to the close-ups, errors first", () => {
   const places: Finding[] = [];
   const spot = (x: number, samples: number) => ({

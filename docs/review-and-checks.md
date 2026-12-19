@@ -137,6 +137,10 @@ degree aren't reported: they flicker in a strip a few pixels wide where they mee
 simulated 24-bit depth buffer the strip was one to three pixels from 5 to 40 m away. Two
 curved surfaces that cross again and again, such as tubes of one radius, are.
 
+Matching colours can hide flicker in an engine. An exact overlap with matching
+colours gets a note because it can still leave dark patches in the render. A
+shared edge alone does not count as a patch.
+
 A gap is a panel's edge, or the end of a post, that runs along another part without reaching it. Sides more
 than 15° apart are a shape and not a slit, as under a swept fin or between leaves, and so is the air beside
 a limb or a block. If a gap is meant, name a part in `separateParts`: no gap is then noted at
