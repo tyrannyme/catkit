@@ -100,6 +100,10 @@ function PackMenu({ actions }: { actions: AppMenuActions }) {
       <MenuItem title={restoreHelp} onClick={pack.onRestore}>
         Restore from backup…
       </MenuItem>
+      <MenuSeparator />
+      <MenuItem disabled={!pack.onDelete} onClick={pack.onDelete}>
+        Delete pack…
+      </MenuItem>
     </>
   );
 }

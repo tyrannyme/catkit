@@ -246,6 +246,9 @@ declare global {
       /** Saves a clip video where the person chooses; the path, or null when cancelled. */
       saveVideo(bytes: Uint8Array, label: string): Promise<string | null>;
       releaseCheck(packId: string): Promise<ReleaseCheck>;
+      releaseActive(packId: string, active: boolean): Promise<void>;
+      deletePack(packId: string, confirm: string): Promise<{ file: string; warning?: string }>;
+      showDeletedBackup(): Promise<void>;
       /** Shows a History entry's ZIP in the file manager; false when it has moved. */
       showReleaseFile(packId: string, sha256: string): Promise<boolean>;
       checkPack(packId: string): Promise<PackCheckReport>;

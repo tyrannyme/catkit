@@ -518,6 +518,8 @@ export function createEngine(options: EngineOptions) {
       );
     const input = chatTool ? given : asked(operation as Operation, given);
     const packId = typeof input.packId === "string" ? input.packId : undefined;
+    if (packId && changesPack(operation) && jobs.activeIn(packId)?.operation === "delete_pack")
+      throw new CatkitError("busy", "This pack is being backed up for deletion.");
     const targets = changesPack(operation) ? targetsOf(operation, input) : [];
     if (packId && changesPack(operation)) services.claims.check(owner, packId, targets);
     const caller = {

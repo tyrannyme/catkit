@@ -325,6 +325,13 @@ export function createJobs(options: {
     /** Newest first. */
     list: (): JobRecord[] =>
       [...records.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    activeIn(packId: string, except?: string | null): JobRecord | undefined {
+      for (const id of running.keys()) {
+        const job = records.get(id);
+        if (id !== except && job?.packId === packId) return job;
+      }
+      return undefined;
+    },
     /** What an owner's request by this name became, whatever it asked for. */
     byRequest: (owner: string, requestId: string): JobRecord | undefined =>
       records.get(idFor(owner, requestId)),

@@ -58,6 +58,16 @@ catkit.cmd model plan --models "@plan.json"
 catkit.cmd model build Crate --code "@crate.py" --note "First build"
 ```
 
+## Delete a pack
+
+`catkit pack delete Market --confirm "Market"` saves a full backup ZIP in the library's
+`deleted-packs` folder before removing the pack. The result's `file` is the path to use
+with `catkit pack restore`. Give the exact pack name after `--confirm`, even when you
+select the pack by ID. Release any claims and wait for running jobs and releases to finish.
+In the studio, choose **Pack → Delete pack…**.
+
+`catkit pack forget` removes only a note.
+
 ## Input
 
 - Packs, models, scenes, palettes and references go by name, `folder/name`, ID or the start of an

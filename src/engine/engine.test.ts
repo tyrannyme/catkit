@@ -6,7 +6,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { callers, testEngine } from "../../tests/fake-worker.ts";
 import { encodePng } from "../../agent/lib/image-limits.ts";
-import { addReference, getPack, updateModel } from "../main/store.ts";
+import { addReference, ensureSamplePack, getPack, updateModel } from "../main/store.ts";
+import { reservePack } from "../main/pack-deletion.ts";
 
 const build = (model: string, code = "box()", more: object = {}) => ({
   packId: "Market",
@@ -55,6 +56,51 @@ test("a rebuild can make the first version and then replace its script", async (
   assert.equal(second.revisionCount, 2);
   assert.equal(second.parentRevisionId, first.revisionId);
   assert.equal(second.scriptBase, "empty");
+});
+
+test("pack deletion requires its exact name and saves a restorable backup first", async (t) => {
+  const { ok, fails, packId, library } = await market(t);
+  const remove = { packId, confirm: "Market" };
+  const { revisionId } = await ok("blender_create_model", build("Crate"));
+  assert.equal((await fails("delete_pack", { packId })).code, "bad_input");
+  assert.equal((await fails("delete_pack", { ...remove, confirm: "market" })).code, "bad_input");
+  assert.equal(getPack(packId).name, "Market");
+  const { file } = await ok("delete_pack", remove);
+  assert.equal(fs.existsSync(path.join(library, "packs", packId)), false);
+  ensureSamplePack("no fixtures");
+  assert.equal((await ok("list_packs")).packs.length, 0);
+  const restored = await ok("restore_pack", { file });
+  const pack = getPack(restored.packId);
+  assert.equal(pack.name, "Market");
+  assert.equal(pack.models.find((model) => model.name === "Crate")?.selectedRevisionId, revisionId);
+});
+
+test("claims, studio releases, jobs and failed backups leave the pack in place", async (t) => {
+  const { ok, fails, call, running, packId, library, blenders } = await market(t);
+  const remove = () => fails("delete_pack", { packId, confirm: "Market" });
+  await ok("claim", { packId, models: ["Crate"], note: "Fixing the lid" });
+  assert.match((await remove()).message, /ada.*Fixing the lid/);
+  await ok("release_claims", { packId });
+  const end = reservePack(library, packId);
+  try {
+    assert.match((await remove()).message, /studio release/);
+  } finally {
+    end();
+  }
+  const gate = Promise.withResolvers<void>();
+  blenders.before = () => gate.promise;
+  const { jobId } = running(
+    await call("blender_create_model", build("Crate", "box()", { waitSeconds: 0 })),
+  );
+  try {
+    assert.ok((await remove()).message.includes(jobId));
+  } finally {
+    gate.resolve();
+  }
+  await ok("get_job", { jobId });
+  fs.writeFileSync(path.join(library, "deleted-packs"), "occupied");
+  await remove();
+  assert.equal(getPack(packId).name, "Market");
 });
 
 test("a backup makes the folder it goes in, and a restore says which file isn't there", async (t) => {

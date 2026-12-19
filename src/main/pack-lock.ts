@@ -289,6 +289,19 @@ function release(lock: string, mine: string): void {
 export function withFileLock<T>(file: string, mutate: () => T, timeoutMs = 5_000): T {
   const lock = path.resolve(file);
   if (held.has(lock)) return mutate();
+  const unlock = acquireFileLock(lock, timeoutMs);
+  try {
+    held.add(lock);
+    return mutate();
+  } finally {
+    held.delete(lock);
+    unlock();
+  }
+}
+
+/** Across an await, other calls in this process must wait too. Only synchronous locks nest. */
+export function acquireFileLock(file: string, timeoutMs = 0): () => void {
+  const lock = path.resolve(file);
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const mine = ownerContents();
   const hardDeadline = performance.now() + 2 * timeoutMs;
@@ -321,12 +334,6 @@ export function withFileLock<T>(file: string, mutate: () => T, timeoutMs = 5_000
     }
     throw busy(lock);
   }
-  try {
-    held.add(lock);
-    sweepLeftovers(lock);
-    return mutate();
-  } finally {
-    held.delete(lock);
-    release(lock, mine);
-  }
+  sweepLeftovers(lock);
+  return () => release(lock, mine);
 }

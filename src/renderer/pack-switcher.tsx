@@ -1,6 +1,6 @@
 import { backupHelp, restoreHelp } from "@shared/backup-help.ts";
 import type { PackSummary } from "@shared/pack.ts";
-import { Archive, Check, ChevronDown, LayoutGrid, Plus, Upload } from "@/icons.tsx";
+import { Archive, Check, ChevronDown, LayoutGrid, Plus, Trash2, Upload } from "@/icons.tsx";
 import {
   Menu,
   MenuContent,
@@ -20,6 +20,7 @@ export type PackSwitcherActions = {
   onCreate(): void;
   /** Absent when no pack is open. */
   onBackup: (() => void) | undefined;
+  onDelete: (() => void) | undefined;
   onRestore(): void;
 };
 
@@ -110,6 +111,11 @@ export function PackSwitcher({
         <MenuItem icon={<Upload size={16} />} title={restoreHelp} onClick={actions.onRestore}>
           Restore from backup…
         </MenuItem>
+        {actions.onDelete && active && (
+          <MenuItem icon={<Trash2 size={16} />} onClick={actions.onDelete}>
+            Delete {active.name}…
+          </MenuItem>
+        )}
       </MenuContent>
     </Menu>
   );

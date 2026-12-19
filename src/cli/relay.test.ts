@@ -95,7 +95,7 @@ test("the listed tools stay under 10,000 tokens and are enough to make a pack", 
 
 test("what only a person decides is never offered, not even by name", async (t) => {
   const { use } = await connect(t);
-  for (const name of ["approve", "approve_review", "change_setting"]) {
+  for (const name of ["approve", "approve_review", "change_setting", "delete_pack"]) {
     assert.ok(!listedTools(operations, true).some((tool) => tool.name === name), name);
     for (const result of [await use(name), await use("call_tool", { name, input: {} })]) {
       assert.equal(result.isError, true);

@@ -250,6 +250,11 @@ const api = {
   saveVideo: (bytes: Uint8Array, label: string) =>
     ipcRenderer.invoke("catkit:save-video", bytes, label),
   releaseCheck: (packId: string) => ipcRenderer.invoke("catkit:release-check", packId),
+  releaseActive: (packId: string, active: boolean) =>
+    ipcRenderer.invoke("catkit:release-active", packId, active),
+  deletePack: (packId: string, confirm: string) =>
+    ipcRenderer.invoke("catkit:delete-pack", packId, confirm),
+  showDeletedBackup: () => ipcRenderer.invoke("catkit:show-deleted-backup"),
   showReleaseFile: (packId: string, sha256: string) =>
     ipcRenderer.invoke("catkit:show-release-file", packId, sha256),
   checkPack: (packId: string) => ipcRenderer.invoke("catkit:check-pack", packId),

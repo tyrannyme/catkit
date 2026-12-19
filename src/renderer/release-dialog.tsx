@@ -178,7 +178,11 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
     const stopProgress = window.catkit.onReleaseProgress(({ label, done = 0, total = 0 }) =>
       setBuild({ phase: "building", step: 2, detail: label, done, total }),
     );
+    let reserved = false;
     try {
+      setBuild({ phase: "building", step: 0, detail: "Preparing the release", done: 0, total });
+      await window.catkit.releaseActive(pack.id, true);
+      reserved = true;
       for (const [index, piece] of pieces.entries()) {
         const detail = `Rendering ${piece.name}`;
         setBuild({ phase: "building", step: 0, detail, done: index, total });
@@ -204,6 +208,7 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
       setBuildErrors(mainProcessError(cause).split("\n"));
     } finally {
       stopProgress();
+      if (reserved) await window.catkit.releaseActive(pack.id, false);
     }
   }
 

@@ -25,6 +25,8 @@ import {
   saveTurnaround,
 } from "./store.ts";
 import { inWorker } from "../engine/worker.ts";
+import { connectEngine, engineByCommand } from "../engine/client.ts";
+import { reservePack } from "./pack-deletion.ts";
 import {
   storePackFileName,
   type BuiltStorePack,
@@ -56,7 +58,49 @@ const archiveProgress =
     if (!sender.isDestroyed()) sender.send("catkit:archive-progress", { label, done, total });
   };
 
-export function registerProjectIpc() {
+export function registerProjectIpc(library: string) {
+  const releases = new Map<string, () => void>();
+  ipcMain.handle("catkit:release-active", ({ sender }, packId: string, active: boolean) => {
+    const key = `${sender.id}:${packId}`;
+    if (!active) return releases.get(key)?.();
+    const unlock = reservePack(library, packId);
+    const end = () => {
+      releases.delete(key);
+      sender.off("destroyed", end);
+      sender.off("did-start-loading", end);
+      unlock();
+    };
+    releases.set(key, end);
+    sender.once("destroyed", end);
+    sender.once("did-start-loading", end);
+  });
+  let lastBackup: string | undefined;
+  ipcMain.handle("catkit:show-deleted-backup", () => {
+    if (lastBackup) shell.showItemInFolder(lastBackup);
+  });
+  ipcMain.handle("catkit:delete-pack", async (_event, packId: string, confirm: string) => {
+    const client = connectEngine(
+      engineByCommand({ library, userData: app.getPath("userData") }, process.env.CATKIT_APP_ROOT),
+    );
+    const request = { owner: "studio", cwd: process.cwd() };
+    let reply = await client.call(
+      { name: "delete_pack", kind: "build" },
+      { ...request, input: { packId, confirm } },
+    );
+    while (reply.ok && "running" in reply)
+      reply = await client.call(
+        { name: "get_job", kind: "read" },
+        {
+          ...request,
+          input: { jobId: reply.running.jobId },
+        },
+      );
+    if (!reply.ok)
+      throw new Error([reply.error.message, reply.error.next].filter(Boolean).join(" "));
+    const result = reply.result.data as { file: string; warning?: string };
+    lastBackup = result.file;
+    return result;
+  });
   ipcMain.handle("catkit:check-pack", (_event, packId: string) => checkPack(packId));
   ipcMain.handle("catkit:latest-pack-check", (_event, packId: string) => latestPackCheck(packId));
   ipcMain.handle("catkit:model-collision", (_event, packId: string, modelId: string) =>

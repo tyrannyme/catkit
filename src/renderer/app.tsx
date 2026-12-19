@@ -127,6 +127,7 @@ import {
 } from "@shared/scene-environment.ts";
 import { ScenePicker } from "@/scene-picker.tsx";
 import { ProjectManager } from "@/project-manager.tsx";
+import { DeletePackDialog } from "./delete-pack-dialog.tsx";
 import { CaptureShelf } from "./capture-shelf.tsx";
 import { AnnotationLayer } from "./annotation-layer.tsx";
 import { captureCitation, modelCitation, modelTag, type Citation } from "./citations.ts";
@@ -256,6 +257,7 @@ function commandIndex({
     }),
     ...action("backup", "Back up pack…", packActions.onBackup),
     ...action("restore", "Restore from backup…", packActions.onRestore),
+    ...action("delete-pack", "Delete pack…", packActions.onDelete),
     ...action("dark", "Dark theme", () => onTheme("dark"), { keywords: ["appearance"] }),
     ...action("light", "Light theme", () => onTheme("light"), { keywords: ["appearance"] }),
     ...(studio?.models ?? []).map((model): Command => ({
@@ -334,6 +336,7 @@ export function App() {
   const [eveReady, setEveReady] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [deleting, setDeleting] = useState<PackSummary>();
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState<SettingsSection | null>(null);
@@ -367,6 +370,19 @@ export function App() {
       current && next.some((item) => item.id === current) ? current : (next[0]?.id ?? null),
     );
   }, []);
+
+  useEffect(
+    () =>
+      window.catkit.onPackChanged((packId, tool) => {
+        if (tool !== "delete_pack") return;
+        if (packId === activeId) {
+          setReleaseOpen(false);
+          setCheckOpen(false);
+        }
+        void refreshList();
+      }),
+    [activeId, refreshList],
+  );
 
   // The open pack's own reads keep its entry current without reading every pack again.
   const updateSummary = useCallback((pack: Pack) => {
@@ -480,6 +496,7 @@ export function App() {
           }, showError)
       : undefined,
     onRestore: () => void restoreBackup().catch(showError),
+    onDelete: activePack ? () => setDeleting(activePack) : undefined,
   };
   /** Shows a conversation, in whichever pack it is, without stopping the one in view. */
   const openConversation = (packId: string, threadId: string) => {
@@ -701,6 +718,13 @@ export function App() {
           onClose={() => setCheckOpen(false)}
         />
       )}
+      {deleting && (
+        <DeletePackDialog
+          pack={deleting}
+          onClose={() => setDeleting(undefined)}
+          onDeleted={refreshList}
+        />
+      )}
       {projectsOpen && (
         <ProjectManager
           packs={packs}
@@ -904,7 +928,7 @@ function Studio({
   }, [reload]);
   useEffect(() => {
     const onChanged = (changed: string, tool?: string, turn?: string) => {
-      if (changed === packId)
+      if (changed === packId && tool !== "delete_pack")
         void reload(tool ? { label: toolEditLabel(tool), key: turn } : undefined, true);
     };
     // Claude Code's tools, and conversations running in the background.

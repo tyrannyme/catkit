@@ -240,7 +240,7 @@ function registerUpdateIpc(): void {
 }
 
 function registerIpc(): void {
-  registerProjectIpc();
+  registerProjectIpc(library);
   registerUpdateIpc();
   ipcMain.on("catkit:playground-reply", (event, requestId: unknown, reply: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) return;

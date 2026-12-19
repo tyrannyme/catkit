@@ -2,6 +2,8 @@ import fs from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
 import { moduleImporters } from "../../../agent/lib/pack-modules.ts";
+import { deletePack } from "../../main/pack-deletion.ts";
+import { currentInvocation } from "../context.ts";
 import {
   createPack,
   deletePackNote,
@@ -256,6 +258,44 @@ export const packOperations = [
     run: ({ packId, id }) => {
       deletePackNote(packId, id);
       return { data: { removed: id } };
+    },
+  }),
+  operation({
+    name: "delete_pack",
+    summary: "Back up a pack and delete it from the library",
+    description:
+      "Save a full backup ZIP in the library's deleted-packs folder, then delete the pack. Returns the backup path for restore_pack.",
+    kind: "build",
+    person: true,
+    annotations: { destructiveHint: true },
+    cli: { path: "pack delete", positional: ["packId"] },
+    input: z.object({
+      packId,
+      confirm: z.string().min(1).describe("The exact pack name, including capitals."),
+    }),
+    async run({ packId, confirm }, { services, signal, progress }) {
+      const checkIdle = () => {
+        const claim = services.claims.list(packId)[0];
+        if (claim)
+          throw new CatkitError(
+            "claimed",
+            `${claim.owner} has a claim on this ${claim.kind}${claim.note ? `: ${claim.note}` : ""}.`,
+            "Release the claim or wait for it to expire.",
+          );
+        const job = services.jobs.activeIn(packId, currentInvocation()?.jobId);
+        if (job)
+          throw new CatkitError(
+            "busy",
+            `${job.owner} has a ${job.state} job on this pack (${job.operation}, ${job.id}).`,
+            "Wait for it to finish or cancel it.",
+          );
+      };
+      return {
+        data: await deletePack(services.library, packId, confirm, checkIdle, {
+          signal,
+          onProgress: (done, total) => progress(done, total, "files saved"),
+        }),
+      };
     },
   }),
   operation({

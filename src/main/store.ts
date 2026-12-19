@@ -3636,7 +3636,9 @@ export function ensureSamplePack(fixtureRoot: string): void {
   const sampleStyle =
     "Soft low-poly forms, warm wood, muted stone, readable silhouettes, and playful proportions. Keep details broad enough to read at game scale.";
   const { packs, unreadable } = scanPacks();
-  if (packs.length || unreadable.length) return;
+  // An intentionally empty library stays empty on the next launch.
+  if (packs.length || unreadable.length || fs.existsSync(path.join(root(), "deleted-packs")))
+    return;
   const pack = createPack("Fantasy town study", true);
   updatePack(pack.id, { styleNotes: sampleStyle });
   for (const fixture of sampleFixtures) addFixture(pack.id, fixture.file, fixtureRoot);
