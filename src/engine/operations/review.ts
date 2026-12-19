@@ -197,7 +197,15 @@ export const reviewOperations = [
     cli: { path: "review start", positional: ["models"] },
     input: z.object({
       packId: z.string().uuid(),
-      models: z.array(z.string().uuid()).min(1).max(12).optional().describe("Names or IDs."),
+      models: z
+        .array(z.string().uuid())
+        .min(1)
+        .max(
+          12,
+          "Split the models into groups of up to 12. Start a separate review for each group and submit its verdicts with that group's review ID.",
+        )
+        .optional()
+        .describe("Names or IDs."),
       set: effectName.optional(),
       effects: z.array(effectName).min(1).max(8).optional(),
       mount: z.enum(["still", "moving"]).optional(),

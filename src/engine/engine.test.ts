@@ -626,6 +626,14 @@ test("an agent reviews what was built, and only that makes it ready", async (t) 
   );
 });
 
+test("a review over the limit explains how to split the work", async (t) => {
+  const models = Array.from({ length: 13 }, (_, index) => `Crate ${index + 1}`);
+  const { packId, fails } = await market(t, models);
+  const error = await fails("review", { packId, models });
+  assert.equal(error.code, "bad_input");
+  assert.match(error.message, /groups of up to 12.*each group.*review ID/);
+});
+
 test("a review of many models sends six pictures, and the call that shows each of the others", async (t) => {
   const names = Array.from({ length: 12 }, (_, index) => `Crate ${index + 1}`);
   const { call, ok, packId, ids } = await market(t, names);
