@@ -180,6 +180,24 @@ test(
 );
 
 test(
+  "rebuilding and approving a model the brief mentions doesn't cancel an open review",
+  inSession(async (t) => {
+    const { pack, built, statusOf, ready } = gate(t);
+    const shade = built("Shade");
+    const lantern = built("Lantern");
+    updateModel(pack.id, lantern.id, { brief: "A brass lantern to stand beside the Shade." });
+    readyReviewer.judge = async () => {
+      addRevision(pack.id, shade.id, glb, "blender", "Newer shade");
+      updateModel(pack.id, shade.id, { status: "ready" });
+      return approve;
+    };
+    const result = await ready(lantern.id);
+    assert.equal(result.readyReview.superseded, undefined);
+    assert.equal(statusOf(lantern.id), "ready");
+  }),
+);
+
+test(
   "a ready model stays ready only on a revision a review approved",
   inSession(async (t) => {
     const { pack, built, statusOf, ready } = gate(t);

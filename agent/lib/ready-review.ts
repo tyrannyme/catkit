@@ -1005,7 +1005,11 @@ function reviewInputs(
   model: PackModel,
   context: ReviewContext,
   referenceIds = model.reviews?.at(-1)?.referenceIds,
-  /** Count the approved models of its family, which set the standard it is held to. */
+  /**
+   * Count the approved models of its family, which set the standard it is held to,
+   * and the status and revision of every model it is compared with. An open review
+   * leaves both out: other conversations build and approve those models meanwhile.
+   */
   siblings = true,
 ): unknown[] {
   const { pack, request } = context;
@@ -1080,9 +1084,13 @@ function reviewInputs(
       other.id,
       other.name,
       other.brief,
-      other.status,
-      other.selectedRevisionId,
-      Object.entries(selectedRevision(other)?.modules ?? {}).sort(),
+      ...(siblings
+        ? [
+            other.status,
+            other.selectedRevisionId,
+            Object.entries(selectedRevision(other)?.modules ?? {}).sort(),
+          ]
+        : []),
       references(other.references),
     ]),
   ];
