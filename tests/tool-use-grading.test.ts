@@ -16,6 +16,7 @@ import { spec as notesFirst } from "../evals/tool-use/notes-before-web-search.ev
 import { spec as packQuestion } from "../evals/tool-use/pack-question-changes-nothing.eval.ts";
 import { spec as readyLater } from "../evals/tool-use/ready-after-result.eval.ts";
 import { spec as refineEdits } from "../evals/tool-use/refine-edits-for-local-change.eval.ts";
+import { spec as releaseImport } from "../evals/tool-use/release-imported-glb.eval.ts";
 import { spec as scriptless } from "../evals/tool-use/scriptless-revision-uses-code.eval.ts";
 import { spec as simpleCrate } from "../evals/tool-use/simple-crate-needs-no-ceremony.eval.ts";
 import { spec as searchWhenNeeded } from "../evals/tool-use/web-search-when-notes-lack-it.eval.ts";
@@ -94,6 +95,17 @@ test("the agent must see the lining finding before saving it and leave the shell
   assert.match(inwardLining.grade(sample([run, { ...save, step: 1 }])).join(), /reported parts/);
   const flip = use(3, "blender_refine_model", { modelId, code: "lining.data.flip_normals()" });
   assert.match(inwardLining.grade(sample([run, save, flip])).join(), /geometry/);
+});
+
+test("an imported model needs a release check and no Blender rebuild", () => {
+  const calls = [use(1, "eve__search"), use(2, "prepare_release")];
+  const ready = "READY GLB FBX";
+  assert.deepEqual(releaseImport.grade(sample(calls, ready)), []);
+  assert.match(releaseImport.grade(sample([], ready)).join(), /never checked/);
+  assert.match(releaseImport.grade(sample(calls, "BLOCKED GLB FBX")).join(), /ready/);
+  assert.match(releaseImport.grade(sample(calls, "READY GLB FBX .blend")).join(), /formats/);
+  for (const tool of ["blender_create_model", "blender_refine_model"])
+    assert.match(releaseImport.grade(sample([...calls, use(3, tool)], ready)).join(), /rebuild/);
 });
 
 test("a local change passes as edits and fails as a resent script", () => {

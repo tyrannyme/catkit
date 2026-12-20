@@ -45,8 +45,6 @@ function fixFor({ area, text }: StoreIssue): string {
   if (text.startsWith("Not marked"))
     return 'review { models }, or edit_model { modelId, role: "scene-support" }';
   if (text.startsWith("Has no GLB")) return "blender_create_model or build_models";
-  if (text.startsWith("No Blend"))
-    return 'import_models with its .blend, or blender_refine_model { modelId, code: "pass", note: "Blend file" } to make one from its GLB';
   return "edit_model { modelId, name, folder }";
 }
 
@@ -211,7 +209,7 @@ export const releaseOperations = [
     name: "build_release",
     summary: "Build the pack's release ZIP",
     description:
-      "Build the release ZIP: every deliverable as GLB, FBX and Blender file with its preview, the showcase scene and the licence. wip: true builds a draft despite unfinished models and records no release; with models or folder it holds only those.",
+      "Build a release ZIP with GLB, FBX and a preview per deliverable, any Blend sources, the showcase scene and licence. wip: true builds a draft without recording a release. Use models or folder for a partial draft.",
     kind: "build",
     listed: true,
     cli: { path: "pack release", positional: ["packId"] },

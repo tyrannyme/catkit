@@ -329,9 +329,9 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
       <>
         <h3>New release</h3>
         <p className="release-intro">
-          Builds the ZIP you upload to a store: every Ready deliverable as GLB, FBX and Blend (and
-          VOX for voxel pieces), with previews, palettes, a showcase scene with its picture, and
-          LICENSE.txt.
+          The store ZIP includes every Ready deliverable as GLB and FBX, plus any Blend and VOX
+          sources the selected versions have. It also includes previews, palettes, a showcase scene
+          with its picture and LICENSE.txt.
         </p>
         <div className="release-version">
           <label htmlFor="release-version">Version</label>
@@ -414,7 +414,7 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
             ? "Use a version such as 1.0 or 1.2.1"
             : wip
               ? `WIP: ${ignored ? `${plural(ignored, "problem")} ignored` : "no problems"}; pieces without a GLB are left out`
-              : `${plural(check.pieces.length, "piece")} as GLB, FBX and Blend`;
+              : `${plural(check.pieces.length, "piece")} as GLB and FBX`;
     footer = (
       <>
         <span

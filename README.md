@@ -81,9 +81,9 @@ Pip’s wireframe shows where the 17,084 triangles went.
 - **Check the export.** Look at the GLB from several angles, inspect the wireframe and check it against the brief and triangle budget. Play animation clips and check how the feet meet the ground.
 - **Set up a scene.** Arrange copies in the real-time playground. Set the light, frame a shot and switch to path tracing for a still. Hidden objects and models marked as scene support stay out of the exported scene.
 - **Check pack** imports ready models into Godot to check scale, pivots, collision and animation.
-- **Export the pack.** Choose the version, license and showcase scene in **Releases**. CatKit lists what changed since the last release and builds a ZIP with GLB and FBX files, Blender sources, turnaround sheets, the scene and a manifest. Whoever uses the pack can open the models without CatKit.
+- **Export the pack.** Choose the version, license and showcase scene in **Releases**. CatKit lists what changed since the last release and builds a ZIP with GLB and FBX files, available Blender sources, turnaround sheets, the scene and a manifest. Whoever uses the pack can open the models without CatKit.
 
-Try a draft with `catkit pack release "Stackable cats" --wip --to out`. For a [final release](docs/releases.md#releases), each imported cat needs a Blender revision and a review. Run `catkit pack check "Stackable cats"` to see what’s left.
+Try a draft with `catkit pack release "Stackable cats" --wip --to out`. For a [final release](docs/releases.md#releases), review each imported cat and mark it Ready. Its GLB can ship without a Blender source file. Run `catkit pack check "Stackable cats"` to see what’s left.
 
 ## Inside CatKit
 

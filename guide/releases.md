@@ -52,9 +52,10 @@ what came out different, and why.
 - `edit_model { modelId, collision: "none" }` changes a shape that doesn't fit, such as none for a
   decal, or `box`, `convex` or `trimesh`.
 - A model used only as scenery doesn't ship: `edit_model { modelId, role: "scene-support" }`.
-- `build_release` writes the ZIP: every model as GLB, Blend and FBX, with previews, the
-  license, and the showcase scene with a picture of it. `wip: true` makes a draft of an unfinished pack. It never replaces a file unless you say
-  `overwrite: true`.
+- `build_release` writes each deliverable as GLB and FBX with a preview, plus its Blend file
+  when the selected version has one. A Ready GLB import can ship as it is. The ZIP also
+  includes the license and the showcase scene with a picture of it. `wip: true` makes a draft
+  of an unfinished pack. An existing ZIP is replaced only with `overwrite: true`.
 
 Each piece in `manifest.json` lists its drawn `triangles`, number of `materials` and
 final mesh node names in `parts`. Use those names for lookups in the released GLB.
