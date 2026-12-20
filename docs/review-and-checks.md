@@ -256,7 +256,10 @@ when clicked; a failing or warning rule keeps the list open:
   up to 8 materials of flat colours and tiling surfaces such as `catkit_detail_material`'s
   wood grain, one each, beside one textured material such as the atlas or printed eyes.
   Both let placed copies recolour each palette colour on its own. Several atlases or
-  painted textures, or more than 8 materials, warn.
+  painted textures, or more than 8 materials, warn. For a pack that uses only flat
+  colours, set `noTextures: true` with `save_style` or `update_pack`. Models with one
+  material per colour then pass even above 8 colours. Explicit material limits still
+  apply. Set it to false to bring the atlas suggestion back.
 
 Rule results are warnings in **Releases**, shown on the piece; they don't block a
 release.

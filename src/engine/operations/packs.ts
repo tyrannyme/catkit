@@ -59,6 +59,7 @@ const packFields = {
     .nullable()
     .optional()
     .describe("Triangle limit of each model without its own."),
+  noTextures: z.boolean().optional(),
 };
 
 /** A job as lists show it. */
@@ -216,6 +217,7 @@ export const packOperations = [
           packId,
           name,
           style: styleNotes.slice(0, 300),
+          ...(pack.noTextures && { noTextures: true }),
           license: pack.license ? describeLicense(pack.license) : null,
           releaseNotes: pack.releaseNotes?.trim().slice(0, 300) ?? null,
           triangleBudget: triangleBudget ?? null,

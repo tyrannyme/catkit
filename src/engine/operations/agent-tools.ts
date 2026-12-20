@@ -676,7 +676,7 @@ export const toolOperations: Operation[] = [
     name: "arrange_playground",
     summary: "Place, move, group and light models in a scene, with terrain and water",
     description:
-      'Change a scene in one batch. Y up, in metres, rotations in radians; a position places the model\'s origin, the ground is Y=0 and fronts face +Z. colors recolours one copy by its slots, which playground_context { include: ["modelColors"] } lists; null resets one. clear empties the scene first, keeping its light and ground. arrays has rows, kits and ground maps, postprocessing bloom and grading. Saves without drawing: capture_playground shows it.',
+      'Batch scene edits. Metres, Y up, +Z front, radians. Place origins or named kit parts. arrays repeats parts or maps tiles. clear removes objects first. colors uses playground_context { include: ["modelColors"] } slots, null resets one. View with capture_playground.',
     kind: "write",
     listed: true,
     listedFields: ["packId", "sceneId", "clear", "additions", "updates", "removals", "lighting"],

@@ -76,7 +76,10 @@ export function ModelRules({
   const budget = effectiveTriangleBudget(pack, model);
   // Computed here, so a new budget re-checks without reading the model again.
   const check = useMemo(
-    () => (ready?.complexity ? checkModelRules(model, ready.complexity, budget) : undefined),
+    () =>
+      ready?.complexity
+        ? checkModelRules(model, ready.complexity, budget, pack.noTextures)
+        : undefined,
     [
       ready?.complexity,
       model.name,
@@ -84,6 +87,7 @@ export function ModelRules({
       model.acceptance?.grid,
       budget.triangles,
       budget.source,
+      pack.noTextures,
     ],
   );
 

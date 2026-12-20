@@ -210,3 +210,14 @@ test("scene show keeps the fit findings when there are any", () => {
   assert.deepEqual(shown({ count: 1, issues }).fit, { count: 1, issues });
   assert.equal(shown({ count: 0, issues: [] }).fit, undefined);
 });
+
+test("noTextures is a pack choice, independent of style wording", async (t) => {
+  const { ok } = testEngine(t);
+  const { packId } = await ok("create_pack", { name: "Wheel", style: "No textures." });
+  assert.equal((await ok("pack_context", { packId })).noTextures, undefined);
+  await ok("update_pack", { packId, noTextures: true });
+  await ok("update_pack", { packId, style: "Bright colours." });
+  assert.equal((await ok("pack_context", { packId })).noTextures, true);
+  await ok("update_pack", { packId, noTextures: false });
+  assert.equal((await ok("pack_context", { packId })).noTextures, undefined);
+});

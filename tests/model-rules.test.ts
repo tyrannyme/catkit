@@ -235,3 +235,18 @@ test("rules whose detail counts something share one text, so Releases shows them
   assert.equal(pivotRule(undefined, flat(0.1)).shared, pivotRule(undefined, flat(0.3)).shared);
   assert.equal(pivotRule(undefined, flat(0)).shared, undefined);
 });
+
+test("a pack that rules out textures can use more than eight flat colours", () => {
+  const check = (untexturedMaterials: number, noTextures?: boolean) =>
+    checkModelRules(
+      { name: "Colour wheel" },
+      { triangles: 100, bounds: barrel, uniqueMaterials: 12, untexturedMaterials },
+      budget,
+      noTextures,
+    ).rules.find((r) => r.rule === "material")!;
+  assert.equal(check(12).status, "warn");
+  assert.equal(check(12, false).status, "warn");
+  assert.equal(check(12, true).status, "pass");
+  assert.equal(check(10, true).status, "warn");
+  assert.equal(materialRule(0, 0, 0, 0, 0, 0, true).status, "warn");
+});

@@ -424,6 +424,8 @@ export function updatePack(packId: string, patch: PackPatch): Pack {
       else pack.triangleBudget = budget;
     }
     if (patch.name !== undefined) pack.name = patch.name.trim() || pack.name;
+    if (patch.noTextures === true) pack.noTextures = true;
+    if (patch.noTextures === false) delete pack.noTextures;
     if (patch.styleNotes !== undefined) pack.styleNotes = patch.styleNotes;
     if (patch.license !== undefined) {
       if (patch.license.length > 100_000) throw new Error("The license text is too long.");

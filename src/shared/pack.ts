@@ -227,6 +227,7 @@ export interface ChatEntry {
 }
 
 export interface Pack {
+  noTextures?: boolean;
   world?: PackWorld;
   films?: PackFilm[];
   schemaVersion: 1;
@@ -289,6 +290,7 @@ export interface Pack {
 
 /** What an edit can change on a pack. A null budget goes back to the default. */
 export interface PackPatch {
+  noTextures?: boolean;
   world?: PackWorld | null;
   name?: string;
   styleNotes?: string;

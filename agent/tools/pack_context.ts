@@ -234,6 +234,7 @@ export default defineTool({
         !pack.references.length &&
         !pack.models.length && { colourStarts: colourStarts(pack.id) }),
       triangleBudget: effectiveTriangleBudget(pack, undefined),
+      ...(pack.noTextures && { noTextures: true }),
       palettes: (pack.palettes ?? []).map(({ id, name }) => ({ id, name: name.slice(0, 120) })),
     };
     const details = {

@@ -135,6 +135,7 @@ export function materialRule(
   textures = materials - untextured,
   /** Materials whose texture repeats over a surface, such as wood grain. */
   tiling = 0,
+  noTextures = false,
 ): RuleResult {
   const rule = { rule: "material", label: "Palette materials" } as const;
   const cards = Math.min(cutouts, 1);
@@ -167,7 +168,11 @@ export function materialRule(
       status: "pass",
       detail: `${textured} materials share one texture${surfaces && `, beside ${surfaces}`}.`,
     };
-  if (materials > 0 && materials <= maxFlatColours && textured <= 1)
+  if (
+    materials > 0 &&
+    (materials <= maxFlatColours || (noTextures && materials === untextured)) &&
+    textured <= 1
+  )
     return {
       ...rule,
       status: "pass",
@@ -217,6 +222,7 @@ export function checkModelRules(
       >
     >,
   budget: TriangleBudget,
+  noTextures = false,
 ): ModelRuleCheck {
   const rules = [
     triangleRule(complexity.triangles, budget),
@@ -231,6 +237,7 @@ export function checkModelRules(
       complexity.cutoutMaterials,
       complexity.colorTextures,
       complexity.tilingMaterials,
+      noTextures,
     ),
   ];
   const status = rules.some((rule) => rule.status === "fail")
