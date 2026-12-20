@@ -290,13 +290,13 @@ export interface BuildChoice {
 }
 
 /**
- * The store ZIP holds every deliverable, each accepted and in all three formats.
+ * The store ZIP holds every accepted deliverable and its available sources.
  * FBX copies and turnarounds are derived from the GLB, so their paths are known
  * before they exist; the caller makes them and fails if it can't.
  *
- * A work-in-progress plan (`wip`) keeps pieces that aren't Ready or have no Blend
- * file, leaves out the ones that can't be built (no GLB, an unusable folder, a
- * path another piece already takes) and doesn't count piece problems as errors.
+ * A work-in-progress plan (`wip`) keeps pieces that aren't Ready, leaves out the
+ * ones that can't be built (no GLB, an unusable folder, a path another piece
+ * already takes) and doesn't count piece problems as errors.
  *
  * With `only`, the plan holds just those models: it has no scene, and names the
  * deliverables it leaves out.
@@ -351,12 +351,6 @@ export function planStorePack(
       pieceIssue(model, "Has no GLB yet.", "has no GLB.");
       continue;
     }
-    if (!revision.blendPath)
-      pieceIssue(
-        model,
-        "No Blend file. Only versions made in Blender have one.",
-        "has no Blend file. Only versions made in Blender have one.",
-      );
     let folder: string;
     try {
       folder = normalizeModelFolder(model.folder ?? "");
@@ -574,9 +568,14 @@ export function storePackReadme(
           .filter(Boolean)
           .join(", ")}; LICENSE.txt covers the pieces.\n`
       : "";
+  const hasBlend = (piece: StorePiece) => piece.files.some((file) => file.kind === "blend");
+  const blends = pieces.some(hasBlend)
+    ? "  Blend/     editable Blender scenes for the versions built in Blender\n"
+    : "";
   const list = pieces
     .map((piece) => {
       const notes = [
+        ...(!hasBlend(piece) ? ["no Blend file"] : []),
         ...(piece.skeleton ? ["standard humanoid skeleton"] : []),
         ...(piece.vertexColors ? ["vertex colours"] : []),
         ...(piece.clips ?? []).map(describeClip),
@@ -611,9 +610,9 @@ each one follows. The FBX and Blend files have no collision.
   const animated = pieces.some((piece) => piece.clips?.length)
     ? `
 Animated pieces move whole parts or bend a mesh on a skeleton. The GLB has one
-animation per clip and the FBX one take per clip, with the same names; the
-Blend file keeps each clip as an NLA track on the CatKit rig. GLB and FBX have
-no loop flag, so set the looping clips to loop when you import them (in Godot,
+animation per clip and the FBX one take per clip, with the same names.
+When included, the Blend file keeps each clip as an NLA track on the CatKit rig.
+GLB and FBX have no loop flag, so set the looping clips to loop on import (in Godot,
 the clip's Loop Mode in the import settings). manifest.json and each GLB
 animation's extras record which clips loop.
 
@@ -684,12 +683,11 @@ described below may be missing.${wip.length ? `\nBuilt despite:\n\n${wip.map((pr
   const known = knownLicense(pack.license ?? "");
   return `${pack.name}
 ${partial}${unfinished}${notes ? `\n${notes}\n` : ""}
-${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}, each in three formats:
+${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}
 
   GLB/       glTF binary${embedded && ` with ${embedded}`}
   FBX/       converted from the GLB by Blender: Y-up, metres${embedded && `, ${embedded}`}
-  Blend/     the editable Blender scene the piece was built in
-${voxels}  Previews/  front, side, back and top views of each piece
+${blends}${voxels}  Previews/  front, side, back and top views of each piece
 ${atlases}${leftOut ? "" : `  Scenes/    a showcase scene built from the pieces, as one GLB${lit ? ",\n             with a picture of it and the HDRI it is lit by" : "\n             with a picture of it"}\n`}
 ${
   !leftOut && pack.effectSets?.some((s) => s.effects.length)

@@ -341,6 +341,7 @@ effect = "${name}"
         ...(effectSets.length && { effectSets, effectPlayer: "effects/godot_effects.gd" }),
         pieces: pieces.map(({ files: pieceFiles, ...piece }) => ({
           ...piece,
+          hasBlend: pieceFiles.some((file) => file.kind === "blend"),
           files: pieceFiles.map((file) => file.path),
         })),
         ...(scene && {

@@ -11,7 +11,7 @@ Folders set paths in the ZIP without moving revision files.
 GLB/       each piece's selected version, with its textures and collision inside
 FBX/       converted from the GLB by headless Blender and cached beside it,
            one take per animation clip
-Blend/     the Blender scene the version was built in
+Blend/     the Blender scene for each version that has one
 VOX/       voxel pieces' MagicaVoxel source, for editing in MagicaVoxel
 Previews/  each version's turnaround sheet
 Textures/  every distinct base colour texture in the GLBs: the palette atlases
@@ -28,7 +28,7 @@ opens and again after every change:
   file. Versions are dotted numbers. Building a version again replaces its History
   entry.
 - **Pieces** shows each deliverable with its version, marked **New** or **Updated**
-  against the last release. A piece that isn't Ready, or has no GLB or Blend file,
+  against the last release. A piece that isn't Ready or has no GLB
   blocks the build; **Mark ready**, **Open** and **Leave out** (make it scene
   support) sit beside it. Pack-rule results are warnings on the piece and don't block;
   a warning shared by several pieces, such as the same file-name rule, shows once with
@@ -61,6 +61,11 @@ Each conversion opens its FBX again and compares it with the GLB: triangles, siz
 names, clips, each material's textures and where they sit on it. A difference fails it, and
 what FBX can't hold is listed as `leftOut`. An FBX doesn't say which UV map a texture uses and
 programs take the first, so the conversion puts the one the textures use there, tiling included.
+
+A version imported from a GLB can ship as soon as it meets the same review and pack
+requirements as any other version. The ZIP includes its GLB, FBX and preview. If the
+version has no Blender source, its manifest entry says `"hasBlend": false` and README.txt
+marks the piece “no Blend file”. A Blend file from an older version stays out of the ZIP.
 
 An FBX copy is made once for each version. Beside it, `….checked.json` has the hashes of the GLB, of
 the converter's scripts and of the copy, and Blender's version. While all four are the same, a
@@ -101,8 +106,7 @@ still to make, and its result says how many FBX copies were `made` and `reused`.
 sharing work in progress. The ZIP is named `…_v1.1-wip.zip`, and its README.txt,
 opening with "WORK IN PROGRESS", lists the problems it was built despite;
 `manifest.json` has `"wip": true`, the same list as `problems` and `1.1-wip` as the
-release. Pieces that aren't Ready or have no Blend file are included as they are (a
-missing Blend file is simply absent). Pieces that can't be built (no GLB, an unusable
+release. Pieces that aren't Ready are included as they are. Pieces that can't be built (no GLB, an unusable
 folder, a path another piece already takes) are left out. The license and showcase
 scene still have to be fine, and at least one piece needs a GLB. A WIP build is not a
 release: it isn't recorded in History, so the version isn't used up and the next

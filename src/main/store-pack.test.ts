@@ -30,6 +30,7 @@ import {
   createPack,
   getPack,
   importHdri,
+  importModel,
   makeFbxCopies,
   prepareStorePack as prepareFiles,
   recordRelease,
@@ -377,6 +378,31 @@ test("two builds from the same pieces are byte-identical", async () => {
   assert.deepEqual(fs.readFileSync(first), fs.readFileSync(second));
 });
 
+test("reimporting a GLB as the selected version ships it without an earlier version's Blend", async () => {
+  const pack = willowMarket();
+  const cart = getPack(pack.id).models[0]!;
+  importModel(pack.id, cart.id, cart.name, glb("lantern.glb").toString("base64"));
+  updateModel(pack.id, cart.id, { status: "ready" });
+  const revision = selectedRevision(getPack(pack.id).models[0]!)!;
+  assert.equal(revision.blendPath, undefined);
+  assert.deepEqual(planStorePack(getPack(pack.id)).errors, []);
+  const file = path.join(dataDirectory, "packs", pack.id, revision.path);
+  fs.writeFileSync(file.replace(/\.glb$/, ".checked.fbx"), "FBX");
+  fs.writeFileSync(file.replace(/\.glb$/, ".turnaround.png"), "PNG");
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const manifest = JSON.parse(strFromU8(files["manifest.json"]!));
+  assert.equal(manifest.pieces[0].revisionId, revision.id);
+  assert.equal(manifest.pieces[0].hasBlend, false);
+  assert.equal(manifest.pieces[1].hasBlend, true);
+  assert.ok(files["GLB/market-cart.glb"]);
+  assert.ok(files["FBX/market-cart.fbx"]);
+  assert.ok(files["Blend/Props/street-lantern.blend"]);
+  assert.equal(files["Blend/market-cart.blend"], undefined);
+  const readme = strFromU8(files["README.txt"]!);
+  assert.match(readme, /Market Cart — no Blend file/);
+  assert.doesNotMatch(readme, /each in three formats/);
+});
+
 test("an unaccepted piece, a missing format or a missing license fails the build", async () => {
   const pack = willowMarket();
   const draft = addModel(pack.id, "Apothecary Stall");
@@ -390,7 +416,6 @@ test("an unaccepted piece, a missing format or a missing license fails the build
   await assert.rejects(prepareStorePack(pack.id, showcase()), (error: Error) => {
     assert.deepEqual(error.message.split("\n"), [
       "Apothecary Stall isn't accepted (In progress). Mark it Ready, or make it scene support.",
-      "Apothecary Stall has no Blend file. Only versions made in Blender have one.",
     ]);
     return true;
   });
@@ -423,7 +448,7 @@ test("a WIP build includes unfinished pieces, leaves out ones it can't build and
   fs.writeFileSync(draftFiles.replace(/\.glb$/, ".turnaround.png"), "PNG draft");
 
   const strict = planStorePack(getPack(pack.id));
-  assert.equal(strict.errors.length, 4);
+  assert.equal(strict.errors.length, 3);
   const plan = planStorePack(getPack(pack.id), { wip: true });
   assert.deepEqual(plan.errors, []);
   assert.deepEqual(
@@ -762,10 +787,6 @@ test("the release check blocks unready pieces and only warns on pack rules", () 
       [
         "Not marked Ready (In progress).",
         "Apothecary Stall isn't accepted (In progress). Mark it Ready, or make it scene support.",
-      ],
-      [
-        "No Blend file. Only versions made in Blender have one.",
-        "Apothecary Stall has no Blend file. Only versions made in Blender have one.",
       ],
     ],
   );
