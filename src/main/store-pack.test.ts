@@ -12,6 +12,7 @@ import { selectedRevision } from "../shared/pack.ts";
 import { parseGlb, writeGlb } from "../shared/glb.ts";
 import { inspectGlbComplexity, type GlbDocument } from "../shared/glb-complexity.ts";
 import { licenseFile, writeStorePack } from "./store-pack.ts";
+import { bank, ramp } from "../../tests/ground-fixture.ts";
 import { tinyHdr } from "../../tests/hdri-fixture.ts";
 import { spawnSync } from "node:child_process";
 import starter from "../../guide/examples/starter.fx.json" with { type: "json" };
@@ -39,6 +40,7 @@ import {
   reviewRelease,
   setScene,
   updateModel,
+  updateModelReviews,
   updatePack,
 } from "./store.ts";
 import { fileOperations } from "../engine/operations/files.ts";
@@ -238,6 +240,31 @@ test("GLB exports match the release bytes with or without collision", async () =
     fs.readFileSync(exported[1]!.file),
     Buffer.from(files["GLB/Props/street-lantern.glb"]!),
   );
+});
+
+test("the manifest gives an exact tile grid or explains why it has no heights", async () => {
+  const pack = willowMarket();
+  const cart = getPack(pack.id).models[0]!;
+  const pathInPack = path.join(dataDirectory, "packs", pack.id, selectedRevision(cart)!.path);
+  updateModelReviews(pack.id, cart.id, { acceptance: bank });
+  const manifest = async (bytes: Uint8Array) => {
+    fs.writeFileSync(pathInPack, bytes);
+    const { files } = await prepareStorePack(pack.id, showcase());
+    const [ground, ordinary] = JSON.parse(strFromU8(files["manifest.json"]!)).pieces;
+    assert.equal(ordinary.tileOmission, undefined);
+    assert.equal(ground.collision.shape, "trimesh");
+    return ground;
+  };
+  const even = await manifest(ramp());
+  assert.deepEqual(even.tile.heights, [
+    [0, 0],
+    [16, 16],
+  ]);
+  assert.equal(even.tileOmission, undefined);
+  const uneven = await manifest(ramp(1, 0, "Stone", -0.4));
+  assert.equal(uneven.tile, undefined);
+  assert.match(uneven.tileOmission, /evenly spaced/);
+  assert.match((await manifest(ramp(0.15))).tileOmission, /1\/16 m/);
 });
 
 test("the manifest names the renamed part a game finds in the GLB", async () => {

@@ -170,8 +170,11 @@ export function storePackFiles(
         piece.materials = uniqueMaterials;
         const { spots } = glbSpots(bytes);
         if (spots.length) piece.spots = spots;
-        const grid = tile && tileGrid(bytes, model!.acceptance!);
-        if (grid) piece.tile = grid;
+        if (model?.acceptance?.edges) {
+          const grid = tileGrid(bytes, model.acceptance);
+          if (typeof grid === "string") piece.tileOmission = grid;
+          else piece.tile = grid;
+        }
         const clips = glbClips(bytes);
         if (clips.length) piece.clips = clips;
         const expressions = glbExpressions(bytes);

@@ -490,8 +490,10 @@ that applies to a tile is `none`.
 For a square height field, the manifest piece carries `tile.size` in metres,
 `tile.quads` per side, `tile.edges`, integer `tile.heights` in sixteenths of a
 metre and `tile.kinds` with one material name per quad. Rows start at the front
-(+Z in glTF) and columns at the left (−X). The grid is omitted for steps,
-overhangs and other meshes that cannot be represented this way.
+(+Z in glTF) and columns at the left (−X). If the mesh cannot be represented
+exactly, the piece has `tileOmission` instead of `tile`. It explains the cause, such as
+uneven vertex spacing, multiple heights at one point or two materials in a cell.
+Use the GLB triangles for the surface in that case.
 
 ## Particle effects in a release
 

@@ -42,6 +42,7 @@ export interface StorePiece {
   provenance?: ModelProvenance;
   files: StoreFile[];
   tile?: import("./glb-edges.ts").TileGrid;
+  tileOmission?: string;
   spots?: import("./glb-spots.ts").Spot[];
   /** Read from the GLB when the ZIP is built: what it draws, without its collision. */
   triangles?: number;

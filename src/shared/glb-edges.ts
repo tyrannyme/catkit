@@ -80,9 +80,10 @@ function triangles(bytes: Uint8Array) {
 }
 
 /** Only a square lattice with two complementary triangles of one material per cell is recoverable. */
-function recover(faces: Face[], size: number, edges: Labels): TileGrid | undefined {
+function recover(faces: Face[], size: number, edges: Labels): TileGrid | string {
+  const incomplete = "The triangles do not form a square grid with two triangles per cell.";
   const n = Math.sqrt(faces.length / 2);
-  if (!Number.isInteger(n) || !n) return;
+  if (!Number.isInteger(n) || !n) return incomplete;
   const heights = Array.from({ length: n + 1 }, () => Array<number>(n + 1).fill(NaN));
   const kinds = Array.from({ length: n }, () => Array<string>(n).fill(""));
   const masks = new Map<number, number>();
@@ -93,40 +94,39 @@ function recover(faces: Face[], size: number, edges: Labels): TileGrid | undefin
       z,
     }));
     if (
-      coords.some(
-        (p) =>
-          !snapped(p.z) ||
-          [p.x, p.y].some((v) => v < 0 || v > n || Math.abs(v - Math.round(v)) > 1e-4),
+      coords.some((p) =>
+        [p.x, p.y].some((v) => v < 0 || v > n || Math.abs(v - Math.round(v)) > 1e-4),
       )
     )
-      return;
+      return "The vertices do not lie on an evenly spaced square grid.";
+    if (coords.some((p) => !snapped(p.z))) return "A vertex height is not a multiple of 1/16 m.";
     const x = Math.round(Math.min(...coords.map((p) => p.x))),
       y = Math.round(Math.min(...coords.map((p) => p.y)));
-    if (x >= n || y >= n) return;
+    if (x >= n || y >= n) return incomplete;
     let mask = 0;
     for (const point of coords) {
       const col = Math.round(point.x),
         row = Math.round(point.y);
-      if (col > x + 1 || row > y + 1) return;
+      if (col > x + 1 || row > y + 1) return incomplete;
       const h = Math.round(point.z * 16),
         prev = heights[row]![col]!;
-      if (Number.isFinite(prev) && prev !== h) return;
+      if (Number.isFinite(prev) && prev !== h) return "A grid point has more than one height.";
       heights[row]![col] = h;
       mask |= 1 << (col - x + 2 * (row - y));
     }
-    if (![7, 11, 13, 14].includes(mask)) return;
+    if (![7, 11, 13, 14].includes(mask)) return incomplete;
     const key = y * n + x;
     const other = masks.get(key);
     if (other !== undefined) {
-      if ((mask | other) !== 15 || ![6, 9].includes(mask & other) || kinds[y]![x] !== material)
-        return;
+      if ((mask | other) !== 15 || ![6, 9].includes(mask & other)) return incomplete;
+      if (kinds[y]![x] !== material) return "A grid cell uses more than one material.";
       masks.set(key, 15);
     } else {
       masks.set(key, mask);
       kinds[y]![x] = material;
     }
   }
-  if (masks.size !== n * n || [...masks.values()].some((m) => m !== 15)) return;
+  if (masks.size !== n * n || [...masks.values()].some((m) => m !== 15)) return incomplete;
   return { size, quads: n, heights, kinds, edges };
 }
 
@@ -208,15 +208,15 @@ export function glbEdges(bytes: Uint8Array, acceptance: Acceptance): Tile {
     (least, face) => Math.min(least, ...face.vertices.map((v) => v.z)),
     Infinity,
   );
-  return { size, low, edges, errors: [...errors], ...(grid ? { grid } : {}) };
+  return { size, low, edges, errors: [...errors], ...(typeof grid === "string" ? {} : { grid }) };
 }
 
-/** The heights and materials of a tile that is a plain height field, for a release's manifest. */
-export function tileGrid(bytes: Uint8Array, acceptance: Acceptance): TileGrid | undefined {
+/** A release records the exact grid or explains why it cannot represent this surface. */
+export function tileGrid(bytes: Uint8Array, acceptance: Acceptance): TileGrid | string {
   try {
-    return glbEdges(bytes, acceptance).grid;
-  } catch {
-    return undefined; // The build checks say what is wrong with the tile.
+    return recover(triangles(bytes), tileSize(acceptance), acceptance.edges ?? {});
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : "The tile triangles could not be read.";
   }
 }
 
