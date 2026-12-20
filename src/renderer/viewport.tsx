@@ -1224,7 +1224,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
             desired.set(item.id, {
               item,
               path: revision.path,
-              key: `${state.pack.id}:${revision.path}`,
+              key: `${state.pack.id}:${revision.path}${item.part ? "\0" + item.part : ""}`,
             });
         }
         for (const [id, key] of pending) {
@@ -1253,7 +1253,7 @@ export const StudioViewport = forwardRef<ViewportHandle, Props>(function StudioV
           loadErrors.delete(id);
           pending.set(id, key);
           void assetLoader
-            .load(state.pack.id, path)
+            .load(state.pack.id, path, item.part)
             .then((root) => {
               const current = requestedState;
               const currentItem = current.scene.objects.find((candidate) => candidate.id === id);

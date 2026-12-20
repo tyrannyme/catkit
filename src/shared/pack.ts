@@ -171,6 +171,7 @@ export type ModelPatch = Partial<
 > & { triangleBudget?: number | null; collision?: ModelCollision | null };
 
 export interface SceneObject {
+  part?: string;
   attached?: SceneAttachment;
   id: string;
   modelId: string;

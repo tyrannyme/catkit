@@ -36,7 +36,9 @@ import {
 import { writablePack } from "../lib/pack-access.ts";
 import { objectSchema } from "../lib/tool-schema.ts";
 import { sentAs, uuid, vector3 } from "../../src/shared/schema-json.ts";
-import { inspectGlbComplexity } from "../../src/shared/glb-complexity.ts";
+import { sceneKit } from "../../src/shared/scene-kit.ts";
+import { parseGlb, writeGlb } from "../../src/shared/glb.ts";
+import { inspectGlbComplexity, type GlbDocument } from "../../src/shared/glb-complexity.ts";
 import {
   alignObjects,
   arrayJitterSchema,
@@ -68,6 +70,7 @@ export const maxCreatedObjects = 1000;
 const createdObjectsShown = 50;
 
 const vector = vector3();
+const part = z.string().min(1).optional().describe("Exact kit node name.");
 const color = z.union([hexColorSchema, instanceColorSchema]);
 // A slot's value as zod spells it, flattened to one anyOf. The record around it is
 // sent without zod's key limits, which are explained once in the tool's description.
@@ -109,7 +112,7 @@ export const arrangementSchema = z
     additions: z
       .array(
         z
-          .object({ modelId: uuid(), ...transform, attach: attachmentSchema.optional() })
+          .object({ modelId: uuid(), part, ...transform, attach: attachmentSchema.optional() })
           .refine((a) => !!a.position !== !!a.attach, "Give a position or attach."),
       )
       .min(1)
@@ -149,6 +152,9 @@ export const arrangementSchema = z
           .object({
             ...arrayLayoutFields,
             shape: z.enum(["row", "grid", "circle", "chain", "spots", "map"]),
+            part: part.describe(
+              "One kit node, or * for all separateParts in a row, grid or circle without count.",
+            ),
             legend: z.record(z.string(), uuid()).optional(),
             rows: z.array(z.string()).optional(),
             count: arrayLayoutFields.count
@@ -189,6 +195,18 @@ export const arrangementSchema = z
               .describe('A new group for the array, named, or true for "Barrel row".'),
           })
           .superRefine((a, ctx) => {
+            if (
+              a.part &&
+              (!a.modelId ||
+                a.objectIds ||
+                a.shape === "map" ||
+                a.shape === "chain" ||
+                (a.part === "*" && (a.count !== undefined || a.shape === "spots")))
+            )
+              ctx.addIssue({
+                code: "custom",
+                message: "Use part with modelId. * needs a row, grid or circle without count.",
+              });
             if (a.shape === "map") {
               if (
                 !a.position ||
@@ -228,7 +246,8 @@ export const arrangementSchema = z
                 });
               return;
             }
-            if (!a.count) ctx.addIssue({ code: "custom", message: "Give a count." });
+            if (!a.count && a.part !== "*")
+              ctx.addIssue({ code: "custom", message: "Give a count." });
             if (a.shape === "chain") {
               if (!a.run || !a.position || !a.spot || !a.with || a.modelId || a.objectIds)
                 ctx.addIssue({
@@ -435,6 +454,9 @@ export default defineTool({
   toModelOutput({ scene, fit, createdObjectIds, hdriChanged, changedGroupIds, createdGroupIds }) {
     const environment = scene.environment;
     const created = new Set(createdObjectIds);
+    const added = scene.objects.filter((object) => created.has(object.id));
+    const compact = added.length > createdObjectsShown && added.some((object) => object.part);
+    const shown = compact ? 8 : createdObjectsShown;
     const changed = new Set(changedGroupIds);
     const members = new Map<string, number>();
     for (const object of scene.objects)
@@ -446,15 +468,13 @@ export default defineTool({
       objectCount: scene.objects.length,
       ...(createdObjectIds.length
         ? {
-            createdObjectIds,
-            createdObjects: scene.objects
-              .filter((object) => created.has(object.id))
-              .slice(0, createdObjectsShown),
+            ...(compact ? { createdCount: added.length } : { createdObjectIds }),
+            createdObjects: added.slice(0, shown),
           }
         : {}),
-      ...(createdObjectIds.length > createdObjectsShown
+      ...(createdObjectIds.length > shown
         ? {
-            createdObjectsOmitted: `${createdObjectIds.length - createdObjectsShown} more; playground_context objectIds reads their transforms.`,
+            createdObjectsOmitted: `${createdObjectIds.length - shown} more. Use playground_context with objectQuery to find pieces by name.`,
           }
         : {}),
       // The HDRI and the sun it placed, which the agent didn't send.
@@ -498,7 +518,7 @@ function arrangeScene(
         sum +
         (array.shape === "map"
           ? mapCells(array.rows!, array.legend!).length
-          : array.shape === "spots"
+          : array.shape === "spots" || array.part === "*"
             ? 0
             : array.shape === "chain"
               ? array.count! * array.run!.reduce((n, r) => n + r.count, 0)
@@ -599,10 +619,12 @@ function arrangeScene(
       const object: SceneObject = {
         id: crypto.randomUUID(),
         modelId: addition.modelId,
+        ...(addition.part && { part: addition.part }),
         position: addition.position ?? [0, 0, 0],
         rotation: [0, 0, 0],
         scale: 1,
       };
+      if (addition.part) spots(addition.modelId, addition.part);
       if (addition.attach) {
         object.attached = addition.attach;
         joining.add(object.id);
@@ -626,10 +648,12 @@ function arrangeScene(
           let object: SceneObject = {
             id: crypto.randomUUID(),
             modelId,
+            ...(array.part && { part: array.part }),
             position: array.position ?? [0, 0, 0],
             rotation: array.rotation ?? [0, 0, 0],
             scale: array.scale ?? 1,
           };
+          if (object.part) spots(modelId, object.part);
           applyTransform(object, { colors: array.colors });
           if (parent) {
             object = seat(
@@ -674,13 +698,18 @@ function arrangeScene(
         } else {
           const taken = occupied(scene.objects);
           const pattern = array.spot!;
-          const matches = spots(array.onto!).filter((s) =>
-            pattern.endsWith("*") ? s.name.startsWith(pattern.slice(0, -1)) : s.name === pattern,
-          );
-          if (!matches.length) throw new Error("Missing spot " + pattern + " on " + array.onto);
+          const matches = (part?: string) =>
+            spots(array.onto!, part).filter((s) =>
+              pattern.endsWith("*") ? s.name.startsWith(pattern.slice(0, -1)) : s.name === pattern,
+            );
+          let found = false;
           for (const parent of scene.objects.filter((o) => o.modelId === array.onto))
-            for (const mount of matches)
+            for (const mount of matches(parent.part)) {
+              found = true;
               if (!taken.has(parent.id + "/" + mount.name)) add(array.modelId!, parent, mount.name);
+            }
+          if (!found && !matches().length)
+            throw new Error("Missing spot " + pattern + " on " + array.onto);
         }
         if (array.group && ids.length) {
           const result = groupObjects(scene, ids, array.group === true ? array.shape : array.group);
@@ -689,7 +718,7 @@ function arrangeScene(
         }
         continue;
       }
-      const layout = { ...array, shape: array.shape, count: array.count! };
+
       const sources = (array.objectIds ?? []).map((id) => {
         const source = scene.objects.find((object) => object.id === id);
         if (!source) throw new Error(`Unknown scene object: ${id}`);
@@ -698,6 +727,16 @@ function arrangeScene(
       const modelId = sources[0]?.modelId ?? array.modelId!;
       const model = pack.models.find((item) => item.id === modelId);
       if (!model) throw new Error(`Unknown model: ${modelId}`);
+      const parts =
+        array.part === "*"
+          ? model.acceptance?.separateParts?.length
+            ? model.acceptance.separateParts
+            : spots.kit(modelId).all()
+          : undefined;
+      if (parts && !parts.length) throw new Error("No named mesh nodes in " + model.name);
+      if (parts && (remaining -= parts.length) < 0)
+        throw new Error("One call adds at most 1,000 objects.");
+      const layout = { ...array, shape: array.shape, count: parts?.length ?? array.count! };
       const shape = { row: "row", grid: "grid", circle: "ring" }[array.shape];
       const groupName =
         array.group === true
@@ -730,9 +769,11 @@ function arrangeScene(
       for (const transform of arrayTransforms(template, layout, { jitter: array.jitter })) {
         const object: SceneObject = {
           ...structuredClone(template),
+          ...(array.part && { part: parts?.[ids.length] ?? array.part }),
           id: crypto.randomUUID(),
           ...transform,
         };
+        if (object.part) spots(modelId, object.part);
         scene.objects.push(object);
         createdObjectIds.push(object.id);
         ids.push(object.id);
@@ -790,7 +831,7 @@ function arrangeScene(
     }
     if (input.align || input.distribute) {
       const boxes = modelBoxes(pack);
-      const box = (object: SceneObject) => objectBox(object, boxes(object.modelId));
+      const box = (object: SceneObject) => objectBox(object, boxes(object));
       const known = (ids: string[]) => {
         for (const id of ids)
           if (!scene.objects.some((object) => object.id === id))
@@ -847,18 +888,22 @@ function arrangeScene(
 }
 
 /** Each model's bounds in its own space, from its selected GLB, read once per call. */
-function modelBoxes(pack: Pack): (modelId: string) => Box | undefined {
+function modelBoxes(pack: Pack): (object: SceneObject) => Box | undefined {
   const found = new Map<string, Box | undefined>();
-  return (modelId) => {
-    if (!found.has(modelId)) {
+  return ({ modelId, part }) => {
+    const key = modelId + "/" + (part ?? "");
+    if (!found.has(key)) {
       const model = pack.models.find((item) => item.id === modelId);
       const revision = model && selectedRevision(model);
-      found.set(
-        modelId,
-        revision ? inspectGlbComplexity(readAssetBytes(pack.id, revision.path)).bounds : undefined,
-      );
+      if (!revision) return;
+      let bytes: Uint8Array = readAssetBytes(pack.id, revision.path);
+      if (part) {
+        const { document, binary } = parseGlb(bytes);
+        bytes = writeGlb(sceneKit(document as GlbDocument).part(part).document, binary);
+      }
+      found.set(key, inspectGlbComplexity(bytes).bounds);
     }
-    return found.get(modelId);
+    return found.get(key);
   };
 }
 

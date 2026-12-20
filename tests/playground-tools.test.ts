@@ -1,3 +1,4 @@
+import { writeGlb } from "../src/shared/glb.ts";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -724,4 +725,54 @@ test("grounding cannot save measurements of a superseded model revision", () => 
   );
   assert.throws(() => replaceScene(pack.id, expected, next, revisions), /changed while grounding/);
   assert.deepEqual(getPack(pack.id).scenes[0], scene);
+});
+
+test("kit parts turn about their own pivots and only fill their own mounts", async () => {
+  const { pack, model } = fixture();
+  const modelId = model.id;
+  addRevision(
+    pack.id,
+    modelId,
+    Buffer.from(
+      writeGlb({
+        nodes: [
+          { name: "Pole", mesh: 0, translation: [9, 0, 0], children: [1] },
+          { name: "socket_flag", translation: [0, 2, 0] },
+          { name: "Flag", mesh: 1, translation: [5, 0, 0] },
+        ],
+        meshes: [{}, {}],
+      }),
+    ),
+    "sample",
+    "Kit",
+  );
+  const place = (changes: object) =>
+    arrange.execute!(arrangementSchema.parse({ packId: pack.id, ...changes }), {} as never);
+  await place({
+    clear: true,
+    additions: [{ modelId, part: "Pole", position: [4, 0, 1], rotation: [0, Math.PI, 0] }],
+    arrays: [
+      { shape: "row", modelId, part: "*", position: [0, 0, 0], spacing: 2 },
+      { shape: "spots", modelId, part: "Flag", onto: modelId, spot: "socket_flag" },
+    ],
+  });
+  const saved = getPack(pack.id).scenes[0]!;
+  assert.deepEqual(
+    saved.objects.map((o) => o.part),
+    ["Pole", "Pole", "Flag", "Flag", "Flag"],
+  );
+  assert.deepEqual(
+    saved.objects.slice(3).map((o) => o.position),
+    [
+      [4, 2, 1],
+      [-1, 2, 0],
+    ],
+  );
+  assert.equal(saved.objects[3]!.attached?.to, saved.objects[0]!.id);
+  await assert.rejects(
+    async () =>
+      place({ clear: true, additions: [{ modelId, part: "Missing", position: [0, 0, 0] }] }),
+    /Missing/,
+  );
+  assert.deepEqual(getPack(pack.id).scenes[0], saved);
 });

@@ -358,6 +358,26 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
       Math.round(performance.now() - mapStart) +
       " ms",
   );
+  const kit = addModels(pack.id, [{ name: "Letters" }])[0]!;
+  addRevision(
+    pack.id,
+    kit.id,
+    Buffer.from(
+      writeGlb({
+        nodes: Array.from({ length: 1000 }, (_, i) => ({ name: "Letter " + i, mesh: 0 })),
+        meshes: [{ primitives: [] }],
+      }),
+    ),
+    "sample",
+    "Kit",
+  );
+  const kitStart = performance.now();
+  sizes["arrange_playground 1,000 parts"] = await arrange({
+    arrays: [{ shape: "grid", modelId: kit.id, part: "*", position: [0, 1, 0], spacing: 1 }],
+  });
+  assert.equal(getPack(pack.id).scenes[0]!.objects.at(-1)?.part, "Letter 999");
+  assert.ok(sizes["arrange_playground 1,000 parts"] < 4000);
+  t.diagnostic("1,000 kit parts in " + Math.round(performance.now() - kitStart) + " ms");
   // A plain view's report beside its image, on a model of 315 meshes; Blender isn't
   // needed to shape it.
   const meshes = Array.from({ length: 315 }, (_, index) => ({

@@ -129,7 +129,7 @@ export function SceneOutline({
       return {
         ...object,
         model,
-        label: `${model?.name ?? "Missing model"}${count > 1 ? ` · ${count}` : ""}`,
+        label: `${model?.name ?? "Missing model"}${object.part ? " · " + object.part : ""}${count > 1 ? ` · ${count}` : ""}`,
       };
     });
     const needle = query.toLowerCase();

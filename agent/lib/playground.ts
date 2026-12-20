@@ -44,6 +44,7 @@ const inspection = z.object({
       z.object({
         id: z.string().uuid(),
         modelId: z.string().uuid(),
+        part: z.string().optional(),
         position: vector,
         rotation: vector,
         scale: z.number().positive(),

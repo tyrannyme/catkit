@@ -69,6 +69,7 @@ import {
   waterSchema,
 } from "../shared/scene-environment.ts";
 import { glbClips } from "../shared/glb-clips.ts";
+import { sceneKit } from "../shared/scene-kit.ts";
 import { parseGlb } from "../shared/glb.ts";
 import { humanoidIssues } from "../shared/humanoid.ts";
 import {
@@ -2310,7 +2311,7 @@ function writeScene(packId: string, scene: PlaygroundScene, pack = getPack(packI
         throw new Error("Unknown effect " + row.effect);
       if (row.attach) {
         const parent = objects.get(row.attach.to);
-        if (!parent || !spots(parent.modelId).some((s) => s.name === row.attach!.spot))
+        if (!parent || !spots(parent.modelId, parent.part).some((s) => s.name === row.attach!.spot))
           throw new Error("Missing effect mount " + row.attach.spot);
       }
     }
@@ -3243,10 +3244,27 @@ type RuleInputs = Pick<
   | "tilingMaterials"
   | "colorTextures"
 >;
-export function modelSpots(pack: Pack): Spots {
+export function modelSpots(pack: Pack) {
   const models = new Map(pack.models.map((m) => [m.id, m]));
   const cache = new Map<string, Spot[]>();
-  return (id) => {
+  const kits = new Map<string, ReturnType<typeof sceneKit>>();
+  function kit(id: string) {
+    const model = models.get(id);
+    const revision = model && selectedRevision(model);
+    if (!revision) throw new Error("No selected GLB for " + id);
+    if (!kits.has(id))
+      kits.set(
+        id,
+        sceneKit(parseGlb(readAssetBytes(pack.id, revision.path)).document as GlbDocument),
+      );
+    return kits.get(id)!;
+  }
+  const spots: Spots = (id, part) => {
+    if (part) {
+      const key = id + "/" + part;
+      if (!cache.has(key)) cache.set(key, kit(id).part(part).spots);
+      return cache.get(key)!;
+    }
     const model = models.get(id);
     if (!cache.has(id)) {
       const revision = model && selectedRevision(model);
@@ -3258,8 +3276,9 @@ export function modelSpots(pack: Pack): Spots {
     }
     return cache.get(id)!;
   };
+  return Object.assign(spots, { kit });
 }
-export function sceneFit(pack: Pack, scene: PlaygroundScene, spots = modelSpots(pack)) {
+export function sceneFit(pack: Pack, scene: PlaygroundScene, spots: Spots = modelSpots(pack)) {
   const used = new Set(scene.objects.map((o) => o.modelId));
   const tiles = new Map<string, Tile>();
   const errors: string[] = [];

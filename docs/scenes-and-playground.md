@@ -123,6 +123,29 @@ annotation also carries its camera so the agent can return to that viewpoint.
 
 Viewport shortcuts are scoped to the viewport so typing in chat and inspector fields stays independent. Model view supports navigation; scene gizmos are available in the playground. Captures omit selection boxes, gizmos, and placement previews.
 
+## Parts of a kit
+
+One `arrange_playground` call can place any number of different parts within the usual
+1,000-object limit. Give each addition a `part`, the exact name of a static GLB node.
+The node and its children move together. Position places its own pivot, leaving out
+the offset that spaces the pieces apart in the model. For example, use these additions
+with `catkit scene arrange Yard --pack Market --additions @signs.json`.
+
+```json
+[
+  { "modelId": "Signs", "part": "East", "position": [1, 0, 0] },
+  { "modelId": "Signs", "part": "West", "position": [-1, 0, 0], "rotation": [0, 3.141593, 0] }
+]
+```
+
+Use `attach` in place of a position to snap to a named spot. A `spots` array with
+`part: "Flag"` fills the matching mounts with just that piece. A row, grid or circle
+can repeat one part, or show them all with `part: "*"` and no count. For example,
+`{"shape":"grid","modelId":"Signs","part":"*","position":[0,0,0],"spacing":2}`
+uses `acceptance.separateParts` in order, falling back to the named mesh nodes.
+Large batches return a count and the first eight pieces. Use `playground_context`
+with `objectQuery` to find objects by part, model or group name.
+
 ## Named spots
 
 Selecting a piece shows its spots as blue dots. With the magnet on or Ctrl held,

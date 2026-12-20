@@ -62,9 +62,11 @@ export default defineTool({
           (object) =>
             objectIds?.includes(object.id) ||
             (query &&
-              [modelName.get(object.modelId), object.groupId && groupName.get(object.groupId)].some(
-                (name) => name?.toLowerCase().includes(query),
-              )),
+              [
+                object.part,
+                modelName.get(object.modelId),
+                object.groupId && groupName.get(object.groupId),
+              ].some((name) => name?.toLowerCase().includes(query))),
         )
       : all;
     // A big scene's every transform crowded the agent's context (a 494-object scene was

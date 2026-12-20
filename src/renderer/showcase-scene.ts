@@ -1,6 +1,7 @@
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { kitTemplate } from "./kit-template.ts";
 import { createGLTFLoader } from "./gltf-loader.ts";
 import { selectedRevision, type Pack, type PlaygroundScene } from "@shared/pack.ts";
 import type { PlaygroundResult } from "@shared/playground-agent.ts";
@@ -24,6 +25,8 @@ export async function assembleShowcaseScene(
 ): Promise<ArrayBuffer> {
   const root = new THREE.Scene();
   root.name = scene.name;
+  const kitIds = new Set(scene.objects.filter((o) => o.part).map((o) => o.modelId));
+  const kits = new Map<string, ReturnType<typeof kitTemplate>>();
   const loaded = new Map<string, THREE.Group>();
   // Recoloured copies of a piece, by piece and colours: they own their materials.
   const recolored = new Map<string, THREE.Group>();
@@ -36,11 +39,14 @@ export async function assembleShowcaseScene(
       let source = loaded.get(model.id);
       if (!source) {
         const bytes = await readModelBytes(pack.id, revision.path);
-        source = (await createGLTFLoader().parseAsync(bytes.slice().buffer, "")).scene;
+        const gltf = await createGLTFLoader().parseAsync(bytes.slice().buffer, "");
+        source = gltf.scene;
+        if (kitIds.has(model.id)) kits.set(model.id, kitTemplate(gltf));
         loaded.set(model.id, source);
       }
+      if (object.part) source = kits.get(model.id)!(object.part).group;
       if (object.colors) {
-        const key = `${model.id}|${JSON.stringify(object.colors)}`;
+        const key = JSON.stringify([model.id, object.part, object.colors]);
         let variant = recolored.get(key);
         if (!variant) {
           variant = cloneSkinned(source) as THREE.Group;

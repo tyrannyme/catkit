@@ -6,7 +6,7 @@ import type { PlaygroundScene, SceneObject, SceneAttachment } from "./pack.ts";
 import { GRID_TOLERANCE } from "./model-review.ts";
 import { validateAttachments } from "./scene-shots.ts";
 
-export type Spots = (modelId: string) => readonly Spot[];
+export type Spots = (modelId: string, part?: string) => readonly Spot[];
 type Pose = Pick<SceneObject, "position" | "rotation" | "scale">;
 const turn = (object: Pose) => new Quaternion().setFromEuler(new Euler(...object.rotation));
 const angles = (q: Quaternion): SceneObject["rotation"] => {
@@ -34,14 +34,14 @@ function fit(parent: Pose, spot: Spot, scale: number, mate?: Spot) {
   }
   return { position: position.toArray(), rotation: angles(rotation) };
 }
-function required(spots: Spots, id: string, name: string) {
-  const found = spots(id).find((s) => s.name === name);
+function required(spots: Spots, { modelId: id, part }: SceneObject, name: string) {
+  const found = spots(id, part).find((s) => s.name === name);
   if (!found) throw new Error("Missing spot " + name + " on model " + id);
   return found;
 }
 export function seat(parent: SceneObject, child: SceneObject, link: SceneAttachment, spots: Spots) {
-  const target = required(spots, parent.modelId, link.spot);
-  const mate = link.with ? required(spots, child.modelId, link.with) : undefined;
+  const target = required(spots, parent, link.spot);
+  const mate = link.with ? required(spots, child, link.with) : undefined;
   return { ...child, ...fit(parent, target, child.scale, mate), attached: link };
 }
 
@@ -168,8 +168,10 @@ export function checkFit(
     const link = child.attached;
     if (!link) continue;
     const parent = byId.get(link.to);
-    const target = parent && spots(parent.modelId).find((s) => s.name === link.spot);
-    const mate = link.with ? spots(child.modelId).find((s) => s.name === link.with) : undefined;
+    const target = parent && spots(parent.modelId, parent.part).find((s) => s.name === link.spot);
+    const mate = link.with
+      ? spots(child.modelId, child.part).find((s) => s.name === link.with)
+      : undefined;
     const label = labels.get(child.id);
     const on = link.spot + " on " + (labels.get(link.to) ?? link.to);
     for (const key of [
@@ -205,7 +207,7 @@ export function checkFit(
   >();
   const radius = 0.25;
   for (const o of objects)
-    for (const spot of spots(o.modelId)) {
+    for (const spot of spots(o.modelId, o.part)) {
       if (taken.has(o.id + "/" + spot.name)) continue;
       const frame = worldSpot(o, spot);
       const cell = frame.position.clone().divideScalar(radius).floor();

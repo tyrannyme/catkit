@@ -1,4 +1,5 @@
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { kitTemplate } from "./kit-template.ts";
 import { documentSpots, type Spot } from "../shared/glb-spots.ts";
 import { registerInstanceMaterial } from "./viewport-asset-instancing.ts";
 import * as THREE from "three";
@@ -270,6 +271,8 @@ export function createViewportAssetLoader(
   const disposeTemplate = (root: THREE.Object3D) => disposeAssetRoot(root, textures.release);
   let destroyed = false;
 
+  // Keep an unbatched template for kit copies. Batching across siblings loses their pivots.
+  const kits = new WeakMap<THREE.Group, ReturnType<typeof kitTemplate>>();
   const mounts = new WeakMap<THREE.Group, Spot[]>();
   async function parseAsset(packId: string, path: string): Promise<GLTF> {
     const bytes = await read(packId, path);
@@ -286,9 +289,9 @@ export function createViewportAssetLoader(
 
   const loader = {
     spots: (root: THREE.Group) => mounts.get(root) ?? [],
-    async load(packId: string, path: string): Promise<THREE.Group> {
+    async load(packId: string, path: string, part?: string): Promise<THREE.Group> {
       if (destroyed) throw new Error("The viewport has been disposed.");
-      const key = `${packId}:${path}`;
+      const key = `${packId}:${path}${part ? "\0kit" : ""}`;
       let pending = templates.get(key);
       if (!pending) {
         pending = parseAsset(packId, path).then(async (gltf) => {
@@ -297,7 +300,7 @@ export function createViewportAssetLoader(
             return null;
           }
           await textures.adopt(gltf);
-          batchStaticAsset(gltf.scene);
+          if (!part) batchStaticAsset(gltf.scene);
           // Mesh optimization is an optimization too; the asset draws without it.
           await meshoptReady.then(
             () => prepareGeometry(gltf.scene),
@@ -310,6 +313,7 @@ export function createViewportAssetLoader(
               object.updateMatrix();
               object.matrixAutoUpdate = false;
             });
+          if (part) kits.set(gltf.scene, kitTemplate(gltf));
           // Preparation is an optimization; rendering still works without it.
           if (!destroyed) await prepare(gltf.scene).catch(() => {});
           if (destroyed) {
@@ -326,8 +330,9 @@ export function createViewportAssetLoader(
       const template = await pending;
       if (destroyed) throw new Error("The viewport has been disposed.");
       // Freed while it loaded, after the viewport moved to another pack: load it again.
-      if (template && templates.get(key) !== pending) return loader.load(packId, path);
+      if (template && templates.get(key) !== pending) return loader.load(packId, path, part);
       if (!template) {
+        if (part) throw new Error("Place animated or instanced models whole.");
         const gltf = await parseAsset(packId, path);
         if (destroyed) {
           disposeAssetRoot(gltf.scene);
@@ -336,8 +341,9 @@ export function createViewportAssetLoader(
         gltf.scene.animations = gltf.animations;
         return gltf.scene;
       }
-      const clone = cloneStatic(template);
-      mounts.set(clone, mounts.get(template) ?? []);
+      const piece = part ? kits.get(template)!(part) : undefined;
+      const clone = cloneStatic(piece?.group ?? template);
+      mounts.set(clone, piece?.spots ?? mounts.get(template) ?? []);
       copies.set(clone, key);
       users.set(key, (users.get(key) ?? 0) + 1);
       idle.delete(key);

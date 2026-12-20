@@ -291,7 +291,10 @@ export function createViewportAgent(viewport: AgentViewport) {
         if (!revision) throw new Error(`Scene object ${object.id} has no selected GLB.`);
         const error = viewport.errors().get(object.id);
         if (error) throw new Error(`Could not load scene object ${object.id}: ${error}`);
-        if (viewport.objects().get(object.id)?.key !== `${pack.id}:${revision.path}`)
+        if (
+          viewport.objects().get(object.id)?.key !==
+          `${pack.id}:${revision.path}${object.part ? "\0" + object.part : ""}`
+        )
           missing.push(object.id);
       }
       if (!missing.length && !viewport.pending() && !viewport.animating()) break;
