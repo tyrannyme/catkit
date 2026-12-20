@@ -90,6 +90,7 @@ export interface ShowcaseSceneSettings {
     position: Vector;
     rotation: [number, number, number, number];
     scale: number;
+    part?: string;
     attached?: SceneAttachment;
   }>;
   format: "catkit-showcase-scene";
@@ -772,9 +773,10 @@ function releaseObjects(scene: PlaygroundScene, pieces: StorePiece[]) {
   );
   const objects = scene.objects.filter((o) => !o.hidden && files.has(o.modelId));
   const ids = new Set(objects.map((o) => o.id));
-  return objects.map(({ id, modelId, position, rotation, scale, attached }) => ({
+  return objects.map(({ id, modelId, position, rotation, scale, part, attached }) => ({
     id,
     glb: files.get(modelId)!,
+    ...(part && { part }),
     position,
     rotation: new Quaternion().setFromEuler(new Euler(...rotation)).toArray(),
     scale,

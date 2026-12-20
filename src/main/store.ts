@@ -3421,6 +3421,7 @@ export function releaseCheck(
         model,
         fileComplexity(packId, revision.path),
         effectiveTriangleBudget(pack, model),
+        pack.noTextures,
       );
       for (const rule of check.rules)
         if (rule.status !== "pass") {
