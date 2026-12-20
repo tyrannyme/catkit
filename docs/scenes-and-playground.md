@@ -169,3 +169,8 @@ including their heights. A mismatch names both tiles by row and column, counted
 from one at the minimum X and Z of the visible tiles of that size. Maps at different
 heights are checked together. Ground lower than the scene's floor or terrain is reported
 too, with how far to raise it, because neither the window nor a capture shows it.
+
+A prop with a horizontal face flush with the visible floor, flat terrain or a tile
+top can flicker. The fit check suggests raising it by 1 cm. Faces must overlap
+over an area. A shared edge or a single point of contact is fine. Hidden objects
+stay out of this check. Each prop counts once towards the same 12 displayed findings.

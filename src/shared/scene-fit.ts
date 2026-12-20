@@ -1,3 +1,4 @@
+import { checkGroundContact } from "./scene-contact.ts";
 import { checkGround } from "./ground.ts";
 import type { Tile } from "./glb-edges.ts";
 import { Euler, Quaternion, Vector3 } from "three";
@@ -147,6 +148,7 @@ export function checkFit(
   names: Map<string, string>,
   tiles?: Map<string, Tile>,
   floor?: (x: number, z: number) => number,
+  contact?: { scene: PlaygroundScene; read: (id: string) => Uint8Array | undefined },
 ) {
   const issues: string[] = [];
   let count = 0;
@@ -231,6 +233,7 @@ export function checkFit(
       list.push({ ...frame, id: o.id, name: spot.name });
       cells.set(key(0, 0, 0), list);
     }
+  if (contact && tiles) checkGroundContact(contact.scene, tiles, contact.read, labels, warn);
   return { count, issues };
 }
 

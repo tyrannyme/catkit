@@ -3293,12 +3293,20 @@ export function sceneFit(pack: Pack, scene: PlaygroundScene, spots: Spots = mode
       errors.push("Cannot read tile edges on " + model.name + ".");
     }
   }
+  const revisions = new Map(pack.models.map((model) => [model.id, selectedRevision(model)]));
   const fit = checkFit(
     scene.objects,
     spots,
     new Map(pack.models.map((m) => [m.id, m.name])),
     tiles,
     (x, z) => groundSurfaceHeightAt(scene.terrain, x, z),
+    {
+      scene,
+      read(id) {
+        const revision = revisions.get(id);
+        return revision && readAssetBytes(pack.id, revision.path);
+      },
+    },
   );
   return { count: fit.count + errors.length, issues: [...fit.issues, ...errors].slice(0, 12) };
 }

@@ -1,10 +1,18 @@
+import { bank, ramp } from "./ground-fixture.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import arrange, { arrangementSchema } from "../agent/tools/arrange_playground.ts";
-import { addModel, addRevision, createPack, getPack, releaseCheck } from "../src/main/store.ts";
+import {
+  addModel,
+  addRevision,
+  createPack,
+  getPack,
+  releaseCheck,
+  updateModelReviews,
+} from "../src/main/store.ts";
 import { writeGlb } from "../src/shared/glb.ts";
 import { duplicateObjects } from "../src/shared/scene-groups.ts";
 import { nearestSpot, checkFit } from "../src/shared/scene-fit.ts";
@@ -161,4 +169,68 @@ test("open ends check closure across spatial cells at two millimetres and half a
   b.position[0] = 0;
   b.rotation[1] += Math.PI / 180;
   assert.match(fit().issues[0]!, /1°/);
+});
+
+test("fit only flags faces covering a patch of a tile, terrain or the visible floor", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "catkit-contact-"));
+  const previous = process.env.CATKIT_DATA_DIR;
+  process.env.CATKIT_DATA_DIR = directory;
+  t.after(() => {
+    if (previous === undefined) delete process.env.CATKIT_DATA_DIR;
+    else process.env.CATKIT_DATA_DIR = previous;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const pack = createPack("Ground");
+  const tile = addModel(pack.id, "Stone");
+  updateModelReviews(pack.id, tile.id, { acceptance: bank });
+  addRevision(pack.id, tile.id, Buffer.from(ramp(1, 1)), "sample", "Stone");
+  const prop = addModel(pack.id, "Mat");
+  addRevision(pack.id, prop.id, Buffer.from(ramp(0, 0)), "sample", "Mat");
+  const fit = async (changes: object) => {
+    const result = await arrange.execute!(
+      arrangementSchema.parse({ packId: pack.id, clear: true, ...changes }),
+      {} as never,
+    );
+    assert.ok("fit" in result);
+    return result.fit;
+  };
+  const stone = { modelId: tile.id, position: [0, 1, 0], scale: 2, rotation: [0, Math.PI / 2, 0] };
+  const mat = { modelId: prop.id, position: [0, 3, 0] };
+  const hit = await fit({ additions: [stone, mat] });
+  assert.match(hit.issues.join(), /Mat 1.*Stone 1.*1 cm/);
+  const miss = await fit({
+    additions: [
+      stone,
+      { ...mat, hidden: true },
+      { ...mat, position: [1.5, 3, 0] },
+      { ...mat, position: [0, 3.01, 0] },
+      { ...mat, rotation: [0.1, 0, 0] },
+      { ...mat, position: [1.45, 3, 1.45], rotation: [0, Math.PI / 4, 0] },
+    ],
+  });
+  assert.equal(miss.count, 0);
+  const floor = { ...mat, position: [0, -0.02, 0] };
+  assert.equal((await fit({ additions: [floor] })).count, 1);
+  assert.equal((await fit({ ground: "none", additions: [floor] })).count, 0);
+  const terrain = {
+    shape: "disc",
+    width: 2,
+    depth: 2,
+    thickness: 0.1,
+    center: [2, 2],
+    topColor: "#ffffff",
+    sideColor: "#aaaaaa",
+  };
+  const onBase = await fit({
+    terrain,
+    additions: [
+      { ...mat, position: [2, 0, 2] },
+      { ...mat, position: [0, 0, 0] },
+    ],
+  });
+  assert.equal(onBase.count, 1);
+  const many = await fit({ terrain: null, additions: [stone, ...Array(500).fill(mat)] });
+  assert.equal(many.count, 500);
+  assert.equal(many.issues.length, 12);
+  t.diagnostic("500 contacts: " + JSON.stringify(many).length + " characters");
 });
