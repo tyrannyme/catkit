@@ -250,6 +250,9 @@ const typeWidths: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 
 type AccessorView = {
   count: number;
   width: number;
+  start: number;
+  stride: number;
+  elementBytes: number;
   /** One component of one element, read straight from the binary chunk. */
   read: (element: number, component: number) => number;
 };
@@ -301,7 +304,7 @@ export function accessorView(
     ? (element: number, component: number) =>
         Math.max(get(element * stride + component * size) / scale, -1)
     : (element: number, component: number) => get(element * stride + component * size);
-  return { count, width, read };
+  return { count, width, read, start, stride, elementBytes: size * width };
 }
 
 /**

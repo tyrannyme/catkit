@@ -18,9 +18,7 @@ import {
   readRevisionVoxBytes,
 } from "../../main/store.ts";
 import { CatkitError } from "../../shared/errors.ts";
-import { addGlbCollision } from "../../main/glb-collision.ts";
-import { mergeGlbParts } from "../../main/glb-parts.ts";
-import { orderTextureSets } from "../../main/glb-texture-sets.ts";
+import { releaseGlb } from "../../main/glb-compact.ts";
 import { inspectGlbComplexity } from "../../shared/glb-complexity.ts";
 import { selectedRevision } from "../../shared/pack.ts";
 import { releaseSlug } from "../../shared/project-exports.ts";
@@ -234,22 +232,23 @@ export const fileOperations = [
         refuseExisting(file, overwrite);
         try {
           if (format === "glb") {
-            const source = orderTextureSets(readModelBytes(packId, id));
-            const bytes = mergeGlbParts(source, stem);
-            writeWhole(file, bytes, { overwrite });
-            // Fitting can fail independently of exporting. A release keeps the original
-            // slug even when two files from different folders share a name here.
+            const source = readModelBytes(packId, id);
+            // The file name can have a suffix here. Its scene keeps the release name.
+            let bytes: Uint8Array;
+            let releaseError: string | undefined;
             try {
-              const glb = stem === slug ? bytes : mergeGlbParts(source, slug);
-              const released = addGlbCollision(glb, model.collision, !!model.acceptance?.edges);
-              files.push({ model: model.name, file, releaseBytes: released.bytes.length });
+              bytes = releaseGlb(source, slug, model.collision, !!model.acceptance?.edges).bytes;
             } catch (cause) {
-              files.push({
-                model: model.name,
-                file,
-                releaseError: cause instanceof Error ? cause.message : String(cause),
-              });
+              // A failure fitting collision must still leave the model exportable.
+              bytes = releaseGlb(source, slug, "none").bytes;
+              releaseError = cause instanceof Error ? cause.message : String(cause);
             }
+            writeWhole(file, bytes, { overwrite });
+            files.push({
+              model: model.name,
+              file,
+              ...(releaseError === undefined ? { releaseBytes: bytes.length } : { releaseError }),
+            });
             await new Promise(setImmediate);
             continue;
           }

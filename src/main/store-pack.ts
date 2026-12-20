@@ -6,8 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import type { Pack } from "../shared/pack.ts";
 import { tileGrid } from "../shared/glb-edges.ts";
-import { addGlbCollision } from "./glb-collision.ts";
-import { mergeGlbParts } from "./glb-parts.ts";
+import { releaseGlb } from "./glb-compact.ts";
 import { orderTextureSets } from "./glb-texture-sets.ts";
 import { licenseTexts } from "./license-texts.ts";
 import { knownLicense, knownLicenses } from "../shared/licenses.ts";
@@ -140,11 +139,7 @@ export function storePackFiles(
       const setting = model?.collision;
       const tile = !!model?.acceptance?.edges;
       const shipped = () =>
-        addGlbCollision(
-          mergeGlbParts(orderTextureSets(fs.readFileSync(source)), releaseSlug(piece.name)),
-          setting,
-          tile,
-        );
+        releaseGlb(fs.readFileSync(source), releaseSlug(piece.name), setting, tile);
       let bytes: Uint8Array = new Uint8Array();
       if (file.kind === "glb")
         try {

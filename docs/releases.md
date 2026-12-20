@@ -80,10 +80,16 @@ window open: a [headless browser](headless-renderer.md) draws the turnarounds an
 assembles the scene with the studio's code. `catkit pack check` lists what blocks it, and
 says what the ZIP will hold: the license, the showcase scene, and what each model collides as.
 
-For GLB exports, `catkit model export` reports each file's `releaseBytes`, the size in bytes
-of the GLB with its release collision, before ZIP compression. The exported file stays
-as it was, without the added collider. If fitting fails, the file still exports and
-`releaseError` explains why the release size is unavailable.
+Each GLB from `catkit model export` matches the one in the release, including collision.
+Its `releaseBytes` is the file size before ZIP compression. If fitting fails, the file
+still exports without the added collider and `releaseError` explains why.
+
+Primitives of a mesh with matching attributes share vertices. A different normal, colour,
+UV, skin weight or morph target keeps a vertex separate. The GLB uses the smallest index
+type for each primitive and shares duplicate data. Clips keep the tracks that return a
+part to rest if any clip moves it. Other rest tracks can go unless they set the clip's
+length. CatKit leaves the original layout in place for sparse accessors and extensions
+that may refer to the original buffers, such as compressed meshes.
 
 While it runs, other agents go on working. A release takes a Blender for one conversion at a time
 and the renderer for one picture at a time, and whoever waits has their turn in between. It holds

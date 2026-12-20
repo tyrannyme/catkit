@@ -102,6 +102,7 @@ import {
   type StoreRelease,
 } from "../shared/store-pack.ts";
 import { glbEdges, type Tile } from "../shared/glb-edges.ts";
+import { releaseGlb } from "./glb-compact.ts";
 import { addGlbCollision } from "./glb-collision.ts";
 import { mergeGlbParts, restoreGlbRig } from "./glb-parts.ts";
 import { orderTextureSets } from "./glb-texture-sets.ts";
@@ -3034,8 +3035,9 @@ export async function checkPack(packId: string): Promise<PackCheckReport> {
       }
       try {
         const model = pack.models.find((item) => item.id === piece.modelId);
-        const { bytes, collision } = addGlbCollision(
-          mergeGlbParts(orderTextureSets(fs.readFileSync(file)), releaseSlug(piece.name)),
+        const { bytes, collision } = releaseGlb(
+          fs.readFileSync(file),
+          releaseSlug(piece.name),
           model?.collision,
           !!model?.acceptance?.edges,
         );

@@ -218,7 +218,7 @@ test("a release's GLBs carry collision, and the revisions stay as they were", as
   assert.deepEqual(again.files["GLB/market-cart.glb"], files["GLB/market-cart.glb"]);
 });
 
-test("GLB exports report the release size and leave collision out of the copy", async () => {
+test("GLB exports match the release bytes with or without collision", async () => {
   const pack = willowMarket();
   const [cart, lantern] = getPack(pack.id).models;
   updateModel(pack.id, lantern!.id, { collision: "none" });
@@ -231,9 +231,12 @@ test("GLB exports report the release size and leave collision out of the copy", 
   const { files } = await prepareStorePack(pack.id, showcase());
   const exported = (data as { files: { file: string; releaseBytes: number }[] }).files;
   assert.equal(exported[0]!.releaseBytes, files["GLB/market-cart.glb"]!.length);
-  assert.ok(fs.statSync(exported[0]!.file).size < exported[0]!.releaseBytes);
+  assert.deepEqual(fs.readFileSync(exported[0]!.file), Buffer.from(files["GLB/market-cart.glb"]!));
   assert.equal(exported[1]!.releaseBytes, files["GLB/Props/street-lantern.glb"]!.length);
-  assert.equal(fs.statSync(exported[1]!.file).size, exported[1]!.releaseBytes);
+  assert.deepEqual(
+    fs.readFileSync(exported[1]!.file),
+    Buffer.from(files["GLB/Props/street-lantern.glb"]!),
+  );
 });
 
 test("the manifest names the renamed part a game finds in the GLB", async () => {
@@ -259,7 +262,10 @@ test("a model without collision still gets its release name, with the same geome
   const { files, pieces } = await prepareStorePack(pack.id, showcase());
   const shipped = parseGlb(files["GLB/market-cart.glb"]!);
   assert.equal((shipped.document as GlbDocument).scenes?.[0]?.name, "market-cart");
-  assert.deepEqual(Buffer.from(shipped.binary!), parseGlb(fs.readFileSync(revision)).binary);
+  assert.equal(
+    inspectGlbComplexity(files["GLB/market-cart.glb"]!).triangles,
+    inspectGlbComplexity(fs.readFileSync(revision)).triangles,
+  );
   assert.equal(pieces.find((piece) => piece.name === "Market Cart")!.collision, undefined);
 
   updateModel(pack.id, cart.id, { collision: null });

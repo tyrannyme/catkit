@@ -95,7 +95,14 @@ export function mergeGlbParts(bytes: Uint8Array, name?: string): Uint8Array {
   const nodes = document.nodes ?? [];
   if (!rig || !binary) return unmerged();
 
-  const channels = (document.animations ?? []).flatMap(({ channels = [], samplers = [] }) =>
+  // Two parts can share a sampler on import. Each joint changes its keys in its
+  // own coordinates, so both must start from the original output accessor.
+  const clips = document.animations?.map((clip) => ({
+    ...clip,
+    samplers: (clip.channels ?? []).map(({ sampler }) => ({ ...clip.samplers![sampler]! })),
+    channels: (clip.channels ?? []).map((channel, sampler) => ({ ...channel, sampler })),
+  }));
+  const channels = (clips ?? []).flatMap(({ channels, samplers }) =>
     channels.map(({ target, sampler }) => ({ ...target, sampler: samplers[sampler]! })),
   );
   /** Every value the clips give a channel of the node, after where it rests. */
@@ -182,6 +189,7 @@ export function mergeGlbParts(bytes: Uint8Array, name?: string): Uint8Array {
   };
 
   // Clips first: where nodes rest is still as it was.
+  if (clips) document.animations = clips;
   const added: Uint8Array[] = [];
   let length = Math.ceil(binary.length / 4) * 4;
   const rewritten = new Map<string, number>();
