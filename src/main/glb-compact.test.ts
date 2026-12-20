@@ -148,3 +148,23 @@ test("a compact clip shared by two parts survives import and another release", a
     );
   }
 });
+
+test("transforms and material factors are written as short as binary32 allows", () => {
+  const { document: doc, binary } = parseGlb(sample()) as { document: any; binary: Uint8Array };
+  doc.nodes[0].translation = [Math.fround(0.3), 0, 0];
+  doc.nodes[0].rotation = [0, 0, 0, 1];
+  doc.nodes[0].scale = [1, 1, 1];
+  doc.materials[0].pbrMetallicRoughness = {
+    baseColorFactor: [0.9646862745285034, 0.28744083642959595, 0.027320891618728638, 1],
+    roughnessFactor: 0.8199999928474426,
+  };
+  doc.materials[0].extras = { exact: 0.8199999928474426 };
+  const packed = parseGlb(compactGlb(writeGlb(doc, binary))).document as any;
+  assert.deepEqual(packed.nodes[0].translation, [0.3, 0, 0]);
+  assert.equal("rotation" in packed.nodes[0], false);
+  assert.equal("scale" in packed.nodes[0], false);
+  const { baseColorFactor, roughnessFactor } = packed.materials[0].pbrMetallicRoughness;
+  assert.deepEqual(baseColorFactor, [0.9646863, 0.28744084, 0.027320892, 1]);
+  assert.equal(roughnessFactor, 0.82);
+  assert.deepEqual(packed.materials[0].extras, { exact: 0.8199999928474426 });
+});

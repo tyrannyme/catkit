@@ -115,6 +115,37 @@ function trimClips(doc: Model, read: Read, copy: (index: number) => number) {
   }
 }
 
+type Transform = { translation?: number[]; rotation?: number[]; scale?: number[] };
+const defaults = { translation: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] };
+
+/**
+ * Engines read node transforms and material factors as binary32, like the
+ * binary data, so the shortest decimal that rounds back loses nothing. A
+ * transform equal to the default says nothing an importer doesn't assume.
+ */
+function shortenNumbers(doc: Model) {
+  for (const node of (doc.nodes ?? []) as Transform[])
+    for (const key of ["translation", "rotation", "scale"] as const) {
+      const value = node[key]?.map(shortest);
+      if (!value || value.every((v, axis) => v === defaults[key][axis])) delete node[key];
+      else node[key] = value;
+    }
+  const shorten = (value: unknown): unknown =>
+    typeof value === "number"
+      ? shortest(value)
+      : Array.isArray(value)
+        ? value.map(shorten)
+        : value && typeof value === "object"
+          ? Object.fromEntries(
+              Object.entries(value).map(([key, item]) => [
+                key,
+                key === "extras" ? item : shorten(item),
+              ]),
+            )
+          : value;
+  if (doc.materials) doc.materials = doc.materials.map(shorten) as typeof doc.materials;
+}
+
 const align = (size: number) => Math.ceil(size / 4) * 4;
 
 /** Separate streams for indices, vertex attributes of each stride, and non-mesh data. */
@@ -345,6 +376,7 @@ export function compactGlb(bytes: Uint8Array): Uint8Array {
       if (skin.inverseBindMatrices !== undefined)
         skin.inverseBindMatrices = copy(skin.inverseBindMatrices);
     trimClips(doc, read, copy);
+    shortenNumbers(doc);
     if (doc.asset?.generator?.startsWith("Khronos glTF Blender I/O ")) delete doc.asset.generator;
     const compact = finish(doc, binary);
     return compact.length < bytes.length ? compact : bytes;
