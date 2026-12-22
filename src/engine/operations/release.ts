@@ -249,6 +249,7 @@ export const releaseOperations = [
       refuseExisting(zip, overwrite);
       const { scheduler, renderer } = run.services;
       const draw = (work: () => Promise<Uint8Array>) => scheduler.use("renderer", run.turn, work);
+      const start = performance.now();
       let showcase: Showcase | undefined;
       // The renderer draws the pack as it is by then, and the release is of the pack it drew.
       // From there on others can change the pack: the versions it ships stay as they are.
@@ -275,12 +276,19 @@ export const releaseOperations = [
           ({ pieces, scene, leftOut } = plan());
         }
       }
+      const showcaseEnd = performance.now();
+      let fbxMs = 0;
+      let previewMs = 0;
       let { plain } = renderer;
       const work: Array<{ modelId: string; revisionId: string; glb?: string; name: string }> = [];
       for (const { modelId, revisionId, files, name } of pieces) {
+        const lookup = performance.now();
         if (!findTurnaround(packId, modelId, revisionId)) work.push({ modelId, revisionId, name });
+        previewMs += performance.now() - lookup;
+        const check = performance.now();
         const glb = files.find(({ kind }) => kind === "glb")!.sourcePath;
         if (!(await hasFbxCopy(packId, glb))) work.push({ modelId, revisionId, name, glb });
+        fbxMs += performance.now() - check;
       }
       const total = pieces.reduce((sum, { files }) => sum + files.length, 0);
       for (const [index, { modelId, revisionId, glb, name }] of work.entries()) {
@@ -292,15 +300,20 @@ export const releaseOperations = [
           `files ready, ${left} to make. Now ${name}'s ${glb ? "FBX" : "preview"}`,
         );
         // Blender's turn can't be taken from the worker thread that packs the ZIP.
-        if (glb) await keepFbxCopy(packId, glb);
-        else {
+        const before = performance.now();
+        if (glb) {
+          await keepFbxCopy(packId, glb);
+          fbxMs += performance.now() - before;
+        } else {
           const image = await draw(() =>
             renderer.turnaround(packId, modelId, revisionId, run.signal),
           );
           plain ||= renderer.plain;
           saveTurnaround(packId, modelId, revisionId, Buffer.from(image).toString("base64"));
+          previewMs += performance.now() - before;
         }
       }
+      const packing = performance.now();
       fs.mkdirSync(path.dirname(zip), { recursive: true });
       const built = await inWorker(
         "release",
@@ -320,6 +333,12 @@ export const releaseOperations = [
           ...(leftOut && { partial: true, leftOut: leftOut.length }),
           files: built.files,
           bytes: built.bytes,
+          timingsMs: {
+            showcase: Math.round(showcaseEnd - start),
+            fbx: Math.round(fbxMs),
+            previews: Math.round(previewMs),
+            packing: Math.round(performance.now() - packing),
+          },
           fbx: { made, reused: pieces.length - made },
           ...(plain && { pictures: plainPictures }),
         },
