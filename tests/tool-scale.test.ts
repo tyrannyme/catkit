@@ -1,5 +1,7 @@
 import previewEffects from "../agent/tools/preview_effects.ts";
-import { runInvocation } from "../src/engine/context.ts";
+import inspectGameCamera from "../agent/tools/inspect_game_camera.ts";
+import { encodePng } from "../agent/lib/image-limits.ts";
+import { runInvocation, type Invocation } from "../src/engine/context.ts";
 import { previewSchema, type PreviewRequest } from "../src/shared/effects.ts";
 import saveEffectsTool from "../agent/tools/save_effects.ts";
 import readEffectsTool from "../agent/tools/read_effects.ts";
@@ -116,33 +118,31 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
     effects: Object.keys(effects).slice(0, 8),
   });
   const start = performance.now();
-  const previews = await runInvocation(
-    {
-      owner: "scale",
-      jobId: null,
-      signal: new AbortController().signal,
-      blender: () => assert.fail(),
-      blenderTurn: () => assert.fail(),
-      playground: () => assert.fail(),
-      providerTask: () => assert.fail(),
-      film: () => assert.fail(),
-      effects: async ({ table }: PreviewRequest) => {
-        assert.equal(Object.keys(table.effects).length, 1);
-        assert.equal(Object.keys(table.kinds).length, 1);
-        return {
-          strip: "",
-          clip: "test.webm",
-          peak: { streak: 100 },
-          distance: 5,
-          coverage: 0.1,
-          warnings: [],
-          ticks: [0, 1, 2, 3, 4],
-        };
-      },
-      progress: () => {},
+  const invocation: Invocation = {
+    owner: "scale",
+    jobId: null,
+    signal: new AbortController().signal,
+    blender: () => assert.fail(),
+    blenderTurn: () => assert.fail(),
+    playground: () => assert.fail(),
+    providerTask: () => assert.fail(),
+    film: () => assert.fail(),
+    effects: async ({ table }: PreviewRequest) => {
+      assert.equal(Object.keys(table.effects).length, 1);
+      assert.equal(Object.keys(table.kinds).length, 1);
+      return {
+        strip: "",
+        clip: "test.webm",
+        peak: { streak: 100 },
+        distance: 5,
+        coverage: 0.1,
+        warnings: [],
+        ticks: [0, 1, 2, 3, 4],
+      };
     },
-    () => run(previewEffects, options),
-  );
+    progress: () => {},
+  };
+  const previews = await runInvocation(invocation, () => run(previewEffects, options));
   const previewChars = JSON.stringify(previews).length;
   t.diagnostic(
     `Eight preview requests on 400 effects, drawing stubbed: ${previewChars} chars in ${Math.round(performance.now() - start)} ms`,
@@ -378,6 +378,43 @@ test("pack tools stay small on a pack with hundreds of everything", async (t) =>
   assert.equal(getPack(pack.id).scenes[0]!.objects.at(-1)?.part, "Letter 999");
   assert.ok(sizes["arrange_playground 1,000 parts"] < 4000);
   t.diagnostic("1,000 kit parts in " + Math.round(performance.now() - kitStart) + " ms");
+  const batch = models.slice(-8);
+  for (const model of batch) addRevision(pack.id, model.id, glb, "blender", "Lamp");
+  const input = {
+    packId: pack.id,
+    modelIds: batch.map((model) => model.id),
+    distances: [1, 2, 3, 4, 5, 6],
+    fov: 60,
+    width: 320,
+    height: 180,
+  };
+  const sheet = Buffer.from(
+    encodePng(new Uint8Array(1920 * 1440 * 4), { width: 1920, height: 1440 }),
+  ).toString("base64");
+  const cameraStart = performance.now();
+  const camera = (await runInvocation(
+    {
+      ...invocation,
+      playground: async (request) => {
+        assert.ok("paths" in request);
+        assert.equal(request.paths.length, 8);
+        assert.ok(JSON.stringify(request).length < 1200);
+        return { base64: sheet };
+      },
+    },
+    () => run(inspectGameCamera, input),
+  )) as { base64: string; rows: unknown[] };
+  assert.equal(camera.rows.length, 8);
+  assert.equal(camera.base64, sheet);
+  sizes["inspect_game_camera 8 models at 6 distances"] = JSON.stringify(camera, (key, value) =>
+    key === "base64" ? undefined : value,
+  ).length;
+  t.diagnostic(
+    "Game camera on 400 models, drawing stubbed, in " +
+      Math.round(performance.now() - cameraStart) +
+      " ms",
+  );
+  await assert.rejects(run(inspectGameCamera, { ...input, width: 640, height: 360 }), /megapixels/);
   // A plain view's report beside its image, on a model of 315 meshes; Blender isn't
   // needed to shape it.
   const meshes = Array.from({ length: 315 }, (_, index) => ({

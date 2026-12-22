@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import type { Pack } from "../shared/pack.ts";
 import {
   playgroundTimeoutMs,
+  type GameCameraResult,
   type ModelClipsResult,
   type PlaygroundRequest,
   type PlaygroundResult,
@@ -18,7 +19,7 @@ import type { ChangeSource } from "./scene-history.ts";
 export type PlaygroundHandler = (
   request: PlaygroundRequest,
   signal: AbortSignal,
-) => Promise<PlaygroundResult | PlaygroundShot | ModelClipsResult>;
+) => Promise<PlaygroundResult | PlaygroundShot | ModelClipsResult | GameCameraResult>;
 
 /** Told that a request saved a grounded scene; returns the name its step goes under, if any. */
 export type GroundedStep = (request: PlaygroundRequest) => ChangeSource | undefined;
@@ -85,7 +86,11 @@ export async function runPlaygroundRequest(
   active: () => boolean = () => true,
   onGrounded?: GroundedStep,
   timeoutMs = playgroundTimeoutMs,
-): Promise<PlaygroundResult | PlaygroundShot | ModelClipsResult> {
+): Promise<PlaygroundResult | PlaygroundShot | ModelClipsResult | GameCameraResult> {
+  if ("paths" in request) {
+    const { renderGameCamera } = await import("./game-camera.ts");
+    return renderGameCamera(request, signal);
+  }
   const packId = request.packId;
   // The bridge gives up after `timeoutMs`; every step of this request fits inside.
   const deadline = performance.now() + timeoutMs - 2000;

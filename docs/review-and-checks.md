@@ -50,6 +50,27 @@ from the start (zero by default). For example,
 Any single angle, review, portrait or wireframe works. The geometry report covers
 the selected meshes at that time. Validation still covers the original file.
 
+## Game camera
+
+Check which details survive at game resolution with `inspect_game_camera`.
+For example, to compare two models at three distances in a 640 × 360 game, run
+
+```sh
+catkit model game-camera Barrel Crate --pack Market --fov 57 --distances 3 15 40 --to camera.png
+```
+
+Each row shows one selected GLB at rest. Columns follow the distances in metres,
+measured from the centre of the model's bounds towards +Z. The camera looks
+straight at that centre from the front. The field of view is vertical, in degrees.
+A model that fills more than the frame gets cropped. The offscreen renderer uses
+neutral lighting, nearest texture samples, no mipmaps and no anti-aliasing.
+It leaves the scene alone. Lighting and shaders can differ in your game.
+
+`--width` and `--height` set each panel's size in pixels. They default to 640 and
+360. A sheet holds up to eight models and six distances, within 4096 pixels on
+either side and 4,194,304 pixels in all. Split larger comparisons into batches
+to keep each pixel at its original size.
+
 ## Character portraits
 
 `blender_inspect_model` with `view: "portrait"` shows the front and both

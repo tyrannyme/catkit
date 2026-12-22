@@ -20,6 +20,8 @@ import {
   playgroundMaxResponseBytes,
   playgroundQueueMs,
   playgroundTimeoutMs,
+  gameSheetSize,
+  type GameCameraInput,
   type ModelClipsResult,
   type PlaygroundCapture,
   type PlaygroundCommand,
@@ -139,6 +141,13 @@ async function post(input: PlaygroundInput, signal?: AbortSignal): Promise<unkno
   const invocation = currentInvocation();
   if (!invocation) throw new Error("Playground commands run in CatKit's engine.");
   return invocation.playground(input, signal);
+}
+
+export async function gameCameraSheet(input: GameCameraInput, signal?: AbortSignal) {
+  const { width, height } = gameSheetSize(input);
+  const { base64 } = z.object({ base64: z.string() }).parse(await post(input, signal));
+  validatePng(base64, width, height);
+  return base64;
 }
 
 /** Where an open studio window takes playground commands, and the token it expects. */

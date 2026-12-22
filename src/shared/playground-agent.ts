@@ -83,7 +83,39 @@ export const modelClipsInputSchema = z
     threadId: z.string().uuid().optional(),
   })
   .strict();
+export const gameCameraSchema = z.object({
+  width: z.number().int().min(1).max(4096).default(640),
+  height: z.number().int().min(1).max(4096).default(360),
+  fov: z.number().positive().lt(180),
+  distances: z.array(z.number().positive().max(10000)).min(1).max(6),
+});
+const gameInputSchema = z
+  .object({
+    packId: uuid(),
+    paths: z.array(z.string().min(1)).min(1).max(8),
+    command: gameCameraSchema.extend({ type: z.literal("game-camera") }).strict(),
+    threadId: uuid().optional(),
+  })
+  .strict();
+export type GameCameraInput = z.infer<typeof gameInputSchema>;
+
+/** The sheet keeps every source pixel. Split large requests instead of shrinking them. */
+export function gameSheetSize({ paths, command }: GameCameraInput) {
+  const width = command.width * command.distances.length;
+  const height = command.height * paths.length;
+  if (width > 4096 || height > 4096 || width * height > 4_194_304)
+    throw new Error(
+      "The sheet exceeds 4096 pixels per side or 4 megapixels. Ask for fewer models or distances.",
+    );
+  return { width, height };
+}
+
+export interface GameCameraResult {
+  base64: string;
+}
+
 export const playgroundInputSchema = z.union([
+  gameInputSchema,
   sceneInputSchema,
   shotInputSchema,
   modelClipsInputSchema,
@@ -186,5 +218,5 @@ export interface ModelClipsResult {
 /** Every playground operation returns pixels from the resulting live view. */
 export type PlaygroundResult = PlaygroundCapture;
 export type PlaygroundReply =
-  | { ok: true; result: PlaygroundResult | PlaygroundShot | ModelClipsResult }
+  | { ok: true; result: PlaygroundResult | PlaygroundShot | ModelClipsResult | GameCameraResult }
   | { ok: false; error: string };

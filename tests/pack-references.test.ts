@@ -240,6 +240,7 @@ const readTools = new Set([
   "read_capture",
   "model_complexity",
   "blender_inspect_model",
+  "inspect_game_camera",
   "blender_query_model",
 ]);
 
@@ -264,6 +265,7 @@ test("every pack tool refuses unmentioned packs, and every writing tool refuses 
         packId,
         fromPackId: chess.id,
         modelId: crypto.randomUUID(),
+        modelIds: [crypto.randomUUID()],
         palette: null,
       });
       await assert.rejects(

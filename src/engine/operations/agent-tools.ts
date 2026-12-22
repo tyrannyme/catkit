@@ -17,6 +17,7 @@ import generate3dModel from "../../../agent/tools/generate_3d_model.ts";
 import generateReferenceImage from "../../../agent/tools/generate_reference_image.ts";
 import groundPlayground from "../../../agent/tools/ground_playground.ts";
 import importFromPack from "../../../agent/tools/import_from_pack.ts";
+import inspectGameCamera from "../../../agent/tools/inspect_game_camera.ts";
 import listModels from "../../../agent/tools/list_models.ts";
 import managePlaygroundScene from "../../../agent/tools/manage_playground_scene.ts";
 import modelComplexity from "../../../agent/tools/model_complexity.ts";
@@ -471,6 +472,15 @@ export const toolOperations: Operation[] = [
       cli: { path: "model inspect", positional: ["modelId"] },
     }),
     (input) => `${modelIn(input)?.name ?? "model"}-${input.view}`,
+  ),
+  savesPicture(
+    agentTool(inspectGameCamera, {
+      name: "inspect_game_camera",
+      summary: "Inspect models at game resolution and several camera distances",
+      kind: "render",
+      cli: { path: "model game-camera", positional: ["modelIds"] },
+    }),
+    () => "game-camera",
   ),
   agentTool(blenderQueryModel, {
     name: "blender_query_model",
