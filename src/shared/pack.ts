@@ -282,6 +282,7 @@ export interface Pack {
   license?: string;
   /** The person's own text at the top of a release's README. */
   releaseNotes?: string;
+  keepPartNames?: boolean;
   /** The scene the store ZIP includes and the itch images are rendered from. */
   showcaseSceneId?: string;
   /** Every store ZIP built from the pack, oldest first. */
@@ -296,6 +297,7 @@ export interface PackPatch {
   styleNotes?: string;
   license?: string;
   releaseNotes?: string;
+  keepPartNames?: boolean;
   showcaseSceneId?: string;
   triangleBudget?: number | null;
 }

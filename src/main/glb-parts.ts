@@ -53,10 +53,10 @@ function scaleBefore(turn: Quaternion) {
 
 /**
  * Names the scene, which engines make the model's root. Godot numbers a name it has seen, so a
- * part of the same name would make the root "crate2": the part gets another one. A bone keeps
- * its name, which says what it is.
+ * part of the same name would make the root "crate2". The pack chooses which to rename.
+ * A bone keeps its name, which says what it is.
  */
-function nameScene(document: RiggedGlb, name: string): void {
+function nameScene(document: RiggedGlb, name: string, keepPartNames: boolean): void {
   const scene = document.scenes?.[document.scene ?? 0];
   if (!scene) return;
   scene.name = name;
@@ -65,12 +65,19 @@ function nameScene(document: RiggedGlb, name: string): void {
   // Godot writes these characters as underscores.
   const inGodot = (text = "") => text.replace(/[.:@/"%]/g, "_");
   const taken = new Set(nodes.map((node) => inGodot(node.name)));
+  const available = (base: string) => {
+    let other = base;
+    for (let number = 2; taken.has(inGodot(other)); number++) other = `${base}${number}`;
+    taken.add(inGodot(other));
+    return other;
+  };
+  if (keepPartNames) {
+    if (taken.has(inGodot(name))) scene.name = available(`${name}_root`);
+    return;
+  }
   for (const [index, node] of nodes.entries()) {
-    if (inGodot(node.name) !== inGodot(name) || joints.has(index)) continue;
-    let other = `${name}_part`;
-    for (let number = 2; taken.has(other); number++) other = `${name}_part${number}`;
-    taken.add(other);
-    node.name = other;
+    if (inGodot(node.name) === inGodot(name) && !joints.has(index))
+      node.name = available(`${name}_part`);
   }
 }
 
@@ -83,12 +90,12 @@ function nameScene(document: RiggedGlb, name: string): void {
  * skeleton. Here the two become one node with the transform they had together, and each clip is
  * rewritten to match. A GLB whose skeleton bends a mesh keeps it, and comes back unchanged.
  */
-export function mergeGlbParts(bytes: Uint8Array, name?: string): Uint8Array {
+export function mergeGlbParts(bytes: Uint8Array, name?: string, keepPartNames = false): Uint8Array {
   const { document: raw, binary } = parseGlb(bytes);
   const document = raw as RiggedGlb;
   const unmerged = () => {
     if (!name) return bytes;
-    nameScene(document, name);
+    nameScene(document, name, keepPartNames);
     return writeGlb(document, binary);
   };
   const rig = partRig(document);
@@ -262,7 +269,7 @@ export function mergeGlbParts(bytes: Uint8Array, name?: string): Uint8Array {
     at += part.length;
   }
   document.buffers = [{ ...document.buffers?.[0], byteLength: output.length }];
-  if (name) nameScene(document, name);
+  if (name) nameScene(document, name, keepPartNames);
   return writeGlb(document, output);
 }
 

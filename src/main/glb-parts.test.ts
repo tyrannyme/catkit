@@ -162,6 +162,9 @@ test("a part named like the model leaves the model its name", async (t) => {
     fs.writeFileSync(file, addGlbCollision(mergeGlbParts(fixture(name), name)).bytes);
     return { id: name, file };
   });
+  const file = path.join(directory, "kept.glb");
+  fs.writeFileSync(file, addGlbCollision(mergeGlbParts(fixture("lantern"), "lantern", true)).bytes);
+  pieces.push({ id: "lantern_root", file });
   for (const { id, rootName } of (await measureInGodot(pieces)).measurements)
     assert.equal(rootName, id);
 });

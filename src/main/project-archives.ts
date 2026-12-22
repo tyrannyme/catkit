@@ -479,6 +479,7 @@ function validPack(value: unknown, available: Set<string>, missing: string[]): v
   )
     return false;
   if (pack.license !== undefined && typeof pack.license !== "string") return false;
+  if (pack.keepPartNames !== undefined && typeof pack.keepPartNames !== "boolean") return false;
   if (pack.releaseNotes !== undefined && typeof pack.releaseNotes !== "string") return false;
   if (!optional(pack.showcaseSceneId, isId) || !optional(pack.activeThreadId, isId)) return false;
   for (const named of [pack.captureNames, pack.captureScenes])

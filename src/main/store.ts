@@ -435,6 +435,8 @@ export function updatePack(packId: string, patch: PackPatch): Pack {
     }
     if (patch.world === null) delete pack.world;
     else if (patch.world !== undefined) pack.world = worldSchema.parse(patch.world);
+    if (patch.keepPartNames === true) pack.keepPartNames = true;
+    if (patch.keepPartNames === false) delete pack.keepPartNames;
     if (patch.releaseNotes !== undefined) {
       if (patch.releaseNotes.length > 20_000) throw new Error("The release notes are too long.");
       if (patch.releaseNotes.trim()) pack.releaseNotes = patch.releaseNotes;
@@ -3040,6 +3042,7 @@ export async function checkPack(packId: string): Promise<PackCheckReport> {
           releaseSlug(piece.name),
           model?.collision,
           !!model?.acceptance?.edges,
+          pack.keepPartNames,
         );
         if (collision) piece.collision = collision;
         const copy = path.join(shipped, `${index}.glb`);
@@ -3108,21 +3111,22 @@ const collisionCache = new Map<string, Collides>();
 
 /** What a model's selected version collides as in a release, or why it doesn't. */
 export function modelCollision(packId: string, modelId: string): Collides | null {
-  const model = getPack(packId).models.find((item) => item.id === modelId);
-  return model ? collides(packId, model) : null;
+  const pack = getPack(packId);
+  const model = pack.models.find((item) => item.id === modelId);
+  return model ? collides(pack, model) : null;
 }
 
-function collides(packId: string, model: PackModel): Collides | null {
+function collides({ id: packId, keepPartNames = false }: Pack, model: PackModel): Collides | null {
   const revision = selectedRevision(model);
   if (!revision) return null;
   const file = fileInPack(packId, revision.path);
   const tile = !!model.acceptance?.edges;
   const slug = releaseSlug(model.name);
-  const key = `${file}\0${fileStamp(file)}\0${slug}\0${model.collision ?? ""}\0${tile}`;
+  const key = `${file}\0${fileStamp(file)}\0${slug}\0${model.collision ?? ""}\0${tile}\0${keepPartNames}`;
   let found = collisionCache.get(key);
   if (!found) {
     const { collision, without } = addGlbCollision(
-      mergeGlbParts(orderTextureSets(fs.readFileSync(file)), slug),
+      mergeGlbParts(orderTextureSets(fs.readFileSync(file)), slug, keepPartNames),
       model.collision,
       tile,
     );
@@ -3151,7 +3155,7 @@ export async function reviewRelease(packId: string, reportFile?: () => string) {
     await new Promise(setImmediate);
     let shape: string;
     try {
-      const found = collides(packId, model);
+      const found = collides(pack, model);
       if (!found) continue;
       summaries.set(model.id, collisionSummary(found.collision));
       shape = found.collision

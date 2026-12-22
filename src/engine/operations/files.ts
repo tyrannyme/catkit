@@ -237,10 +237,16 @@ export const fileOperations = [
             let bytes: Uint8Array;
             let releaseError: string | undefined;
             try {
-              bytes = releaseGlb(source, slug, model.collision, !!model.acceptance?.edges).bytes;
+              bytes = releaseGlb(
+                source,
+                slug,
+                model.collision,
+                !!model.acceptance?.edges,
+                pack.keepPartNames,
+              ).bytes;
             } catch (cause) {
               // A failure fitting collision must still leave the model exportable.
-              bytes = releaseGlb(source, slug, "none").bytes;
+              bytes = releaseGlb(source, slug, "none", false, pack.keepPartNames).bytes;
               releaseError = cause instanceof Error ? cause.message : String(cause);
             }
             writeWhole(file, bytes, { overwrite });

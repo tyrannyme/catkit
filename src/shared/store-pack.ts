@@ -50,6 +50,8 @@ export interface StorePiece {
   materials?: number;
   /** Names of mesh nodes in the shipped GLB, in node order. */
   parts?: string[];
+  /** The shipped GLB scene name for packs that keep part names. */
+  rootName?: string;
   /** Read from the GLB when the ZIP is built; animated pieces only. */
   clips?: GlbClip[];
   /** Read from the GLB when the ZIP is built; the morph targets of expressive pieces only. */

@@ -282,6 +282,31 @@ test("the manifest names the renamed part a game finds in the GLB", async () => 
   );
 });
 
+test("a pack can keep part names and give the GLB root a free name", async () => {
+  const pack = willowMarket();
+  const cart = acceptedPiece(pack.id, "Cart", "cart.glb");
+  updatePack(pack.id, { keepPartNames: true });
+  const { files } = await prepareStorePack(pack.id, showcase());
+  const { pieces } = JSON.parse(strFromU8(files["manifest.json"]!));
+  const kept = pieces.find((piece: { name: string }) => piece.name === "Cart");
+  const shipped = parseGlb(files["GLB/cart.glb"]!).document as GlbDocument;
+  assert.equal(kept.rootName, "cart_root");
+  assert.equal(kept.rootName, shipped.scenes![0]!.name);
+  assert.deepEqual(kept.parts, ["cart", "Group", "Group"]);
+  assert.equal(pieces[0].rootName, "market-cart");
+  const to = path.join(dataDirectory, "cart.glb");
+  await fileOperations
+    .find(({ name }) => name === "export_models")!
+    .run(
+      { packId: pack.id, models: [cart.id], format: "glb", to } as never,
+      { path: path.resolve, signal: new AbortController().signal, progress() {} } as never,
+    );
+  assert.deepEqual(fs.readFileSync(to), Buffer.from(files["GLB/cart.glb"]!));
+  updatePack(pack.id, { keepPartNames: false });
+  const again = await prepareStorePack(pack.id, showcase());
+  assert.ok(again.pieces.find(({ name }) => name === "Cart")!.parts!.includes("cart_part"));
+});
+
 test("a model without collision still gets its release name, with the same geometry", async () => {
   const pack = willowMarket();
   const cart = getPack(pack.id).models.find((model) => model.name === "Market Cart")!;

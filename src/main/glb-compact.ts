@@ -391,8 +391,9 @@ export function releaseGlb(
   slug: string,
   collision?: ModelCollision,
   tile = false,
+  keepPartNames = false,
 ) {
-  const model = mergeGlbParts(orderTextureSets(bytes), slug);
+  const model = mergeGlbParts(orderTextureSets(bytes), slug, keepPartNames);
   const fitted = addGlbCollision(model, collision, tile);
   return { ...fitted, bytes: compactGlb(fitted.bytes) };
 }

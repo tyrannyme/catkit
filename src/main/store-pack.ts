@@ -139,7 +139,13 @@ export function storePackFiles(
       const setting = model?.collision;
       const tile = !!model?.acceptance?.edges;
       const shipped = () =>
-        releaseGlb(fs.readFileSync(source), releaseSlug(piece.name), setting, tile);
+        releaseGlb(
+          fs.readFileSync(source),
+          releaseSlug(piece.name),
+          setting,
+          tile,
+          pack.keepPartNames,
+        );
       let bytes: Uint8Array = new Uint8Array();
       if (file.kind === "glb")
         try {
@@ -180,6 +186,8 @@ export function storePackFiles(
         const expressions = glbExpressions(bytes);
         if (expressions.length) piece.expressions = expressions;
         const document = parseGlb(bytes).document as GlbDocument;
+        const rootName = document.scenes?.[document.scene ?? 0]?.name;
+        if (pack.keepPartNames && rootName) piece.rootName = rootName;
         piece.parts = (document.nodes ?? []).flatMap(({ mesh, name }) =>
           mesh !== undefined && name ? [name] : [],
         );
