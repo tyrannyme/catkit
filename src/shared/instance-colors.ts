@@ -6,7 +6,7 @@ import type { ProjectPalette } from "./project-palette.ts";
  * differently, while the model and its other copies keep theirs.
  *
  * A colour is addressed by its slot. A material without a palette atlas is one
- * slot, named after the material. A CatKit palette atlas (64 px high, a 32 px
+ * slot, named after the material. A CatKit palette atlas (64 px high, a 32 or 4 px
  * column per palette colour, shadow to highlight) gives one slot per column,
  * named after the matching palette colour, or its hex when no palette has it.
  */
@@ -46,6 +46,7 @@ export interface Pixels {
 /** One palette colour's column; `flipped` when row 0 holds the highlight. */
 export interface Swatch {
   column: number;
+  stripWidth?: number;
   shadow: Rgb;
   color: Rgb;
   highlight: Rgb;
@@ -53,7 +54,7 @@ export interface Swatch {
 }
 
 const atlasHeight = 64;
-const strip = 32;
+const defaultStrip = 32;
 
 export const hexOf = (rgb: Rgb) =>
   `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
@@ -75,6 +76,10 @@ const pixel = (image: Pixels, x: number, y: number): Rgb => {
 
 /** The swatches of a CatKit palette atlas, or null when the image is not one. */
 export function atlasSwatches(image: Pixels): Swatch[] | null {
+  return readStrips(image, defaultStrip) ?? readStrips(image, 4);
+}
+
+function readStrips(image: Pixels, strip: number): Swatch[] | null {
   const { width, height } = image;
   const columns = width / strip;
   if (height !== atlasHeight || !Number.isInteger(columns) || columns < 2 || columns > 32)
@@ -104,10 +109,11 @@ export function atlasSwatches(image: Pixels): Swatch[] | null {
       if (actual.some((value, channel) => Math.abs(value - expected[channel]!) > 3)) return null;
     }
     const flipped = luminance(first) > luminance(last);
+    const size = strip === defaultStrip ? {} : { stripWidth: strip };
     swatches.push(
       flipped
-        ? { column, shadow: last, color, highlight: first, flipped }
-        : { column, shadow: first, color, highlight: last, flipped },
+        ? { column, ...size, shadow: last, color, highlight: first, flipped }
+        : { column, ...size, shadow: first, color, highlight: last, flipped },
     );
   }
   return swatches;
@@ -116,9 +122,10 @@ export function atlasSwatches(image: Pixels): Swatch[] | null {
 /** Repaint one column with new tones, in the swatch's own row order. */
 export function paintSwatch(
   image: Pixels,
-  swatch: Pick<Swatch, "column" | "flipped">,
+  swatch: Pick<Swatch, "column" | "flipped" | "stripWidth">,
   tones: Pick<Swatch, "shadow" | "color" | "highlight">,
 ): void {
+  const strip = swatch.stripWidth ?? defaultStrip;
   for (let y = 0; y < image.height; y++) {
     const rgb = rampAt(tones, y);
     const row = swatch.flipped ? image.height - 1 - y : y;

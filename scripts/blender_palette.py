@@ -176,7 +176,10 @@ def catkit_make_palette(palette, scene=None):
               rgb(c.get("highlight", c["color"]))) for c in colors]
     signature = hashlib.sha256(json.dumps(list(zip(names, ramps)),
                                           separators=(",", ":")).encode()).hexdigest()
-    width, height, strip = 32 * len(colors), _ATLAS_HEIGHT, 32
+    strip = palette.get("stripWidth", 32)
+    if type(strip) is not int or strip not in (4, 32):
+        raise ValueError("Palette stripWidth must be 4 or 32 pixels per color.")
+    width, height = strip * len(colors), _ATLAS_HEIGHT
     pixels = []
     for y in range(height):
         t = max(0, min(1, (y - 2) / (height - 5)))

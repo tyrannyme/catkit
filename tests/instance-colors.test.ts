@@ -55,13 +55,13 @@ const palette: ProjectPalette = {
 };
 
 /** The atlas as catkit_make_palette paints it, highlight row first as a PNG stores it. */
-function atlas(colors = palette.colors) {
-  const width = colors.length * 32;
+function atlas(colors = palette.colors, strip = 32) {
+  const width = colors.length * strip;
   const data = new Uint8Array(width * 64 * 4);
   for (let y = 0; y < 64; y++) {
     const t = Math.max(0, Math.min(1, (y - 2) / 59));
     for (let x = 0; x < width; x++) {
-      const entry = colors[Math.floor(x / 32)]!;
+      const entry = colors[Math.floor(x / strip)]!;
       const [low, mid, high] = [
         entry.shadow ?? entry.color,
         entry.color,
@@ -172,6 +172,18 @@ test("a palette atlas gives back each colour's tones, in either row order", () =
   const noisy = new Uint8Array(image.data);
   noisy[(10 * image.width + 5) * 4] = 0;
   assert.equal(atlasSwatches({ ...image, data: noisy }), null);
+});
+
+test("a compact 128 px atlas keeps all 32 swatches individually paintable", () => {
+  const colors = Array.from({ length: 32 }, (_, i) => palette.colors[i % 3]!);
+  const image = atlas(colors, 4);
+  const swatches = atlasSwatches(image)!;
+  assert.equal(swatches.length, 32);
+  const swatch = swatches[30]!;
+  const black = { name: "Ink", color: "#323242", shadow: "#111122", highlight: "#545464" };
+  paintSwatch(image, swatch, swatchTones(swatch, black));
+  colors[30] = black;
+  assert.deepEqual(image.data, atlas(colors, 4).data);
 });
 
 test("a repainted swatch takes a palette entry's exact ramp, or keeps the original light-to-dark relation", () => {

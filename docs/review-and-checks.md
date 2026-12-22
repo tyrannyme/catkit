@@ -71,6 +71,15 @@ It leaves the scene alone. Lighting and shaders can differ in your game.
 either side and 4,194,304 pixels in all. Split larger comparisons into batches
 to keep each pixel at its original size.
 
+## Compact palettes
+
+To fit 32 colours in a 128 × 64 atlas, use
+`catkit_make_palette(dict(catkit_palette, stripWidth=4))` in a Blender build.
+This gives each colour four pixels across and keeps the whole vertical ramp.
+The default is 32 pixels across. Use the same width throughout a model so its
+parts share a material. Narrow strips leave less room for texture filtering in
+a game. Check the result at the distances you play at.
+
 ## Character portraits
 
 `blender_inspect_model` with `view: "portrait"` shows the front and both

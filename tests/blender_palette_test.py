@@ -78,6 +78,21 @@ catkit_assign_palette(bpy.context.object, catkit_make_palette({"Frame": "#808080
 ''', palette=None)
         self.assertEqual(len(gltf["images"]), 1)
 
+    def test_compact_palette_keeps_the_same_uvs_and_reuses_its_own_image(self):
+        _, gltf, _ = self.run_job('''
+compact = dict(catkit_palette, stripWidth=4)
+atlas = catkit_make_palette(compact)
+assert tuple(atlas["image"].size) == (8, 64)
+bpy.ops.mesh.primitive_cube_add()
+catkit_assign_palette(bpy.context.object, atlas, "Iron")
+assert catkit_make_palette(compact)["image"] == atlas["image"]
+standard = catkit_make_palette()
+assert tuple(standard["image"].size) == (64, 64)
+assert standard["regions"] == atlas["regions"]
+assert abs(atlas["image"].pixels[4 * 4] - 0x43 / 255) < .005
+''')
+        self.assertEqual(len(gltf["images"]), 1)
+
     def test_mixed_uv_meshes_and_native_refinement_reuse_one_atlas(self):
         report, gltf, source = self.run_job('''
 atlas = catkit_make_palette(catkit_palette)
