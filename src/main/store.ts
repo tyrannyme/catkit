@@ -3602,11 +3602,11 @@ export async function writeFbxBatch(
   );
 }
 
-export async function missingFbxCopies(packId: string, pieces: StorePiece[]) {
+export async function missingFbxCopies(packId: string, pieces: StorePiece[], rebuild = false) {
   const missing: Array<{ name: string; glb: string }> = [];
   for (const { name, files } of pieces) {
     const glb = files.find((file) => file.kind === "glb")!.sourcePath;
-    if (!(await hasFbxCopy(packId, glb))) missing.push({ name, glb });
+    if (rebuild || !(await hasFbxCopy(packId, glb))) missing.push({ name, glb });
   }
   return missing;
 }

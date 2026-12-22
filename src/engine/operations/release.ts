@@ -219,12 +219,13 @@ export const releaseOperations = [
       to: z.string().default(".").describe("Folder, or the ZIP file to write."),
       version: z.string().optional().describe("Such as 1.2; the next one if left out."),
       wip: z.boolean().default(false),
+      rebuild: z.boolean().default(false),
       models: z.array(z.string().uuid()).min(1).max(500).optional().describe("For a draft."),
       folder: z.string().max(240).optional().describe("For a draft: the models in this folder."),
       overwrite: z.boolean().default(false).describe("Replace the ZIP if it exists."),
     }),
     targets: () => [],
-    async run({ packId, to, wip, overwrite, models, folder, ...given }, run) {
+    async run({ packId, to, wip, rebuild, overwrite, models, folder, ...given }, run) {
       const only = chosenModels(packId, wip, models, folder);
       let pack = getPack(packId);
       const version = given.version ?? nextReleaseVersion(pack.releaseHistory);
@@ -283,10 +284,10 @@ export const releaseOperations = [
       const showcaseEnd = performance.now();
       let { plain } = renderer;
       const previews = pieces.filter(
-        ({ modelId, revisionId }) => !findTurnaround(packId, modelId, revisionId),
+        ({ modelId, revisionId }) => rebuild || !findTurnaround(packId, modelId, revisionId),
       );
       const checkedPreviews = performance.now();
-      const copies = await missingFbxCopies(packId, pieces);
+      const copies = await missingFbxCopies(packId, pieces, rebuild);
       const total = pieces.reduce((sum, { files }) => sum + files.length, 0);
       let left = copies.length + previews.length;
       const progress = (label: string) => {

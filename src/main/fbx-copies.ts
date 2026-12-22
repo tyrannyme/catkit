@@ -49,15 +49,14 @@ function blenderVersion(): Promise<string | undefined> {
 
 /** The record to keep beside an FBX made just now, by the Blender that says it is `blender`. */
 export function fbxRecord(glb: Uint8Array, fbx: Uint8Array, blender = ""): Buffer {
-  versions.set(blenderCommand().join("\0"), Promise.resolve(blender));
+  if (blender) versions.set(blenderCommand().join("\0"), Promise.resolve(blender));
   const record: FbxRecord = { glb: sha(glb), converter: converter(), blender, fbx: sha(fbx) };
   return Buffer.from(`${JSON.stringify(record, null, 2)}\n`);
 }
 
 /**
  * Whether a GLB's FBX copy is what converting it now would give: from the same GLB, by the same
- * scripts and the same Blender, and whole. Without a Blender there is nothing to make another
- * with, so any copy these scripts made will do.
+ * scripts and the same Blender, and whole. The scripts include every export setting.
  */
 export async function hasCurrentFbx(glbFile: string): Promise<boolean> {
   try {
@@ -65,7 +64,7 @@ export async function hasCurrentFbx(glbFile: string): Promise<boolean> {
       await fs.promises.readFile(fbxRecordPath(glbFile), "utf8"),
     ) as FbxRecord;
     if (record.converter !== converter()) return false;
-    if (record.blender !== ((await blenderVersion()) ?? record.blender)) return false;
+    if (!record.blender || record.blender !== (await blenderVersion())) return false;
     return (
       record.glb === sha(await fs.promises.readFile(glbFile)) &&
       record.fbx === sha(await fs.promises.readFile(fbxCopyPath(glbFile)))

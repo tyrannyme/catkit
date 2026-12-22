@@ -71,7 +71,11 @@ An FBX copy is made once for each version. Beside it, `….checked.json` has the
 the converter's scripts and of the copy, and Blender's version. While all four are the same, a
 release uses the copy again. Otherwise it converts the model anew, and so it does with a copy that
 has no such file. The GLBs, with their collision, are made anew for every ZIP, which takes
-milliseconds each.
+milliseconds each. If CatKit cannot verify the Blender version, it tries to convert again.
+
+Use `catkit pack release PACK --rebuild` or `build_release` with `rebuild: true` to
+make fresh FBX copies and previews for the selected versions. This also works for
+drafts. Use `--overwrite` separately to replace an existing ZIP.
 
 In the GLBs, the texture coordinates a material uses come first: `TEXCOORD_0`, then `TEXCOORD_1` when
 it uses two, so engines that read only the first set find the palette. Blender writes the sets in the
@@ -132,7 +136,9 @@ humanoid have `"skeleton": "humanoid"`. `README.txt` names the clips beside each
 so buyers set looping clips to loop on import; with humanoids or root motion it also
 lists the shared bones and says how to take Root's travel as root motion or drop it. Apart from the version, nothing in the ZIP depends on when it was built:
 files are in byte order and dated by the newest piece version, so two builds of the
-same version from the same pieces differ only in the scene's picture, which is drawn anew.
+same version from the same pieces reuse the same files apart from the scene picture.
+A fresh conversion can change Blender's FBX metadata and a fresh render can change pixels.
+The manifest records the size and hash of each file as written.
 
 **History** lists every build, newest first: its version, date, size, the ZIP's
 SHA-256, and each piece's version and GLB hash, marked new or updated against the

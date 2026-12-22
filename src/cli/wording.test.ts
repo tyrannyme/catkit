@@ -131,6 +131,12 @@ test("every call's command gives back the call's input, in whatever order its fi
   }
 });
 
+test("pack release --rebuild requests fresh FBX copies and previews", () => {
+  const release = operations.find(({ name }) => name === "build_release")!;
+  const { input } = parseArguments(["Market", "--rebuild"], release);
+  assert.deepEqual(input, { packId: "Market", rebuild: true });
+});
+
 test("a call's JSON survives the shell's quotes", () => {
   assert.equal(
     say(`submit_review { reviewId: "review-1", verdicts: [{"model":"Baker's cart"}] }`),

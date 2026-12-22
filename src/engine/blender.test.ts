@@ -283,6 +283,22 @@ def body(height):
   const scene = JSON.parse(strFromU8(zip[inside.find((name) => /^Scenes.*json$/.test(name))!]!));
   assert.deepEqual(scene.objects[0].position, [0, 0, 7]);
 
+  const same = { packId, version: release.version, to: "again.zip", overwrite: true };
+  const { data: reused } = await use("build_release", same);
+  assert.deepEqual(reused.fbx, { made: 0, reused: 2 });
+  assert.equal(drawn.length, 2);
+  assert.deepEqual(unzipSync(fs.readFileSync(reused.file)), zip);
+
+  const { data: forced } = await use("build_release", { ...same, rebuild: true });
+  assert.deepEqual(forced.fbx, { made: 2, reused: 0 });
+  assert.equal(drawn.length, 4);
+  const rebuilt = unzipSync(fs.readFileSync(forced.file));
+  assert.deepEqual(Object.keys(rebuilt), inside);
+  // Blender writes the export date and object IDs. The manifest hashes the resulting files.
+  for (const file of inside)
+    if (!file.endsWith(".fbx") && file !== "manifest.json")
+      assert.deepEqual(rebuilt[file], zip[file], file);
+
   const again = await engine.call("build_release", {
     input: { packId, to: "out", version: release.version },
     owner: "tester",

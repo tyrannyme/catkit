@@ -37,6 +37,18 @@ test("an FBX copy is used again only while nothing it was made from or with chan
   fs.writeFileSync(note, earlier);
   assert.equal(await hasCurrentFbx(file), false, "another Blender");
 
+  save(undefined);
+  assert.equal(await hasCurrentFbx(file), false, "no version");
+  save("5.0.0");
+  const previous = process.env.CATKIT_BLENDER;
+  try {
+    process.env.CATKIT_BLENDER = path.join(folder, "missing");
+    assert.equal(await hasCurrentFbx(file), false, "cannot verify the converter version");
+  } finally {
+    if (previous === undefined) delete process.env.CATKIT_BLENDER;
+    else process.env.CATKIT_BLENDER = previous;
+  }
+
   // One from before CatKit kept records could be from any converter.
   fs.rmSync(note);
   assert.equal(await hasCurrentFbx(file), false);
