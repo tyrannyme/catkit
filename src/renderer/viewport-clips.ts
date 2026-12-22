@@ -489,6 +489,15 @@ function unboundTracks(root: THREE.Object3D, clip: THREE.AnimationClip): string[
     });
 }
 
+// Turning under a non-uniform scale shears the world matrix. Decomposing it can
+// give a non-unit quaternion that reports an angle even against itself.
+function worldRotation(object: THREE.Object3D) {
+  const rotation = object.quaternion.clone();
+  for (let parent = object.parent; parent; parent = parent.parent)
+    rotation.premultiply(parent.quaternion);
+  return rotation.normalize();
+}
+
 /**
  * Where each rigid part and each bone of a skinned mesh is: in the world, or relative to
  * `frame`, such as the Root bone a root-motion clip carries along. A skinned mesh's own
@@ -498,15 +507,15 @@ function partPoses(root: THREE.Object3D, frame?: THREE.Object3D) {
   root.updateMatrixWorld(true);
   const into = frame ? frame.matrixWorld.clone().invert() : new THREE.Matrix4();
   const poses = new Map<THREE.Object3D, { position: THREE.Vector3; rotation: THREE.Quaternion }>();
-  const matrix = new THREE.Matrix4();
+  const inverse = frame && worldRotation(frame).invert();
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Bone)) return;
     if (frame && object instanceof THREE.SkinnedMesh) return;
-    const position = new THREE.Vector3();
-    const rotation = new THREE.Quaternion();
-    matrix
-      .multiplyMatrices(into, object.matrixWorld)
-      .decompose(position, rotation, new THREE.Vector3());
+    const position = new THREE.Vector3()
+      .setFromMatrixPosition(object.matrixWorld)
+      .applyMatrix4(into);
+    const rotation = worldRotation(object);
+    if (inverse) rotation.premultiply(inverse);
     poses.set(object, { position, rotation });
   });
   return poses;
@@ -565,7 +574,7 @@ export function playClipsThrough(
   const ground = new THREE.Box3().setFromObject(root, true).min.y;
   const travelling = rootBone(root);
   const rootAt = () => travelling!.getWorldPosition(new THREE.Vector3());
-  const rootTurned = () => travelling!.getWorldQuaternion(new THREE.Quaternion());
+  const rootTurned = () => worldRotation(travelling!);
   try {
     return root.animations.map((clip, clipIndex) => {
       const loop = clip.userData.loop === true;

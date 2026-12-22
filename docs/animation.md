@@ -82,7 +82,8 @@ front three-quarter camera in a neutral light, with measurements: how far parts 
 turn (a whole turn says 360°), the
 lowest point relative to the ground at rest, how far a standard humanoid's Root
 travels (`rootTravel`), and for loops how far the last pose is from the first, relative
-to Root, so root motion is not a jump. Afterwards the viewport plays each clip once, looping ones twice,
+to Root, so root motion is not a jump. Turns follow the rotations of each part and
+its parents, so stretching a parent along one axis does not change the angle. Afterwards the viewport plays each clip once, looping ones twice,
 for the person watching. Setting an animated model ready runs this playback first.
 A clip that moves nothing, animates missing parts, jumps when it loops or takes a
 part more than 2 cm below the ground keeps the model in progress. When the viewport

@@ -113,6 +113,33 @@ test("a clip plays on the model, holds or loops, and stopping returns to rest", 
   assert.throws(() => player.play("jump"), /no jump clip/);
 });
 
+test("a stretched parent neither opens a loop nor hides a real jump", () => {
+  const root = new THREE.Group();
+  root.scale.set(4, 1, 0.5);
+  const vane = new THREE.Mesh(new THREE.BoxGeometry());
+  vane.name = "Vane";
+  root.add(vane);
+  root.animations = [30, 35].map((end) => {
+    const rotations = [30, 60, end].flatMap((degrees) =>
+      new THREE.Quaternion()
+        .setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(degrees))
+        .toArray(),
+    );
+    const clip = new THREE.AnimationClip(String(end), 1, [
+      new THREE.QuaternionKeyframeTrack("Vane.quaternion", [0, 0.5, 1], rotations),
+    ]);
+    clip.userData.loop = true;
+    return clip;
+  });
+
+  const [closed, open] = playClipsThrough(root, createClipPlayer(root), 2, () => {});
+  assert.deepEqual(closed!.loopGap, { move: 0, turn: 0 });
+  assert.equal(closed!.turn, 60);
+  assert.deepEqual(closed!.defects, []);
+  assert.deepEqual(open!.loopGap, { move: 0, turn: 5 });
+  assert.match(open!.defects.join(), /jumps each loop/);
+});
+
 test("playing clips through measures motion, loops and ground contact", async () => {
   const root = await critter();
   const player = createClipPlayer(root);
