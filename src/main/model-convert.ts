@@ -31,8 +31,16 @@ export function convertModel(
   output: string,
   timeoutMs = 120_000,
 ): Promise<ConvertResult> {
+  return runConverter([input, output], output, timeoutMs);
+}
+
+function runConverter(
+  args: string[],
+  output: string,
+  timeoutMs: number,
+  signal = currentInvocation()?.signal,
+): Promise<ConvertResult> {
   const [blender, ...before] = blenderCommand() as [string, ...string[]];
-  const signal = currentInvocation()?.signal;
   return new Promise((resolve, reject) => {
     const child = spawn(
       blender,
@@ -43,8 +51,7 @@ export function convertModel(
         "--python",
         blenderScript("blender_convert.py"),
         "--",
-        input,
-        output,
+        ...args,
       ],
       {
         windowsHide: true,
@@ -90,7 +97,7 @@ export function convertModel(
       else
         reject(
           new Error(
-            `Blender could not convert ${path.basename(input)}: ${result?.error ?? log.slice(-2000)}`,
+            `Blender could not convert ${args[0] === "--fbx-batch" ? "the FBX files" : path.basename(args[0]!)}: ${result?.error ?? log.slice(-2000)}`,
           ),
         );
     });
@@ -119,17 +126,66 @@ export async function convertModelFile(
       convert,
     ) ?? convert());
     if (/\.glb$/i.test(input) && /\.fbx$/i.test(output)) {
-      const lost = glbClips(fs.readFileSync(input))
-        .map((clip) => clip.name)
-        .filter((name) => !result.clips.includes(name));
-      if (lost.length)
-        throw new Error(
-          `The FBX would lose the ${lost.join(", ")} ${lost.length === 1 ? "clip" : "clips"}. Only clips that move jointed parts through one rig convert to FBX.`,
-        );
+      checkClips(fs.readFileSync(input), result.clips);
     }
     writeWhole(output, fs.readFileSync(temporary), { overwrite });
     return result;
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function checkClips(glb: Uint8Array, clips: string[]) {
+  const lost = glbClips(glb)
+    .map((clip) => clip.name)
+    .filter((name) => !clips.includes(name));
+  if (lost.length)
+    throw new Error(
+      `The FBX would lose the ${lost.join(", ")} ${lost.length === 1 ? "clip" : "clips"}. Only clips that move jointed parts through one rig convert to FBX.`,
+    );
+}
+
+/** One short Blender turn. Each model starts in an empty scene and must pass its own round trip. */
+export async function convertFbxBatch(
+  sources: string[],
+  save: (index: number, glb: Buffer, fbx: Buffer, blender: string) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const folder = temporaryFolder("fbx");
+  try {
+    // Convert exactly the bytes that we checked and will hash, even while waiting for Blender.
+    const files = sources.map((source, index) => {
+      const bytes = fs.readFileSync(source);
+      requireWholeGlb(bytes, path.basename(source));
+      const directory = path.join(folder, String(index));
+      fs.mkdirSync(directory);
+      const input = path.join(directory, path.basename(source));
+      fs.writeFileSync(input, bytes);
+      return [input, input.replace(/\.glb$/i, ".checked.fbx")] as const;
+    });
+    const request = path.join(folder, "inputs.json");
+    const output = path.join(folder, "results.json");
+    fs.writeFileSync(request, JSON.stringify(files));
+    const convert = () =>
+      runConverter(["--fbx-batch", request, output], output, 120_000 * files.length, signal);
+    const { blender } = await (currentInvocation()?.blenderTurn(
+      "Release FBX conversion",
+      convert,
+      signal,
+    ) ?? convert());
+    if (!blender) throw new Error("Blender did not report its version.");
+    const results = JSON.parse(fs.readFileSync(output, "utf8")) as {
+      clips: string[];
+      error?: string;
+    }[];
+    for (const [index, [input, made]] of files.entries()) {
+      const result = results[index]!;
+      if ("error" in result) throw new Error(`${path.basename(input)}: ${result.error}`);
+      const glb = fs.readFileSync(input);
+      checkClips(glb, result.clips);
+      save(index, glb, fs.readFileSync(made), blender);
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 }

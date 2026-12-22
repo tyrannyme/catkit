@@ -538,8 +538,7 @@ def compare_fbx(path, before, clips):
         raise RuntimeError(f"The FBX came out different from the model: {'; '.join(wrong[:6])}{more}.")
 
 
-def main():
-    arguments = sys.argv[sys.argv.index("--") + 1:]
+def convert(arguments):
     source, output = arguments[:2]
     voxel_size = float(arguments[2]) if len(arguments) > 2 else 1 / 16
     source_kind = os.path.splitext(source)[1].lower()
@@ -584,7 +583,6 @@ def main():
             if item.type == "EMPTY" and item.name.startswith("socket_"):
                 item.matrix_basis = item.matrix_basis @ Matrix.Rotation(numpy.pi / 2, 4, "X")
         before = {**described(), "shown": shown}
-        write_names_only()
 
     if output_kind == ".glb":
         exported = bpy.ops.export_scene.gltf(
@@ -609,6 +607,28 @@ def main():
         compare_fbx(output, before, clips)
     return {"missingTextures": missing, "clips": clips, "leftOut": left_out,
             **({"voxels": voxels} if voxels else {})}
+
+
+def main():
+    arguments = sys.argv[sys.argv.index("--") + 1:]
+    if arguments[0] != "--fbx-batch":
+        if arguments[1].lower().endswith(".fbx"):
+            write_names_only()
+        return convert(arguments)
+
+    # Keep the per-model results out of Blender's log, which may be truncated.
+    write_names_only()
+    with open(arguments[1], encoding="utf-8") as stream:
+        pairs = json.load(stream)
+    results = []
+    for pair in pairs:
+        try:
+            results.append({"clips": convert(pair)["clips"]})
+        except Exception as error:
+            results.append({"error": str(error)})
+    with open(arguments[2], "w", encoding="utf-8") as stream:
+        json.dump(results, stream)
+    return {}
 
 
 try:

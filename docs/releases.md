@@ -96,11 +96,14 @@ part to rest if any clip moves it. Other rest tracks can go unless they set the 
 length. CatKit leaves the original layout in place for sparse accessors and extensions
 that may refer to the original buffers, such as compressed meshes.
 
-While it runs, other agents go on working. A release takes a Blender for one conversion at a time
-and the renderer for one picture at a time, and whoever waits has their turn in between. It holds
+While it runs, other agents go on working. The command draws previews while Blender
+converts the models. Up to four FBX copies share one Blender start, each in an empty scene.
+Other jobs get turns between groups and between pictures. It holds
 no lock on the pack: it ships the versions that were selected once the showcase scene was drawn,
 whatever is saved after that. Its progress counts the ZIP's files, those that are ready and those
 still to make, and its result says how many FBX copies were `made` and `reused`.
+`timingsMs` measures the showcase, FBX copies, previews and packing, including time
+waiting for a turn. FBX and preview times overlap.
 
 **Export as WIP**, beside Build, builds despite the problems with single pieces, for
 sharing work in progress. The ZIP is named `…_v1.1-wip.zip`, and its README.txt,

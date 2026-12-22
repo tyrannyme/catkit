@@ -6,8 +6,9 @@ import {
   checkPack,
   findTurnaround,
   getPack,
-  hasFbxCopy,
-  keepFbxCopy,
+  fbxBatchSize,
+  missingFbxCopies,
+  writeFbxBatch,
   packFile,
   reviewRelease,
   saveTurnaround,
@@ -248,7 +249,10 @@ export const releaseOperations = [
         : path.join(run.path(to), storePackFileName(pack.name, version, { wip, only }));
       refuseExisting(zip, overwrite);
       const { scheduler, renderer } = run.services;
-      const draw = (work: () => Promise<Uint8Array>) => scheduler.use("renderer", run.turn, work);
+      const stop = new AbortController();
+      const signal = AbortSignal.any([run.signal, stop.signal]);
+      const draw = (work: () => Promise<Uint8Array>) =>
+        scheduler.use("renderer", { ...run.turn, signal }, work);
       const start = performance.now();
       let showcase: Showcase | undefined;
       // The renderer draws the pack as it is by then, and the release is of the pack it drew.
@@ -277,42 +281,57 @@ export const releaseOperations = [
         }
       }
       const showcaseEnd = performance.now();
-      let fbxMs = 0;
-      let previewMs = 0;
       let { plain } = renderer;
-      const work: Array<{ modelId: string; revisionId: string; glb?: string; name: string }> = [];
-      for (const { modelId, revisionId, files, name } of pieces) {
-        const lookup = performance.now();
-        if (!findTurnaround(packId, modelId, revisionId)) work.push({ modelId, revisionId, name });
-        previewMs += performance.now() - lookup;
-        const check = performance.now();
-        const glb = files.find(({ kind }) => kind === "glb")!.sourcePath;
-        if (!(await hasFbxCopy(packId, glb))) work.push({ modelId, revisionId, name, glb });
-        fbxMs += performance.now() - check;
-      }
+      const previews = pieces.filter(
+        ({ modelId, revisionId }) => !findTurnaround(packId, modelId, revisionId),
+      );
+      const checkedPreviews = performance.now();
+      const copies = await missingFbxCopies(packId, pieces);
       const total = pieces.reduce((sum, { files }) => sum + files.length, 0);
-      for (const [index, { modelId, revisionId, glb, name }] of work.entries()) {
-        run.signal.throwIfAborted();
-        const left = work.length - index;
-        run.progress(
-          total - left,
-          total,
-          `files ready, ${left} to make. Now ${name}'s ${glb ? "FBX" : "preview"}`,
-        );
-        // Blender's turn can't be taken from the worker thread that packs the ZIP.
-        const before = performance.now();
-        if (glb) {
-          await keepFbxCopy(packId, glb);
-          fbxMs += performance.now() - before;
-        } else {
-          const image = await draw(() =>
-            renderer.turnaround(packId, modelId, revisionId, run.signal),
-          );
+      let left = copies.length + previews.length;
+      const progress = (label: string) => {
+        signal.throwIfAborted();
+        run.progress(total - left, total, `files ready, ${left} to make. Now ${label}`);
+      };
+      // Each resource has its own queue. Take only one turn at a time in each.
+      const started = performance.now();
+      const convert = async () => {
+        for (let i = 0; i < copies.length; i += fbxBatchSize) {
+          const group = copies.slice(i, i + fbxBatchSize);
+          const names = group.map(({ name }) => name).join(", ");
+          progress(`FBX for ${names}`);
+          try {
+            await writeFbxBatch(
+              packId,
+              group.map(({ glb }) => glb),
+              signal,
+            );
+          } catch (cause) {
+            throw new Error(
+              `FBX for ${names}: ${cause instanceof Error ? cause.message : String(cause)}`,
+              { cause },
+            );
+          }
+          left -= group.length;
+        }
+        return performance.now() - checkedPreviews;
+      };
+      const render = async () => {
+        for (const { modelId, revisionId, name } of previews) {
+          progress(`${name}'s preview`);
+          const image = await draw(() => renderer.turnaround(packId, modelId, revisionId, signal));
           plain ||= renderer.plain;
           saveTurnaround(packId, modelId, revisionId, Buffer.from(image).toString("base64"));
-          previewMs += performance.now() - before;
+          left--;
         }
-      }
+        return checkedPreviews - showcaseEnd + (performance.now() - started);
+      };
+      const tasks = [convert(), render()] as const;
+      const [fbxMs, previewMs] = await Promise.all(tasks).catch(async (cause: unknown) => {
+        stop.abort(cause);
+        await Promise.allSettled(tasks);
+        throw cause;
+      });
       const packing = performance.now();
       fs.mkdirSync(path.dirname(zip), { recursive: true });
       const built = await inWorker(
@@ -323,7 +342,7 @@ export const releaseOperations = [
           onProgress: (done, total) => run.progress(done, total, "files packed"),
         },
       );
-      const made = work.filter(({ glb }) => glb).length;
+      const made = copies.length;
       return {
         data: {
           file: zip,

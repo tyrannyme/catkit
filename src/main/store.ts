@@ -81,7 +81,7 @@ import { describeLicense } from "../shared/licenses.ts";
 import { checkModelRules } from "../shared/model-rules.ts";
 import { effectiveTriangleBudget, parseTriangleBudget } from "../shared/triangle-budget.ts";
 import { fbxRecord, hasCurrentFbx } from "./fbx-copies.ts";
-import { convertModelFile } from "./model-convert.ts";
+import { convertFbxBatch, convertModelFile } from "./model-convert.ts";
 import { maxModelBytes, requireWholeGlb } from "./glb-check.ts";
 import { discard, holds, placeFile, stageFile, sweepStaged, writeWhole } from "./whole-file.ts";
 import type { TripoProvenance } from "../shared/tripo.ts";
@@ -3572,24 +3572,43 @@ export const hasFbxCopy = (packId: string, glb: string): Promise<boolean> =>
 /** Makes the FBX copy a release holds of a model's version, unless the one beside it is current. */
 export async function keepFbxCopy(packId: string, glb: string): Promise<void> {
   if (await hasFbxCopy(packId, glb)) return;
-  const source = projectFile(packDir(packId), glb);
-  const folder = temporaryFolder("fbx");
-  try {
-    const made = path.join(folder, path.basename(fbxCopyPath(glb)));
-    const { blender } = await convertModelFile(source, made);
-    const fbx = fs.readFileSync(made);
-    saveWithFiles(
-      packId,
-      [
-        [fbxCopyPath(glb), fbx],
-        [fbxRecordPath(glb), fbxRecord(fs.readFileSync(source), fbx, blender)],
-      ],
-      () => {},
-      withPackLock,
-    );
-  } finally {
-    fs.rmSync(folder, { recursive: true, force: true });
+  await writeFbxBatch(packId, [glb]);
+}
+
+/** Amortize startup, but hand Blender back between groups even for a very large pack. */
+export const fbxBatchSize = 4;
+
+export async function writeFbxBatch(
+  packId: string,
+  glbs: string[],
+  signal?: AbortSignal,
+): Promise<void> {
+  const sources = glbs.map((glb) => projectFile(packDir(packId), glb));
+  await convertFbxBatch(
+    sources,
+    (index, bytes, fbx, blender) => {
+      const glb = glbs[index]!;
+      saveWithFiles(
+        packId,
+        [
+          [fbxCopyPath(glb), fbx],
+          [fbxRecordPath(glb), fbxRecord(bytes, fbx, blender)],
+        ],
+        () => {},
+        withPackLock,
+      );
+    },
+    signal,
+  );
+}
+
+export async function missingFbxCopies(packId: string, pieces: StorePiece[]) {
+  const missing: Array<{ name: string; glb: string }> = [];
+  for (const { name, files } of pieces) {
+    const glb = files.find((file) => file.kind === "glb")!.sourcePath;
+    if (!(await hasFbxCopy(packId, glb))) missing.push({ name, glb });
   }
+  return missing;
 }
 
 /** Makes the FBX copies these pieces need; throws every failure at once. */
@@ -3599,17 +3618,28 @@ export async function makeFbxCopies(
   onProgress: (progress: ReleaseProgress) => Promise<void>,
 ): Promise<void> {
   const errors: string[] = [];
-  const missing: Array<{ name: string; glb: string }> = [];
-  for (const { name, files } of pieces) {
-    const glb = files.find((file) => file.kind === "glb")!.sourcePath;
-    if (!(await hasFbxCopy(packId, glb))) missing.push({ name, glb });
-  }
-  for (const [index, { name, glb }] of missing.entries()) {
-    await onProgress({ label: `Converting ${name} to FBX`, done: index, total: missing.length });
+  const missing = await missingFbxCopies(packId, pieces);
+  for (let index = 0; index < missing.length; index += fbxBatchSize) {
+    const group = missing.slice(index, index + fbxBatchSize);
+    const names = group.map(({ name }) => name).join(", ");
+    await onProgress({ label: `Converting ${names} to FBX`, done: index, total: missing.length });
     try {
-      await keepFbxCopy(packId, glb);
+      await writeFbxBatch(
+        packId,
+        group.map(({ glb }) => glb),
+      );
     } catch (cause) {
-      errors.push(`${name} has no FBX: ${cause instanceof Error ? cause.message : String(cause)}`);
+      // Isolate a bad model or a Blender crash so the dialog can list all failures.
+      for (const { name, glb } of group) {
+        try {
+          if (group.length === 1) throw cause;
+          await keepFbxCopy(packId, glb);
+        } catch (error) {
+          errors.push(
+            `${name} has no FBX: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
     }
   }
   if (errors.length) throw new Error(errors.join("\n"));

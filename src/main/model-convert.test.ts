@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { inspectGlbComplexity } from "../shared/glb-complexity.ts";
 import { parseGlb } from "../shared/glb.ts";
-import { convertModel, convertModelFile } from "./model-convert.ts";
+import { convertFbxBatch, convertModel, convertModelFile } from "./model-convert.ts";
 import {
   addModel,
   addRevision,
@@ -308,6 +308,23 @@ test("an FBX that would lose a clip is not written", { skip }, async () => {
   fs.writeFileSync(glb, slidingLantern());
   await assert.rejects(convertModelFile(glb, fbx), /would lose the slide clip/);
   assert.equal(fs.existsSync(fbx), false);
+});
+
+test("one Blender converts several GLBs and checks the clips of each", { skip }, async () => {
+  const sliding = path.join(directory, "sliding.glb");
+  fs.writeFileSync(sliding, slidingLantern());
+  const sources = [fileURLToPath(critter), fileURLToPath(worm), sliding];
+  const saved: number[] = [];
+  await assert.rejects(
+    convertFbxBatch(sources, (index, glb, fbx, version) => {
+      assert.deepEqual(glb, fs.readFileSync(sources[index]!));
+      assert.equal(fbx.subarray(0, 18).toString(), "Kaydara FBX Binary");
+      assert.ok(version);
+      saved.push(index);
+    }),
+    /would lose the slide clip/,
+  );
+  assert.deepEqual(saved, [0, 1]);
 });
 
 test("a file that appears while Blender converts a model stays", { skip }, async () => {
