@@ -109,6 +109,12 @@ still to make, and its result says how many FBX copies were `made` and `reused`.
 `timingsMs` measures the showcase, FBX copies, previews and packing, including time
 waiting for a turn. FBX and preview times overlap.
 
+A newer job waits for the renderer. It cannot cancel a preview. A busy studio window
+can time out while waiting to draw the showcase. The headless browser stops if a
+drawing command does not answer within about two minutes. The release error names
+the picture and reports the renderer's reason. Stopping a chat turn can send
+`cancel_job`, just like `catkit job cancel`. Stopping the engine interrupts the job.
+
 **Export as WIP**, beside Build, builds despite the problems with single pieces, for
 sharing work in progress. The ZIP is named `…_v1.1-wip.zip`, and its README.txt,
 opening with "WORK IN PROGRESS", lists the problems it was built despite;

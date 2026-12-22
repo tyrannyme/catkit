@@ -287,7 +287,12 @@ export function createJobs(options: {
             controller.signal.aborted
               ? finish({
                   state: stopping ? "interrupted" : "cancelled",
-                  error: errorInfo(controller.signal.reason),
+                  // Keep context added around the cancellation, never an unrelated failure.
+                  error: errorInfo(
+                    cause instanceof Error && cause.cause === controller.signal.reason
+                      ? cause
+                      : controller.signal.reason,
+                  ),
                 })
               : finish({ state: "failed", error: errorInfo(cause) }),
         );
@@ -318,7 +323,9 @@ export function createJobs(options: {
     async cancel(id: string): Promise<JobRecord> {
       const record = find(id);
       const job = running.get(record.id);
-      job?.controller.abort(new CatkitError("cancelled", "The job was cancelled."));
+      job?.controller.abort(
+        new CatkitError("cancelled", "A client cancelled the job with cancel_job."),
+      );
       // Work that can't be interrupted, such as a provider's reply, ends by itself.
       return this.wait(record.id, 10_000);
     },

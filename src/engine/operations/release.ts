@@ -146,6 +146,17 @@ function sceneContents({ scenes, models }: Pack, sceneId: string): string {
   ]);
 }
 
+/** Keep the renderer's reason and error code alongside the picture it was making. */
+async function picture<T>(label: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (cause) {
+    throw new Error(`${label}: ${cause instanceof Error ? cause.message : String(cause)}`, {
+      cause,
+    });
+  }
+}
+
 export const releaseOperations = [
   operation({
     name: "prepare_release",
@@ -260,12 +271,11 @@ export const releaseOperations = [
       // From there on others can change the pack: the versions it ships stay as they are.
       for (let tries = 1; scene && !showcase; tries += 1) {
         const { sceneId } = scene;
-        const glb = await draw(() => renderer.showcase(packId, sceneId, run.signal));
-        const { base64 } = await callPlayground(
-          packId,
-          sceneId,
-          { type: "capture", ...showcasePicture },
-          run.signal,
+        const glb = await picture(`Showcase scene ${scene.name}`, () =>
+          draw(() => renderer.showcase(packId, sceneId, signal)),
+        );
+        const { base64 } = await picture(`Showcase preview for ${scene.name}`, () =>
+          callPlayground(packId, sceneId, { type: "capture", ...showcasePicture }, signal),
         );
         const drawn = getPack(packId);
         if (sceneContents(drawn, sceneId) === sceneContents(pack, sceneId))
@@ -320,7 +330,9 @@ export const releaseOperations = [
       const render = async () => {
         for (const { modelId, revisionId, name } of previews) {
           progress(`${name}'s preview`);
-          const image = await draw(() => renderer.turnaround(packId, modelId, revisionId, signal));
+          const image = await picture(`Preview for ${name}`, () =>
+            draw(() => renderer.turnaround(packId, modelId, revisionId, signal)),
+          );
           plain ||= renderer.plain;
           saveTurnaround(packId, modelId, revisionId, Buffer.from(image).toString("base64"));
           left--;
