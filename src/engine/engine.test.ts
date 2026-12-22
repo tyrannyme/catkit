@@ -811,6 +811,22 @@ test("a review of many models sends six pictures, and the call that shows each o
   assert.deepEqual([closeUps.data.shown.length, closeUps.data.without.length], [1, 11]);
 });
 
+test("review pages identify models that share a name across folders", async (t) => {
+  const names = Array.from({ length: 7 }, (_, index) => `Pot ${index}`);
+  const { ok, packId, ids } = await market(t, names);
+  await ok("build_models", { packId, models: names.map((model) => ({ model, code: "a()" })) });
+  const models = names.map((name) => ids[name]!);
+  updateModel(packId, models[6]!, { name: names[0]!, folder: "Garden" });
+  const { reviewId } = await ok("review", { packId, models });
+  const first = await ok("review_view", { reviewId });
+  assert.equal(first.shown.length, 6);
+  assert.deepEqual(first.notShown, [models[6]]);
+  assert.ok(first.next.includes(models[6]));
+  const last = await ok("review_view", { reviewId, models: first.notShown });
+  assert.deepEqual(last.shown, [models[6]]);
+  assert.equal(last.next, undefined);
+});
+
 test("finished review pictures survive a restart without reopening the review", async (t) => {
   const { engine, ok, open, packId } = await market(t);
   const models = ["Barrel", "Crate"];

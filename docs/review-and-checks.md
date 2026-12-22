@@ -190,6 +190,10 @@ expressions and close-ups and the references, each at full size, up to six pictu
 `shown` says what each picture is. `notShown` has the rest by view, each with the `review_view`
 call that shows it for every model that has one, six pictures at a time, so
 twelve models can't flood a context and no picture goes missing unsaid.
+For example, `catkit review view REVIEW_ID --view contacts --models Barrel Crate`
+shows both close-ups. Leave out `--models` to get all the close-ups in the review.
+When more remain, `next` gives the call for the next page. Models that share a
+name appear by ID in those calls.
 
 The reviewer is a short agent loop (up to six model calls) that loads the context
 it needs. It starts with the candidate's renders, its brief and latest request,

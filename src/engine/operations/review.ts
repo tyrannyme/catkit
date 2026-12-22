@@ -39,6 +39,15 @@ function fitting(files: string[], most: number, taken = 0): number {
 /** What to send first of several models: what their sheets show least of. */
 const closer = ["playback", "portrait", "expressions", "contacts"] as const;
 
+/** A name repeated in different folders is ambiguous on every page of the review. */
+function reviewName(briefs: { id: string; name: string }[], id: string) {
+  const { name } = briefs.find((item) => item.id === id)!;
+  const key = name.normalize().toLocaleLowerCase();
+  return briefs.some((item) => item.id !== id && item.name.normalize().toLocaleLowerCase() === key)
+    ? id
+    : name;
+}
+
 /** The call that shows one view of models in a review. */
 const viewCall = (reviewId: string, models: string[], view: string) =>
   `review_view { reviewId: "${reviewId}", ${
@@ -68,11 +77,6 @@ function answering({ id, candidates, briefs }: PendingReview): string {
 async function handOver(pending: PendingReview, run: Run): Promise<Output> {
   const { id, packId, candidates, images, briefs, mode } = pending;
   const file = (relative: string) => packFile(packId, relative);
-  /** The name to call a model by, or its ID where two here share the name. */
-  const nameOf = (modelId: string) => {
-    const { name } = briefs.find((item) => item.id === modelId)!;
-    return briefs.filter((item) => item.name === name).length > 1 ? modelId : name;
-  };
   const several = candidates.length > 1;
   const wanted = several
     ? [
@@ -112,7 +116,7 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
     ...views.flatMap((view) => {
       const names = candidates
         .filter(({ modelId }) => left.some((image) => shows(image, modelId, view)))
-        .map(({ modelId }) => nameOf(modelId));
+        .map(({ modelId }) => reviewName(briefs, modelId));
       return names.length ? [{ view, models: names, call: viewCall(id, names, view) }] : [];
     }),
     ...left.flatMap(({ modelId, path, label }) => {
@@ -169,7 +173,7 @@ async function handOver(pending: PendingReview, run: Run): Promise<Output> {
       ...(several && {
         larger: `The sheets are smaller here. ${viewCall(
           id,
-          candidates.map(({ modelId }) => nameOf(modelId)),
+          candidates.map(({ modelId }) => reviewName(briefs, modelId)),
           "review",
         )} shows them in full.`,
       }),
@@ -388,13 +392,13 @@ export const reviewOperations = [
       const available = images.filter(
         (image) => image.modelId && fs.existsSync(packFile(packId, image.path)),
       );
-      const found = wanted.flatMap(({ id, name }) => {
+      const found = wanted.flatMap(({ id }) => {
         const image = available.find((item) => shows(item, id, view));
-        return image ? [{ name, path: image.path }] : [];
+        return image ? [{ id, name: reviewName(briefs, id), path: image.path }] : [];
       });
       const without = wanted
-        .map(({ name }) => name)
-        .filter((name) => !found.some((image) => image.name === name));
+        .filter(({ id }) => !found.some((image) => image.id === id))
+        .map(({ id }) => reviewName(briefs, id));
       if (!found.length) {
         const has = views.filter((item) =>
           available.some((image) => wanted.some(({ id }) => shows(image, id, item))),
