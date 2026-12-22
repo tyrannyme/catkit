@@ -184,6 +184,7 @@ export const packOperations = [
       name: z.string().trim().min(1).max(120).optional(),
       ...packFields,
       keepPartNames: z.boolean().optional(),
+      releaseFbx: z.boolean().optional(),
       showcaseSceneId: z.string().uuid().optional().describe("The scene releases show."),
       world: z
         .object({
@@ -220,6 +221,7 @@ export const packOperations = [
           style: styleNotes.slice(0, 300),
           ...(pack.noTextures && { noTextures: true }),
           license: pack.license ? describeLicense(pack.license) : null,
+          ...(pack.releaseFbx === false && { releaseFbx: false }),
           ...(pack.keepPartNames && { keepPartNames: true }),
           releaseNotes: pack.releaseNotes?.trim().slice(0, 300) ?? null,
           triangleBudget: triangleBudget ?? null,

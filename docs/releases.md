@@ -67,6 +67,14 @@ requirements as any other version. The ZIP includes its GLB, FBX and preview. If
 version has no Blender source, its manifest entry says `"hasBlend": false` and README.txt
 marks the piece “no Blend file”. A Blend file from an older version stays out of the ZIP.
 
+Leave **Include FBX** checked for both GLB and FBX. Clear it to skip FBX conversion
+and omit the folder, even if the copies already exist. The choice stays with the pack.
+From the command line use `catkit pack edit PACK --no-release-fbx`, or call
+`update_pack` with `releaseFbx: false`. For one ZIP, `catkit pack release PACK --no-fbx`
+or `build_release` with `fbx: false` overrides the pack. Use `--fbx` or `fbx: true`
+to include copies again for one build. Without FBX, the manifest says `"hasFbx": false`
+and README.txt lists only the formats included.
+
 An FBX copy is made once for each version. Beside it, `….checked.json` has the hashes of the GLB, of
 the converter's scripts and of the copy, and Blender's version. While all four are the same, a
 release uses the copy again. Otherwise it converts the model anew, and so it does with a copy that
@@ -74,7 +82,7 @@ has no such file. The GLBs, with their collision, are made anew for every ZIP, w
 milliseconds each. If CatKit cannot verify the Blender version, it tries to convert again.
 
 Use `catkit pack release PACK --rebuild` or `build_release` with `rebuild: true` to
-make fresh FBX copies and previews for the selected versions. This also works for
+make fresh previews and any requested FBX copies for the selected versions. This also works for
 drafts. Use `--overwrite` separately to replace an existing ZIP.
 
 In the GLBs, the texture coordinates a material uses come first: `TEXCOORD_0`, then `TEXCOORD_1` when
@@ -102,8 +110,8 @@ that may refer to the original buffers, such as compressed meshes.
 
 While it runs, other agents go on working. The command draws previews while Blender
 converts the models. Up to four FBX copies share one Blender start, each in an empty scene.
-Other jobs get turns between groups and between pictures. It holds
-no lock on the pack: it ships the versions that were selected once the showcase scene was drawn,
+Other jobs get turns between groups and between pictures. The release holds
+no lock on the pack. It ships the versions selected once the showcase scene was drawn,
 whatever is saved after that. Its progress counts the ZIP's files, those that are ready and those
 still to make, and its result says how many FBX copies were `made` and `reused`.
 `timingsMs` measures the showcase, FBX copies, previews and packing, including time
@@ -140,9 +148,8 @@ the distance and the travel in the GLB's Y-up metres. Characters on the standard
 humanoid have `"skeleton": "humanoid"`. `README.txt` names the clips beside each piece
 (with "root motion 0.76 m forward") and explains that GLB and FBX carry no loop flag,
 so buyers set looping clips to loop on import; with humanoids or root motion it also
-lists the shared bones and says how to take Root's travel as root motion or drop it. Apart from the version, nothing in the ZIP depends on when it was built:
-files are in byte order and dated by the newest piece version, so two builds of the
-same version from the same pieces reuse the same files apart from the scene picture.
+lists the shared bones and says how to take Root's travel as root motion or drop it. ZIP entries are in byte order and dated by the newest piece version.
+The showcase GLB and picture are generated anew for every full build.
 A fresh conversion can change Blender's FBX metadata and a fresh render can change pixels.
 The manifest records the size and hash of each file as written.
 
@@ -198,8 +205,7 @@ If `crate_part` is taken, CatKit tries `crate_part2`, then `crate_part3` and so 
 Bones and the saved revision keep their names. Look up released mesh nodes by the
 final names in the piece's `parts` list.
 
-To keep part names
-instead, use `catkit pack edit PACK --keep-part-names` or `update_pack` with
+To keep part names instead, use `catkit pack edit PACK --keep-part-names` or `update_pack` with
 `keepPartNames: true`. The root becomes `crate_root` (or `crate_root2` if taken).
 The manifest lists each piece’s `rootName` alongside its `parts` in this mode.
 Use `--no-keep-part-names` to restore the default.

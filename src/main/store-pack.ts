@@ -344,6 +344,7 @@ effect = "${name}"
         format: "catkit-store-pack",
         version: 1,
         pack: pack.name,
+        ...(pack.releaseFbx === false && { hasFbx: false }),
         release: buildVersion(version, { wip: Boolean(wip), only: leftOut }),
         ...(wip ? { wip: true, problems: wip } : {}),
         ...(leftOut && {

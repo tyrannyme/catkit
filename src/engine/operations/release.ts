@@ -231,14 +231,21 @@ export const releaseOperations = [
       version: z.string().optional().describe("Such as 1.2; the next one if left out."),
       wip: z.boolean().default(false),
       rebuild: z.boolean().default(false),
+      fbx: z.boolean().optional(),
       models: z.array(z.string().uuid()).min(1).max(500).optional().describe("For a draft."),
       folder: z.string().max(240).optional().describe("For a draft: the models in this folder."),
       overwrite: z.boolean().default(false).describe("Replace the ZIP if it exists."),
     }),
     targets: () => [],
-    async run({ packId, to, wip, rebuild, overwrite, models, folder, ...given }, run) {
+    async run({ packId, to, wip, rebuild, fbx, overwrite, models, folder, ...given }, run) {
       const only = chosenModels(packId, wip, models, folder);
-      let pack = getPack(packId);
+      // The worker and the studio plan from the same pack fields. A one-off override
+      // belongs only to this snapshot and never changes the saved setting.
+      const snapshot = () => {
+        const pack = getPack(packId);
+        return fbx === undefined ? pack : { ...pack, releaseFbx: fbx };
+      };
+      let pack = snapshot();
       const version = given.version ?? nextReleaseVersion(pack.releaseHistory);
       if (!validReleaseVersion(version))
         throw new CatkitError(
@@ -277,7 +284,7 @@ export const releaseOperations = [
         const { base64 } = await picture(`Showcase preview for ${scene.name}`, () =>
           callPlayground(packId, sceneId, { type: "capture", ...showcasePicture }, signal),
         );
-        const drawn = getPack(packId);
+        const drawn = snapshot();
         if (sceneContents(drawn, sceneId) === sceneContents(pack, sceneId))
           showcase = { glb, picture: Buffer.from(base64, "base64") };
         else if (tries === 3)
@@ -371,7 +378,10 @@ export const releaseOperations = [
             previews: Math.round(previewMs),
             packing: Math.round(performance.now() - packing),
           },
-          fbx: { made, reused: pieces.length - made },
+          fbx:
+            pack.releaseFbx === false
+              ? { made: 0, reused: 0, omitted: pieces.length }
+              : { made, reused: pieces.length - made },
           ...(plain && { pictures: plainPictures }),
         },
       };

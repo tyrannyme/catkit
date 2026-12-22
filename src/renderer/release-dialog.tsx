@@ -71,7 +71,7 @@ const STATUS = { planned: "Planned", "in-progress": "In progress", ready: "Ready
 const BUILD_STEPS = [
   "Rendering turnaround previews",
   "Assembling the showcase scene",
-  "Converting FBX copies and writing the ZIP",
+  "Writing the ZIP",
 ] as const;
 
 /** The build's own message is a list. */
@@ -168,6 +168,8 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
 
   // Suggested from History here, so it follows a build at once.
   const target = version ?? nextReleaseVersion(history);
+  const includeFbx = pack.releaseFbx !== false;
+  const formats = includeFbx ? "GLB and FBX" : "GLB";
 
   async function buildRelease(): Promise<void> {
     setBuildErrors([]);
@@ -192,7 +194,13 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
       const scene = showcaseScene(pack)!;
       setBuild({ phase: "building", step: 1, detail: scene.name, done: 0, total: 0 });
       const showcase = await exportShowcaseScene(pack, scene);
-      setBuild({ phase: "building", step: 2, detail: "Checking FBX copies", done: 0, total: 0 });
+      setBuild({
+        phase: "building",
+        step: 2,
+        detail: includeFbx ? "Checking FBX copies" : "Preparing the ZIP",
+        done: 0,
+        total: 0,
+      });
       const built = await window.catkit.buildStorePack(pack.id, showcase, target, wip);
       if (!built) {
         setBuild({ phase: "idle" });
@@ -329,7 +337,7 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
       <>
         <h3>New release</h3>
         <p className="release-intro">
-          The store ZIP includes every Ready deliverable as GLB and FBX, plus any Blend and VOX
+          The store ZIP includes every Ready deliverable as {formats}, plus any Blend and VOX
           sources the selected versions have. It also includes previews, palettes, a showcase scene
           with its picture and LICENSE.txt.
         </p>
@@ -414,7 +422,7 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
             ? "Use a version such as 1.0 or 1.2.1"
             : wip
               ? `WIP: ${ignored ? `${plural(ignored, "problem")} ignored` : "no problems"}; pieces without a GLB are left out`
-              : `${plural(check.pieces.length, "piece")} as GLB and FBX`;
+              : `${plural(check.pieces.length, "piece")} as ${formats}`;
     footer = (
       <>
         <span
@@ -422,6 +430,21 @@ export function ReleaseDialog({ pack, onChanged, onOpenModel, onOpenCheck, onClo
         >
           {status}
         </span>
+        <label
+          className="release-wip"
+          title="Include FBX copies in this pack’s releases. Requires Blender."
+        >
+          <input
+            type="checkbox"
+            checked={includeFbx}
+            disabled={saving}
+            onChange={(event) => {
+              const releaseFbx = event.target.checked;
+              void change(() => window.catkit.updatePack(pack.id, { releaseFbx }));
+            }}
+          />
+          Include FBX
+        </label>
         <label
           className="release-wip"
           title="Build anyway, ignoring problems with pieces. Named -wip and not added to History."
@@ -1097,9 +1120,7 @@ function BuildingPage({
                 <Mark kind="todo" />
               )}
               <span>
-                {index === 2
-                  ? `Converting FBX copies and writing ${storePackFileName(packName, version, { wip })}`
-                  : label}
+                {index === 2 ? `Writing ${storePackFileName(packName, version, { wip })}` : label}
               </span>
               {state === "current" && build.total > 0 && (
                 <small>

@@ -365,11 +365,15 @@ export function planStorePack(
     const base = `${folder ? `${folder}/` : ""}${releaseSlug(model.name)}`;
     const files: StoreFile[] = [
       { kind: "glb", path: `GLB/${base}.glb`, sourcePath: revision.path },
-      {
-        kind: "fbx",
-        path: `FBX/${base}.fbx`,
-        sourcePath: fbxCopyPath(revision.path),
-      },
+      ...(pack.releaseFbx === false
+        ? []
+        : [
+            {
+              kind: "fbx" as const,
+              path: `FBX/${base}.fbx`,
+              sourcePath: fbxCopyPath(revision.path),
+            },
+          ]),
       ...(revision.blendPath
         ? [{ kind: "blend" as const, path: `Blend/${base}.blend`, sourcePath: revision.blendPath }]
         : []),
@@ -571,6 +575,7 @@ export function storePackReadme(
           .filter(Boolean)
           .join(", ")}; LICENSE.txt covers the pieces.\n`
       : "";
+  const fbx = pack.releaseFbx !== false;
   const hasBlend = (piece: StorePiece) => piece.files.some((file) => file.kind === "blend");
   const blends = pieces.some(hasBlend)
     ? "  Blend/     editable Blender scenes for the versions built in Blender\n"
@@ -607,15 +612,15 @@ first, or the two push each other.
 
 Other engines ignore the extensions and see empty nodes: one named Collision, and one on
 each moving part. In manifest.json, each piece's "collision" names those nodes and the part
-each one follows. The FBX and Blend files have no collision.
+each one follows.${fbx ? " The FBX and Blend files have no collision." : ""}
 `
     : "";
   const animated = pieces.some((piece) => piece.clips?.length)
     ? `
 Animated pieces move whole parts or bend a mesh on a skeleton. The GLB has one
-animation per clip and the FBX one take per clip, with the same names.
+animation per clip${fbx ? " and the FBX one take per clip, with the same names" : ""}.
 When included, the Blend file keeps each clip as an NLA track on the CatKit rig.
-GLB and FBX have no loop flag, so set the looping clips to loop on import (in Godot,
+${fbx ? "GLB and FBX have" : "GLB has"} no loop flag, so set the looping clips to loop on import (in Godot,
 the clip's Loop Mode in the import settings). manifest.json and each GLB
 animation's extras record which clips loop.
 
@@ -624,9 +629,9 @@ part at rest, so a part that one clip moved stays there in the next. Switch off 
 Immutable Tracks in the import settings, or blend clips in an AnimationTree.
 
 In the GLB a part that moves is one node with the part's name, and turns about the
-point it was modelled to: code can turn that node too, while no clip does. A part named
-like its file is called <name>_part there, so that the model itself keeps the name. In the FBX,
-and on a piece with a skeleton, the part hangs from a bone called <part>_joint: turn the bone.
+point it was modelled to: code can turn that node too, while no clip does.
+${pack.keepPartNames ? "Parts keep their names. Find the model root under rootName in manifest.json." : "A part named like its file is called <name>_part there, so that the model itself keeps the name."}
+${fbx ? "In the FBX, and on" : "On"} a piece with a skeleton, the part hangs from a bone called <part>_joint: turn the bone.
 `
     : "";
   const humanoids = pieces.some((piece) => piece.skeleton)
@@ -651,9 +656,13 @@ skeleton's Root bone), or drop Root's track to play the clip in place.
   const expressive = pieces.some((piece) => piece.expressions?.length)
     ? `
 Expressive pieces have named morph targets (blend shapes in Godot and Unity, morph
-targets in Unreal), such as blink, in both the GLB and the FBX. Set a weight from 0 to
-1 to pose one and mix them freely. FBX clips key every expression. To layer a face
-over a body clip, use the GLB or remove the expression tracks from the FBX clip.
+targets in Unreal), such as blink, in ${fbx ? "both the GLB and the FBX" : "the GLB"}. Set a weight from 0 to
+1 to pose one and mix them freely.${
+        fbx
+          ? ` FBX clips key every expression. To layer a face
+over a body clip, use the GLB or remove the expression tracks from the FBX clip.`
+          : ""
+      }
 `
     : "";
   const voxels = pieces.some((piece) => piece.files.some((file) => file.kind === "vox"))
@@ -663,8 +672,7 @@ over a body clip, use the GLB or remove the expression tracks from the FBX clip.
     ? `
 Pieces marked vertex colours keep colour on the mesh itself, which shows only in a
 material that reads it. Godot 4.7.2 turns that on for some materials of a GLB and
-leaves the rest white: in each material, set Vertex Color > Use as Albedo, and for the
-FBX also Is sRGB. Elsewhere, use a shader that multiplies the base colour by the vertex
+leaves the rest white: in each material, set Vertex Color > Use as Albedo${fbx ? ", and for the FBX also Is sRGB" : ""}. Elsewhere, use a shader that multiplies the base colour by the vertex
 colour; an engine's default material often doesn't.
 `
     : "";
@@ -686,11 +694,10 @@ described below may be missing.${wip.length ? `\nBuilt despite:\n\n${wip.map((pr
   const known = knownLicense(pack.license ?? "");
   return `${pack.name}
 ${partial}${unfinished}${notes ? `\n${notes}\n` : ""}
-${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}
+${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}${fbx ? "" : "\nThis release contains no FBX copies."}
 
   GLB/       glTF binary${embedded && ` with ${embedded}`}
-  FBX/       converted from the GLB by Blender: Y-up, metres${embedded && `, ${embedded}`}
-${blends}${voxels}  Previews/  front, side, back and top views of each piece
+${fbx ? `  FBX/       converted from the GLB by Blender: Y-up, metres${embedded && `, ${embedded}`}\n` : ""}${blends}${voxels}  Previews/  front, side, back and top views of each piece
 ${atlases}${leftOut ? "" : `  Scenes/    a showcase scene built from the pieces, as one GLB${lit ? ",\n             with a picture of it and the HDRI it is lit by" : "\n             with a picture of it"}\n`}
 ${
   !leftOut && pack.effectSets?.some((s) => s.effects.length)

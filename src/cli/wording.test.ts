@@ -135,6 +135,15 @@ test("pack release --rebuild requests fresh FBX copies and previews", () => {
   const release = operations.find(({ name }) => name === "build_release")!;
   const { input } = parseArguments(["Market", "--rebuild"], release);
   assert.deepEqual(input, { packId: "Market", rebuild: true });
+  assert.deepEqual(parseArguments(["Market", "--no-fbx"], release).input, {
+    packId: "Market",
+    fbx: false,
+  });
+  const edit = operations.find(({ name }) => name === "update_pack")!;
+  assert.deepEqual(parseArguments(["Market", "--no-release-fbx"], edit).input, {
+    packId: "Market",
+    releaseFbx: false,
+  });
 });
 
 test("a call's JSON survives the shell's quotes", () => {

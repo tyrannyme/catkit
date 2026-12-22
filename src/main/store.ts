@@ -435,6 +435,8 @@ export function updatePack(packId: string, patch: PackPatch): Pack {
     }
     if (patch.world === null) delete pack.world;
     else if (patch.world !== undefined) pack.world = worldSchema.parse(patch.world);
+    if (patch.releaseFbx === true) delete pack.releaseFbx;
+    if (patch.releaseFbx === false) pack.releaseFbx = false;
     if (patch.keepPartNames === true) pack.keepPartNames = true;
     if (patch.keepPartNames === false) delete pack.keepPartNames;
     if (patch.releaseNotes !== undefined) {
@@ -3200,6 +3202,7 @@ export async function reviewRelease(packId: string, reportFile?: () => string) {
   }
   const summary = {
     license: pack.license ? describeLicense(pack.license) : null,
+    ...(pack.releaseFbx === false && { releaseFbx: false }),
     releaseNotes: pack.releaseNotes?.trim().slice(0, 300) ?? null,
     showcaseScene: scene
       ? {
@@ -3609,6 +3612,7 @@ export async function writeFbxBatch(
 export async function missingFbxCopies(packId: string, pieces: StorePiece[], rebuild = false) {
   const missing: Array<{ name: string; glb: string }> = [];
   for (const { name, files } of pieces) {
+    if (!files.some((file) => file.kind === "fbx")) continue;
     const glb = files.find((file) => file.kind === "glb")!.sourcePath;
     if (rebuild || !(await hasFbxCopy(packId, glb))) missing.push({ name, glb });
   }
