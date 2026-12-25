@@ -6,6 +6,7 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  SUPPORTED_PROTOCOL_VERSIONS,
   type CallToolRequest,
   type CallToolResult,
   type Tool,
@@ -94,6 +95,21 @@ export function listedTools(operations: OperationInfo[], all = false): Tool[] {
   return [...offered.filter(({ listed }) => listed).map(brief), findTool, callTool];
 }
 
+/** What the relay written in Blood says and lists, so that none of it is written twice. */
+export function relayFacts(operations: OperationInfo[]) {
+  const { version } = install();
+  return {
+    version,
+    protocols: SUPPORTED_PROTOCOL_VERSIONS,
+    server: { capabilities: { tools: {} }, serverInfo: { name: "catkit", version }, instructions },
+    tools: listedTools(operations),
+    allTools: listedTools(operations, true),
+    kinds: Object.fromEntries(
+      operations.filter(({ person }) => !person).map(({ name, kind }) => [name, kind]),
+    ),
+  };
+}
+
 /** The pictures that fit in a reply, in order, and which of them, counted from 1, stay files. */
 function imageParts({ images = [] }: Result) {
   let size = 0;
@@ -154,18 +170,14 @@ export interface RelayOptions {
   owner?: string | undefined;
 }
 
-/** An MCP server that passes each call on to the engine. */
-export function createRelay({ operations, client, place, allTools, owner }: RelayOptions): Server {
+/** Answers tool calls. Without a `server`, nobody can be asked about paid work. */
+function toolCalls({ operations, client, place, owner }: RelayOptions, server?: Server) {
   const local: LocalOperation[] = [guideOperation, doctorOperation];
   const known = [...local, ...operations].filter(({ person }) => !person);
   const approve = operations.find(({ name }) => name === "approve")!;
-  const server = new Server(
-    { name: "catkit", version: install().version },
-    { capabilities: { tools: {} }, instructions },
-  );
   let caller = owner;
   const ownerName = () =>
-    (caller ??= `${server.getClientVersion()?.name ?? "mcp"}-${randomBytes(2).toString("hex")}`);
+    (caller ??= `${server?.getClientVersion()?.name ?? "mcp"}-${randomBytes(2).toString("hex")}`);
 
   const call = async (
     name: string,
@@ -193,7 +205,7 @@ export function createRelay({ operations, client, place, allTools, owner }: Rela
     const { approvalId, usd, request: wanted, why } = (!reply.ok && reply.error.details) || {};
     if (reply.ok || reply.error.code !== "needs_approval" || !approvalId) return answer(reply);
     // The person answers in their client where it can ask them; no tool setting skips this.
-    if (!server.getClientCapabilities()?.elicitation) return answer(reply);
+    if (!server?.getClientCapabilities()?.elicitation) return answer(reply);
     const cost = usd === null ? "at the provider's price" : `for about $${Number(usd).toFixed(2)}`;
     const { action } = await server.elicitInput(
       {
@@ -211,10 +223,7 @@ export function createRelay({ operations, client, place, allTools, owner }: Rela
     return answer(await client.call(operation, { ...request, askedAt: Date.now() }));
   };
 
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: listedTools(operations, allTools),
-  }));
-  const handle = async (
+  return async (
     params: CallToolRequest["params"],
     signal: AbortSignal,
   ): Promise<CallToolResult> => {
@@ -241,6 +250,28 @@ export function createRelay({ operations, client, place, allTools, owner }: Rela
       return failure(errorInfo(error));
     }
   };
+}
+
+/** Answers one call that needs no engine: the guide, the doctor, a search, or a tool there isn't. */
+export const answerHere = (
+  options: Omit<RelayOptions, "client">,
+  params: CallToolRequest["params"],
+): Promise<CallToolResult> => {
+  const call = () => Promise.reject(new Error("This call needs the engine."));
+  const client = { call, close: () => Promise.resolve() };
+  return toolCalls({ ...options, client })(params, new AbortController().signal);
+};
+
+/** An MCP server that passes each call on to the engine. */
+export function createRelay(options: RelayOptions): Server {
+  const server = new Server(
+    { name: "catkit", version: install().version },
+    { capabilities: { tools: {} }, instructions },
+  );
+  const handle = toolCalls(options, server);
+  server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: listedTools(options.operations, options.allTools),
+  }));
   server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
     const result = await handle(params, signal);
     // A package manager removes the version that this process still runs.

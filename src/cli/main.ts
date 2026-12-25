@@ -28,6 +28,7 @@ import {
   type Check,
   type LocalOperation,
 } from "./local.ts";
+import { becomeRelay, relaySetup, smallRelay } from "./small-relay.ts";
 import { shellWording, type Wording } from "./wording.ts";
 import { exitCode, notPassed, readable, resultValue, stillRunning } from "./output.ts";
 
@@ -277,6 +278,22 @@ async function stop({ library }: Place, force: boolean, flags: Flags): Promise<n
   return 0;
 }
 
+const agentName = (flags: Flags) =>
+  (typeof flags.as === "string" && flags.as) || process.env.CATKIT_AGENT || undefined;
+
+/** For the relay written in Blood: prints the answer to one call that needs no engine. */
+async function answerCall(params: string, words: string[]): Promise<number> {
+  const { flags } = parseArguments(
+    words,
+    ownCommands.find(({ cli }) => cli.path === "mcp")!,
+  );
+  const { answerHere } = await import("./relay.ts");
+  const operations = await loadOperations();
+  const answer = await answerHere({ operations, place: placeFrom(flags) }, JSON.parse(params));
+  process.stdout.write(`${JSON.stringify(answer)}\n`);
+  return 0;
+}
+
 /** Runs a command that isn't an operation. Its flags have been read and nobody asked for help. */
 async function runOwn(command: string, { flags, input }: Parsed): Promise<number> {
   if (command === "version") {
@@ -308,6 +325,12 @@ async function runOwn(command: string, { flags, input }: Parsed): Promise<number
     process.env.CATKIT_APP_ROOT ??= install().root;
     return (await loadEngine()).serveBlender(port);
   }
+  const small = command === "mcp" && !flags.standalone && smallRelay();
+  if (small) {
+    const place = placeFrom(flags);
+    const options = { allTools: input.allTools === true, owner: agentName(flags) };
+    return becomeRelay(small, relaySetup(small, place, options), place);
+  }
   if (command === "stop") return stop(placeFrom(flags), input.force === true, flags);
   if (command === "setup") {
     if (typeof input.client !== "string")
@@ -328,13 +351,12 @@ async function runOwn(command: string, { flags, input }: Parsed): Promise<number
     const place = placeFrom(flags);
     const client = flags.standalone ? await standaloneEngine(place) : engineAt(place);
     const { serveRelay } = await import("./relay.ts");
-    const owner = (typeof flags.as === "string" && flags.as) || process.env.CATKIT_AGENT;
     await serveRelay({
       operations,
       client,
       place,
       allTools: input.allTools === true,
-      owner: owner || undefined,
+      owner: agentName(flags),
     });
     await client.close();
     return 0;
@@ -379,6 +401,7 @@ async function main(words: string[]): Promise<number> {
       `Flags go after the command, and ${JSON.stringify(first)} comes before it.`,
       "Write `catkit pack list --text`, for example. `catkit --help` lists the commands and flags.",
     );
+  if (first === "mcp" && second === "--answer") return answerCall(words[2]!, words.slice(3));
   const own = ownCommands.find(({ cli: { path } }) =>
     path === "tool"
       ? first === "tool" && (!second || asksHelp(second))

@@ -1,0 +1,182 @@
+/// What the client gets for an engine's reply: the same text and pictures as `answer` in src/cli/relay.ts gives.
+namespace relay
+
+/// A tool's result as the client gets it, before it is JSON.
+pub struct Answer {
+    /// The first part's text, as the inside of a JSON string.
+    text: std.bytes.Bytes
+    pictures: Vec<Picture> = []
+    failed: bool = false
+}
+
+pub struct Picture { mime: str, bytes: Vec<u8> }
+
+/// A field that goes into a JSON object: its name, and its value as JSON.
+pub struct Extra { name: str, value: str }
+
+/// Pictures past this many bytes in all stay files, as the client's context takes a reply whole.
+const PICTURE_BYTES: u64 = 6291456
+
+pub fn quoted(text: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(text.len() + 2)
+    std.json.push_str_bytes(mut out, text)
+    std.text.from_utf8_lossy(out)
+}
+
+/// The object with `extra` in it. A field it has already keeps its place, as with JavaScript's `{ ...object, ...extra }`.
+pub fn with_fields(object: [u8], extra: Vec<Extra>) -> std.bytes.Bytes fails { std.json.Bad } {
+    let out = std.bytes.Bytes.with_capacity(object.len() + 64)
+    if extra.len() == 0 { out.push_bytes(object); return out }
+    out.push_byte('{')
+    let placed: Set<str> = Set.new()
+    let fields = std.json.Cursor.new(object)
+    while fields.next_field()? is .Some(field) {
+        let name = std.text.from_utf8_lossy(field.key_raw)
+        let value: [u8] = field.value.raw()?
+        let same = extra.find_index({ e => e.name == name })
+        if same is .Some(at) {
+            put(mut out, name, extra[at].value)
+            let _ = placed.insert(name)
+        } else { put(mut out, name, value) }
+    }
+    for e in extra { if !placed.contains(e.name) { put(mut out, e.name, e.value) } }
+    out.push_byte('}')
+    out
+}
+
+/// `name` is as in the JSON, so its escapes are kept.
+fn put(mut out: std.bytes.Bytes, name: str, value: [u8]) {
+    if out.len() > 1 { out.push_byte(',') }
+    out.push_byte('"')
+    out.push_str(name)
+    out.push_str("\":")
+    out.push_bytes(value)
+}
+
+/// `json` as the text of a part, so inside a string.
+fn as_text(json: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(json.len() + json.len() / 8 + 2)
+    std.json.push_str_bytes(mut out, json)
+    out
+}
+
+pub fn failure(error: str, extra: Vec<Extra> = []) -> Answer {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"error\":")
+    out.push_str(error)
+    for e in extra { put(mut out, e.name, e.value) }
+    out.push_byte('}')
+    Answer { text: as_text(out), failed: true }
+}
+
+/// A CatKit error as JSON.
+pub fn error_json(code: str, message: str, next: str = "") -> str {
+    let more = if next == "" { "" } else { ",\"next\":${quoted(next)}" }
+    "{\"code\":${quoted(code)},\"message\":${quoted(message)}$more}"
+}
+
+/// A field's value as JSON, when it is there and says something.
+fn field(c: std.json.Cursor, name: str) -> Option<str> fails { std.json.Bad } {
+    let .Some(value) = c.opt_field(name)? else { return .None }
+    let raw = std.text.from_utf8_lossy(value.raw()?)
+    if raw == "null" || raw == "false" || raw == "0" || raw == "\"\"" { .None } else { .Some(raw) }
+}
+
+fn copy_field(c: std.json.Cursor, name: str, mut into: Vec<Extra>) fails { std.json.Bad } {
+    if field(c, name)? is .Some(value) { into.push(Extra { name: name.clone(), value: value.clone() }) }
+}
+
+/// The client's answer to the engine's reply, with its pictures read from their files.
+pub fn answer(body: [u8]) -> Answer needs { std.sys.Fs } fails { std.json.Bad, std.sys.IoError } {
+    let reply = std.json.Cursor.new(body)
+    let repeat: Vec<Extra> = []
+    copy_field(reply, "repeat", mut repeat)?
+    if !reply.bool_or("ok", false)? {
+        let extra: Vec<Extra> = []
+        copy_field(reply, "jobId", mut extra)?
+        extra.append_move(move repeat)
+        return failure(std.text.from_utf8_lossy(reply.field("error")?.raw()?), extra)
+    }
+    if reply.opt_field("running")? is .Some(running) {
+        let status: Vec<Extra> = []
+        for name in ["jobId", "state", "ahead"] { copy_field(running, name, mut status)? }
+        status.push(Extra { name: "elapsed", value: std.text.from_utf8_lossy(running.field("elapsed")?.raw()?) })
+        copy_field(running, "progress", mut status)?
+        let next = "get_job { jobId: \"${running.field("jobId")?.as_str()?}\" }"
+        status.push(Extra { name: "next", value: quoted(next) })
+        status.append_move(move repeat)
+        return Answer { text: as_text(with_fields("{}", status)?) }
+    }
+    let result = reply.field("result")?
+    let extra: Vec<Extra> = []
+    let pictures: Vec<Picture> = []
+    let warning = result.str_or("warning", "")?
+    if result.opt_field("images")? is .Some(list) {
+        let size: u64 = 0
+        let count: u64 = 0
+        let left: Vec<str> = []
+        let paths = "["
+        let images = list
+        while images.next_elem()? is .Some(image) {
+            count += 1
+            let path = image.field("path")?
+            if count > 1 { paths.push(",") }
+            paths.push(std.text.from_utf8_lossy(path.raw()?))
+            let bytes = std.sys.Fs.read(path.as_str()?)?
+            if size + bytes.len() > PICTURE_BYTES { left.push("$count") } else {
+                size += bytes.len()
+                pictures.push(Picture { mime: image.field("mimeType")?.as_str()?, bytes })
+            }
+        }
+        paths.push("]")
+        if count > 0 { extra.push(Extra { name: "images", value: paths }) }
+        if left.len() > 0 {
+            let say = "Only ${pictures.len()} of the $count files in images are in this reply, which can't hold more. Open the others: number ${std.text.join(left, ", ")}."
+            warning = if warning == "" { say } else { "$warning $say" }
+        }
+    }
+    if warning != "" { extra.push(Extra { name: "warning", value: quoted(warning) }) }
+    extra.append_move(move repeat)
+    let data: [u8] = if result.opt_field("data")? is .Some(d) { d.raw()? } else { "null" }
+    let text = if data.len() > 0 && data[0] == '{' { as_text(with_fields(data, extra)?) }
+        else if extra.len() > 0 {
+            let all: Vec<Extra> = [Extra { name: "result", value: std.text.from_utf8_lossy(data) }]
+            all.append_move(move extra)
+            as_text(with_fields("{}", all)?)
+        }
+        // A text is itself, without its quotes: it is a string in JSON already.
+        else if data.len() > 0 && data[0] == '"' { std.bytes.Bytes.from_vec(data.to_vec()) }
+        else { as_text(data) }
+    Answer { text, pictures }
+}
+
+/// The whole response, with `note` as a part after the others.
+pub fn result_json(id: str, a: Answer, note: str = "") -> std.bytes.Bytes {
+    let size = a.text.len() + 256
+    for p in a.pictures { size += p.bytes.len() * 4 / 3 + 128 }
+    let out = std.bytes.Bytes.with_capacity(size)
+    out.push_str("{\"result\":{")
+    if a.failed { out.push_str("\"isError\":true,") }
+    out.push_str("\"content\":[{\"type\":\"text\",\"text\":")
+    out.push_bytes(a.text)
+    out.push_byte('}')
+    for p in a.pictures {
+        out.push_str(",{\"type\":\"image\",\"data\":\"")
+        let start = out.len()
+        let end = start + std.enc.base64_encoded_len(p.bytes.len(), .Standard)
+        out.resize(end, 0)
+        let _ = std.enc.base64_encode_into(p.bytes, .Standard, mut out.slice_mut(start, end))
+        out.push_str("\",\"mimeType\":")
+        out.push_str(quoted(p.mime))
+        out.push_byte('}')
+    }
+    if note != "" {
+        out.push_str(",{\"type\":\"text\",\"text\":")
+        out.push_str(quoted(note))
+        out.push_byte('}')
+    }
+    out.push_str("]},\"jsonrpc\":\"2.0\",\"id\":")
+    out.push_str(id)
+    out.push_byte('}')
+    out
+}

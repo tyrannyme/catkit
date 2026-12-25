@@ -4,13 +4,72 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ElicitRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { testEngine } from "../../tests/fake-worker.ts";
-import { loadOperations } from "./install.ts";
-import { createRelay, listedTools } from "./relay.ts";
+import type { Place } from "../engine/client.ts";
+import type { Engine } from "../engine/engine.ts";
+import { serveEngine } from "../engine/http.ts";
+import { publishDiscovery } from "../engine/library.ts";
+import { protocol } from "../engine/protocol.ts";
+import { install, loadOperations } from "./install.ts";
+import { createRelay, listedTools, relayFacts } from "./relay.ts";
+import { relaySetup } from "./small-relay.ts";
 
 const operations = await loadOperations();
+/** The relay written in Blood, to run these tests against it instead of the one here. */
+const program = process.env.CATKIT_TEST_RELAY;
+
+const served = new WeakSet<object>();
+/** Gives an engine in this process an address, as the engine's own process does. */
+async function serve(t: TestContext, engine: Engine, library: string) {
+  if (served.has(engine)) return;
+  served.add(engine);
+  const { version, built } = install();
+  const blender = { state: "idle" as const, workers: 0 };
+  const health = () => ({ protocol, version, built, pid: process.pid, library, jobs: 0, blender });
+  const server = await serveEngine(engine, { token: "test", health, stop: () => undefined });
+  t.after(() => void server.close());
+  const startedAt = new Date().toISOString();
+  const { port } = server;
+  publishDiscovery(library, {
+    port,
+    pid: process.pid,
+    token: "test",
+    protocol,
+    version,
+    built,
+    startedAt,
+  });
+}
+
+/** Connects a client to a relay that calls this engine. */
+async function relayTo(
+  t: TestContext,
+  client: Client,
+  engine: Pick<Engine, "call">,
+  place: Place,
+  owner?: string,
+) {
+  if (program) {
+    await serve(t, engine as Engine, place.library);
+    const facts = path.join(place.library, "mcp.json");
+    fs.writeFileSync(facts, JSON.stringify(relayFacts(operations)));
+    const env = { ...process.env, CATKIT_USER_DATA: place.userData } as Record<string, string>;
+    const args = [relaySetup({ program, facts }, place, { owner })];
+    await client.connect(new StdioClientTransport({ command: path.resolve(program), args, env }));
+    return void t.after(() => client.close());
+  }
+  const server = createRelay({
+    operations,
+    owner,
+    place,
+    client: { call: ({ name }, request) => engine.call(name, request), close: async () => {} },
+  });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+}
 
 /**
  * A client of a relay on a new library, or on another client's. With `answer` it can ask its
@@ -26,12 +85,6 @@ async function connect(
 ) {
   const made = options.to ?? testEngine(t);
   const { engine, userData, library } = made;
-  const server = createRelay({
-    operations,
-    owner: options.owner,
-    place: { library, userData },
-    client: { call: ({ name }, request) => engine.call(name, request), close: async () => {} },
-  });
   const client = new Client(
     { name: "tester", version: "1.0.0" },
     { capabilities: options.answer ? { elicitation: { form: {} } } : {} },
@@ -42,8 +95,7 @@ async function connect(
       asked.push(params.message);
       return { action: options.answer!, content: {} };
     });
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  await relayTo(t, client, engine, { library, userData }, options.owner);
   const use = async (name: string, input: object = {}) =>
     (await client.callTool({ name, arguments: { ...input } })) as CallToolResult;
   return { made, engine, client, use, asked };
@@ -183,17 +235,9 @@ test("pictures too big for one reply stay files, and the reply says which", asyn
     fs.writeFileSync(file, Buffer.alloc(size * 1024 * 1024));
     return { path: file, mimeType: "image/png" };
   });
-  const server = createRelay({
-    operations,
-    place: { library: folder, userData: folder },
-    client: {
-      call: async () => ({ ok: true, result: { data: { done: true }, images } }),
-      close: async () => {},
-    },
-  });
   const client = new Client({ name: "tester", version: "1.0.0" });
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  const call = async () => ({ ok: true as const, result: { data: { done: true }, images } });
+  await relayTo(t, client, { call }, { library: folder, userData: folder });
   const result = (await client.callTool({ name: "create_pack", arguments: {} })) as CallToolResult;
   assert.equal(result.content.length, 3);
   assert.match(dataOf(result).warning, /Only 2 of the 3 files.*number 2\./);

@@ -65,7 +65,10 @@ for (const file of [
   fs.cpSync(path.join(root, "node_modules", file), path.join(outDir, "licenses", file));
 
 const { describeOperations } = await import("../src/engine/index.ts");
-fs.writeFileSync(path.join(outDir, "operations.json"), JSON.stringify(describeOperations()));
+const operations = describeOperations();
+fs.writeFileSync(path.join(outDir, "operations.json"), JSON.stringify(operations));
+const { relayFacts } = await import("../src/cli/relay.ts");
+fs.writeFileSync(path.join(outDir, "mcp.json"), JSON.stringify(relayFacts(operations)));
 const size = (file: string): number =>
   fs.statSync(file).isDirectory()
     ? fs.readdirSync(file).reduce((sum, name) => sum + size(path.join(file, name)), 0)

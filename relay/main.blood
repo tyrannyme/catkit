@@ -1,0 +1,397 @@
+/// `catkit mcp` for one MCP client: it passes the client's calls on to the library's engine.
+///
+/// Every agent runs one for as long as it lives, so it holds as little as it can. What it says and lists comes from
+/// `mcp.json`, which the build writes from src/cli/relay.ts, and what needs no engine is answered by a `catkit` that
+/// runs for that one call and ends.
+namespace relay
+
+/// How the `catkit` command starts this program: its one argument, as JSON.
+@derive(std.Json)
+pub struct Setup {
+    /// The `mcp.json` of this install.
+    facts: str
+    /// Runs `catkit`: a program and its first arguments.
+    catkit: Vec<str>
+    /// The flags that say which library, and which Blender.
+    place: Vec<str>
+    library: str
+    cwd: str
+    all_tools: bool
+    /// Names every call, instead of the client's own name with a random ending.
+    owner: Option<str>
+}
+
+/// What `mcp.json` says, as JSON to pass on unread.
+pub struct Facts {
+    version: str
+    /// The versions of MCP this speaks, newest first.
+    protocols: Vec<str>
+    server: str
+    tools: str
+    /// The kind of each tool that the engine runs, by its name.
+    kinds: Map<str, str>
+}
+
+@derive(Copy) pub struct Port { number: u16 }
+/// The library's engine, as its `engine.json` says.
+pub struct Engine { port: Port, token: str, version: str }
+
+/// The engine as last found. A failed search counts for every call that was waiting for it.
+pub struct Found { engine: Option<Engine> = .None, failed_at: u64 = 0, error: str = "" }
+
+/// What the client said and still waits for.
+pub struct Client {
+    owner: str = "mcp"
+    can_ask: bool = false
+    /// The IDs of calls not answered yet, as JSON. A cancelled one isn't here, so it gets no answer.
+    open: Set<str>
+    asked: u64 = 0
+    /// Answers to what was asked of the person: true is a yes.
+    said: Map<u64, bool>
+}
+
+/// One `tools/call`: its ID and parameters as JSON, and when it came.
+struct Call { id: str, params: str, asked_at: i64 }
+
+/// A tool's failure, as the JSON of CatKit's error.
+pub struct Failed { error: str }
+
+struct Relay {
+    setup: Setup
+    facts: Facts
+    found: std.sync.Mutex<Found>
+    client: std.sync.Mutex<Client>
+    output: std.sync.Mutex<u64>
+    /// How many calls are being answered.
+    busy: std.sync.Atomic<u64>
+}
+
+bundle Host = { std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks }
+
+// ---- the engine ----
+
+/// Finds the library's engine through `catkit start`, which starts one, or replaces an older one that has no work.
+/// So the rules for that are only in the command.
+fn find_engine(r: Relay) -> Engine needs { Host } fails { Failed } {
+    let started = run_catkit(r, ["start", "--json"])?
+    let c = std.json.Cursor.new(started)
+    if (c.opt_field("error") ?? .None) is .Some(error) { fail Failed { error: std.text.from_utf8_lossy(error.raw() ?? b"{}") } }
+    try {
+        let file = std.sys.Fs.read_text(std.path.join(r.setup.library, "engine.json"))?
+        let e = std.json.Cursor.new(file)
+        Engine { port: Port { number: e.field("port")?.as_u64()?.to_u16() }, token: e.field("token")?.as_str()?, version: e.field("version")?.as_str()? }
+    } catch { _ => fail Failed { error: error_json("engine_unreachable", "CatKit's engine started and ended again.", "Try again, or run `catkit doctor`.") } }
+}
+
+/// What a `catkit` command prints. One that fails still says why there, as JSON.
+fn run_catkit(r: Relay, words: Vec<str>) -> str needs { std.sys.Process } fails { Failed } {
+    let command = std.sys.command(r.setup.catkit[0])
+    for word in r.setup.catkit[1..] { command.args.push(word.clone()) }
+    for word in words { command.args.push(word.clone()) }
+    for word in r.setup.place { command.args.push(word.clone()) }
+    let ran = try { std.sys.Process.run_status(command)? } catch {
+        std.sys.IoError { kind, .. } => fail Failed { error: error_json("failed", "CatKit's command didn't start: ${std.sys.IoKind.message(kind)}.") }
+    }
+    if ran.stdout.starts_with("{") { return ran.stdout }
+    fail Failed { error: error_json("failed", "CatKit's command gave no answer: ${ran.stderr.trim()}") }
+}
+
+/// The engine as last found, or found again. Calls that need one at the same time share one search.
+fn engine(r: Relay) -> Engine needs { Host } fails { Failed } {
+    let asked_at = std.sys.Clock.now()
+    r.found.with { mut found =>
+        if found.engine is .Some(e) { return e.clone() }
+        if found.failed_at > asked_at { fail Failed { error: found.error.clone() } }
+        try {
+            let e = find_engine(r)?
+            found.engine = .Some(e.clone())
+            e
+        } catch { Failed { error } => {
+            found.failed_at = std.sys.Clock.now()
+            found.error = error.clone()
+            fail Failed { error }
+        } }
+    }
+}
+
+/// One request to the engine: its answer's body, or nothing when the connection broke or the engine was ending.
+/// HTTP 1.0, so that the body comes in one piece and ends with the connection.
+fn ask(e: Engine, name: str, body: std.bytes.Bytes) -> Option<Vec<u8>> needs { std.sys.Net } {
+    let answer = std.bytes.Bytes.new()
+    try {
+        let socket: std.os.Fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(e.port.number), .None)?
+        defer std.sys.Net.close_quiet(move socket)
+        std.sys.Net.send(socket, "POST /api/$name HTTP/1.0\r\nhost: 127.0.0.1:${e.port.number}\r\nauthorization: Bearer ${e.token}\r\ncontent-type: application/json\r\ncontent-length: ${body.len()}\r\n\r\n")?
+        std.sys.Net.send(socket, body)?
+        while std.sys.Net.recv(socket, mut answer)? > 0 {}
+    } catch { std.sys.IoError { .. } => return .None }
+    let all = answer.view_of()
+    let head = std.bytes.find(all, 0, all.len(), "\r\n\r\n")
+    if head == all.len() || !std.bytes.starts_with(all, "HTTP/1.1 200 ") { return .None }
+    let json: [u8] = all[head + 4..]
+    // One that was cut off isn't whole JSON.
+    let whole = try { std.json.Cursor.new(json).raw()?.len() == json.len() } catch { std.json.Bad { .. } => false }
+    if whole { .Some(json.to_vec()) } else { .None }
+}
+
+/// Calls the engine. A call whose connection broke is asked again with the same request ID: the engine, or the one
+/// after it, answers with what became of the first, so nothing is ever done twice.
+fn call_engine(r: Relay, name: str, input: str, asked_at: i64) -> Vec<u8> needs { Host } fails { Failed } {
+    let given: str = if (r.facts.kinds.get_view(name) ?? "") == "read" { input.clone() } else {
+        // A `requestId` of the caller's comes after this one, so it counts.
+        let rest = input.trim()[1..].trim().clone()
+        "{\"requestId\":\"${random_hex(16)}\"${if rest == "}" { "" } else { "," }}$rest"
+    }
+    let owner = r.client.with { mut c => c.owner.clone() }
+    for attempt in 1..=4 {
+        let e = engine(r)?
+        let body = std.bytes.Bytes.with_capacity(given.len() + 256)
+        body.push_str("{\"input\":")
+        body.push_str(given)
+        body.push_str(",\"owner\":${quoted(owner)},\"cwd\":${quoted(r.setup.cwd)},\"askedAt\":$asked_at")
+        body.push_str(if attempt > 1 { ",\"resent\":true}" } else { "}" })
+        if ask(e, name, body) is .Some(reply) { return other_version(r, e, move reply) }
+        // Another call may have found the next one already.
+        r.found.with { mut found => if found.engine is .Some(f) && f.token == e.token { found.engine = .None } }
+    }
+    fail Failed { error: error_json("engine_unreachable", "CatKit's engine stopped answering during this call.",
+        "See what was saved with workspace_status and list_jobs before you repeat it.") }
+}
+
+/// An engine of another version may take other input, so a refusal says so.
+fn other_version(r: Relay, e: Engine, move reply: Vec<u8>) -> Vec<u8> {
+    if e.version == r.facts.version { return reply }
+    try {
+        let c = std.json.Cursor.new(reply)
+        if c.bool_or("ok", true)? || c.field("error")?.str_or("code", "")? != "bad_input" { return reply }
+        let next = "This is CatKit ${r.facts.version} and the library's engine is ${e.version}, which may take other input. Restart the older one: the program that asks, or the engine with `catkit stop`."
+        let error = with_fields(c.field("error")?.raw()?, [Extra { name: "next", value: quoted(next) }])?
+        with_fields(reply, [Extra { name: "error", value: std.text.from_utf8_lossy(error) }])?.into_vec()
+    } catch { std.json.Bad { .. } => reply }
+}
+
+fn random_hex(bytes: u64) -> str needs { std.sys.Random } {
+    let out = std.bytes.Bytes.new()
+    for b in std.sys.Random.bytes(bytes) ?? [] { out.push_hex(b.to_u64(), 2, .Lower) }
+    out.to_str() ?? ""
+}
+
+// ---- the client ----
+
+fn send(r: Relay, message: [u8]) needs { std.sys.Stdio, std.sys.Process } {
+    r.output.with { mut sent =>
+        try {
+            std.sys.Stdio.write_out_no_sigpipe(message)?
+            std.sys.Stdio.write_out_no_sigpipe("\n")?
+        } catch { std.sys.IoError { .. } => std.sys.Process.exit(0) } // the client hung up
+        sent += 1
+    }
+}
+
+fn reply(r: Relay, id: str, result: str) needs { std.sys.Stdio, std.sys.Process } {
+    send(r, "{\"result\":$result,\"jsonrpc\":\"2.0\",\"id\":$id}")
+}
+
+/// Asks the person in the client's own dialog. A minute without an answer is an error, as with other MCP servers.
+fn person_says(r: Relay, id: str, message: str) -> bool needs { Host } fails { Failed } {
+    let n = r.client.with { mut c => { c.asked += 1; c.asked } }
+    send(r, "{\"method\":\"elicitation/create\",\"params\":{\"mode\":\"form\",\"message\":${quoted(message)},\"requestedSchema\":{\"type\":\"object\",\"properties\":{}}},\"jsonrpc\":\"2.0\",\"id\":$n}")
+    let end = std.sys.Clock.now() + 60000000000
+    while std.sys.Clock.now() < end {
+        let said = r.client.with { mut c => c.said.remove(n) }
+        if said is .Some(yes) { return yes }
+        let waiting = r.client.with { mut c => c.open.contains(id) }
+        if !waiting { break }
+        std.sys.Clock.sleep(std.time.millis(50))
+    }
+    send(r, "{\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":$n,\"reason\":\"No answer\"},\"jsonrpc\":\"2.0\"}")
+    fail Failed { error: error_json("failed", "Nobody answered the question about this paid work within a minute.", "Ask the person, then call it again.") }
+}
+
+/// What the engine says to a call. The person answers for paid work in their client, where it can ask them.
+fn call(r: Relay, id: str, name: str, input: str, asked_at: i64) -> Vec<u8> needs { Host } fails { Failed, std.json.Bad } {
+    let first = call_engine(r, name, input, asked_at)?
+    let c = std.json.Cursor.new(first)
+    if c.bool_or("ok", false)? { return first }
+    let error = c.field("error")?
+    let can_ask = r.client.with { mut c => c.can_ask }
+    if !can_ask || error.str_or("code", "")? != "needs_approval" { return first }
+    let .Some(details) = error.opt_field("details")? else { return first }
+    let .Some(approval) = details.opt_field("approvalId")? else { return first }
+    let cost = if details.opt_f64("usd")? is .Some(usd) { "for about $$${std.text.fmt_f64_fixed(usd, 2)}" } else { "at the provider's price" }
+    let why = details.str_or("why", "")?
+    let yes = person_says(r, id, "CatKit's $name is paid work. Run it $cost?${if why == "" { "" } else { " $why" }}\n\n${details.str_or("request", "")?}")?
+    let decided = call_engine(r, "approve", "{\"id\":${std.text.from_utf8_lossy(approval.raw()?)},\"decline\":${!yes}}", asked_at)?
+    if !std.json.Cursor.new(decided).bool_or("ok", false)? { return decided }
+    call_engine(r, name, input, now_ms())?
+}
+
+fn now_ms() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1000000 }
+
+/// The tool and its input, when the engine runs it. `call_tool` names another, and some clients give its input as text.
+fn for_engine(r: Relay, params: std.json.Cursor) -> Option<(str, str)> fails { std.json.Bad } {
+    let name = params.field("name")?.as_str()?
+    let input = "{}"
+    if params.opt_field("arguments")? is .Some(given) { input = std.text.from_utf8_lossy(given.raw()?) }
+    if name == "call_tool" {
+        let c = std.json.Cursor.new(input)
+        name = c.field("name")?.as_str()?
+        let inner = if c.opt_field("input")? is .Some(i) { std.text.from_utf8_lossy(i.raw()?) } else { "{}" }
+        if inner.starts_with("\"") { inner = std.json.Cursor.new(inner).as_str()?.trim().clone() }
+        input = inner
+    }
+    let whole = std.json.Cursor.new(input).raw()?.len() == input.len()
+    if whole && input.starts_with("{") && r.facts.kinds.contains(name) { .Some((name, input)) } else { .None }
+}
+
+/// Answers one `tools/call`, in a task of its own.
+fn call_tool(r: Relay, asked: Call) needs { Host } {
+    let Call { id, params, asked_at } = asked
+    let wanted = try { for_engine(r, std.json.Cursor.new(params))? } catch { std.json.Bad { .. } => .None }
+    let message = if wanted is .Some(w) {
+        let a = try { answer(call(r, id, w.0, w.1, asked_at)?)? } catch {
+            Failed { error } => failure(error)
+            std.json.Bad { .. } => failure(error_json("failed", "CatKit's engine gave an answer that can't be read."))
+            std.sys.IoError { path, kind } => failure(error_json("failed", "$path can't be read: ${std.sys.IoKind.message(kind)}."))
+        }
+        result_json(id, a, if a.failed { moved(r) } else { "" })
+    } else {
+        // The guide, the doctor, find_tools, and names nothing has.
+        try {
+            let said = run_catkit(r, ["mcp", "--answer", params.clone()])?
+            std.bytes.Bytes.from_vec(std.bytes.of_str("{\"result\":${said.trim()},\"jsonrpc\":\"2.0\",\"id\":$id}"))
+        } catch { Failed { error } => result_json(id, failure(error), moved(r)) }
+    }
+    let wanted_still = r.client.with { mut c => c.open.remove(id) }
+    if wanted_still { send(r, message) }
+}
+
+/// A package manager removes the version that this process still runs.
+fn moved(r: Relay) -> str needs { std.sys.Fs } {
+    if std.sys.Fs.exists(r.setup.facts) ?? true { "" }
+    else { "CatKit was updated or moved since this client started it. Restart the client to use the one that is there now." }
+}
+
+fn initialize(r: Relay, params: std.json.Cursor) -> str needs { std.sys.Random } fails { std.json.Bad } {
+    let name = if params.opt_field("clientInfo")? is .Some(info) { info.str_or("name", "mcp")? } else { "mcp" }
+    let asks = if params.opt_field("capabilities")? is .Some(can) { can.opt_field("elicitation")? is .Some(_) } else { false }
+    let owner = r.setup.owner ?? "$name-${random_hex(2)}"
+    r.client.with { mut c => { c.owner = owner.clone(); c.can_ask = asks } }
+    let wanted = params.str_or("protocolVersion", "")?
+    let version = if r.facts.protocols.contains(wanted) { wanted } else { r.facts.protocols[0].clone() }
+    std.text.from_utf8_lossy(with_fields(r.facts.server, [Extra { name: "protocolVersion", value: quoted(version) }])?)
+}
+
+/// Acts on one message. A call goes on in a task, so that others are answered meanwhile.
+fn receive(r: Relay, line: [u8]) -> Option<(str, str)> needs { Host } fails { std.json.Bad } {
+    let message = std.json.Cursor.new(line)
+    let method = message.str_or("method", "")?
+    let params: std.json.Cursor = message.opt_field("params")? ?? std.json.Cursor.new("{}")
+    let id = if message.opt_field("id")? is .Some(i) { std.text.from_utf8_lossy(i.raw()?) } else { "" }
+    if method == "" {
+        // The person's answer. Any other than a yes is a no.
+        let .Some(n) = message.opt_u64("id")? else { return .None }
+        let action = if message.opt_field("result")? is .Some(result) { result.str_or("action", "")? } else { "" }
+        r.client.with { mut c => { let _ = c.said.insert(n, action == "accept") } }
+    } else if method == "notifications/cancelled" {
+        if params.opt_field("requestId")? is .Some(cancelled) {
+            let which = std.text.from_utf8_lossy(cancelled.raw()?)
+            r.client.with { mut c => { let _ = c.open.remove(which) } }
+        }
+    } else if id == "" {
+        // Another notification, and none of them needs anything done.
+    } else if method == "tools/call" {
+        let named = if params.opt_field("name")? is .Some(name) { name.kind()? is .Str } else { false }
+        if !named {
+            send(r, "{\"jsonrpc\":\"2.0\",\"id\":$id,\"error\":{\"code\":-32602,\"message\":\"tools/call needs the name of a tool.\"}}")
+            return .None
+        }
+        r.client.with { mut c => { let _ = c.open.insert(id.clone()) } }
+        return .Some((id, std.text.from_utf8_lossy(params.raw()?)))
+    } else if method == "initialize" { reply(r, id, initialize(r, params)?) }
+    else if method == "tools/list" { reply(r, id, "{\"tools\":${r.facts.tools}}") }
+    else if method == "ping" { reply(r, id, "{}") }
+    else { send(r, "{\"jsonrpc\":\"2.0\",\"id\":$id,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}") }
+    .None
+}
+
+fn join_all(move tasks: Vec<std.tasks.Task<(), std.tasks.NoError>>) needs { std.tasks.Tasks } {
+    Vec.drain_with(move tasks) { move t => t.join_ok() }
+}
+
+/// Serves the client until it hangs up.
+fn serve(r: Relay) needs { Host } {
+    let input = std.bytes.Bytes.new()
+    let seen: u64 = 0
+    let calls: std.sync.Channel<Call> = std.sync.Channel.unbounded<Call>()
+    defer std.sync.Channel.release(move calls)
+    scope {
+        let tasks: Vec<std.tasks.Task<(), std.tasks.NoError>> = Vec.new_linear()
+        while (std.sys.Stdio.read_in_max(mut input, 65536) ?? 0) > 0 {
+            while seen < input.len() {
+                let end = std.bytes.find_byte(input, seen, input.len(), '\n')
+                if end == input.len() { seen = end; break }
+                // A line that isn't JSON is nobody's message.
+                let wanted = try { receive(r, input.view_range(0, end))? } catch { std.json.Bad { .. } => .None }
+                input.consume(end + 1)
+                seen = 0
+                if wanted is .Some(w) {
+                    let _ = calls.send(Call { id: w.0.clone(), params: w.1.clone(), asked_at: now_ms() })
+                    // Tasks that are done keep a little memory until they are joined.
+                    if r.busy.load(.Acquire) == 0 { join_all(move tasks); tasks = Vec.new_linear() }
+                    let _ = r.busy.fetch_add(1, .AcqRel)
+                    tasks.push_linear(fork {
+                        try { call_tool(r, calls.recv()?) } catch { std.sync.ChannelClosed { .. } => () }
+                        let _ = r.busy.fetch_sub(1, .AcqRel)
+                    })
+                }
+            }
+            if input.len() == 0 { input = std.bytes.Bytes.new() } // a big message's room isn't kept
+        }
+        // Calls that still wait have nobody to answer; their jobs go on in the engine.
+        std.sys.Process.exit(0)
+        join_all(move tasks)
+    }
+}
+
+pub fn read_facts(text: str, all_tools: bool) -> Facts fails { std.json.Bad } {
+    let c = std.json.Cursor.new(text)
+    let kinds: Map<str, str> = Map.new()
+    let fields = c.field("kinds")?
+    while fields.next_field()? is .Some(f) { kinds.insert(std.text.from_utf8_lossy(f.key_raw), f.value.as_str()?) }
+    Facts {
+        version: c.field("version")?.as_str()?
+        protocols: c.field("protocols")?.decode<Vec<str>>()?
+        server: std.text.from_utf8_lossy(c.field("server")?.raw()?)
+        tools: std.text.from_utf8_lossy(c.field(if all_tools { "allTools" } else { "tools" })?.raw()?)
+        kinds
+    }
+}
+
+fn release(move r: Relay) {
+    let Relay { found, client, output, .. } = move r
+    let _ = std.sync.Mutex.into_inner(move found)
+    let _ = std.sync.Mutex.into_inner(move client)
+    let _ = std.sync.Mutex.into_inner(move output)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        try {
+            let args = std.os.args()
+            if args.len() != 1 {
+                std.sys.Stdio.eprintln("This is a part of CatKit. Run `catkit mcp` instead.")
+                return 2
+            }
+            let setup = std.json.decode<Setup>(args[0])?
+            let facts = read_facts(std.sys.Fs.read_text(setup.facts)?, setup.all_tools)?
+            let r = Relay { setup, facts, found: std.sync.Mutex.new(Found {}), client: std.sync.Mutex.new(Client { open: Set.new(), said: Map.new() }), output: std.sync.Mutex.new(0), busy: std.sync.Atomic.new(0) }
+            serve(r)
+            release(move r)
+            0
+        } catch {
+            std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("CatKit's files are damaged. Install it again."); 1 }
+            std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("CatKit can't read $path."); 1 }
+        }
+    }
+}
