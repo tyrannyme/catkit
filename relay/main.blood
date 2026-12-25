@@ -342,7 +342,9 @@ fn serve(r: Relay) needs { Host } {
                     if r.busy.load(.Acquire) == 0 { join_all(move tasks); tasks = Vec.new_linear() }
                     let _ = r.busy.fetch_add(1, .AcqRel)
                     tasks.push_linear(fork {
-                        try { call_tool(r, calls.recv()?) } catch { std.sync.ChannelClosed { .. } => () }
+                        try { call_tool(r, calls.recv()?) } catch {
+                            std.sync.ChannelClosed { .. } => std.sys.Stdio.eprintln("catkit: a call was lost before it started")
+                        }
                         let _ = r.busy.fetch_sub(1, .AcqRel)
                     })
                 }
