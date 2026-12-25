@@ -23,6 +23,26 @@ goes to the user data directory. [forge/resources.ts](../forge/resources.ts) lis
 shipped beside `app.asar`, because Blender, Godot and the agent read them from disk: add a new
 script or fixture there if the installed app needs it. Any `scripts/blender_*.py` ships by itself,
 and so does everything `pnpm build:cli` writes to `cli/`.
+
+### The small MCP relay
+
+Every agent keeps a `catkit mcp` running, so there is one written in [Blood](https://github.com/anomalyco/blood),
+in `relay/`: about 1 MB of memory instead of 24 MB. `catkit mcp` becomes it when `cli/` holds one for the system,
+and otherwise serves from `src/cli/relay.ts`, as it always does with `--standalone`. So nothing that
+`catkit setup` saved changes.
+
+- [relay.yml](../.github/workflows/relay.yml) builds it for Linux x64, macOS on Apple silicon and Windows x64.
+  `pnpm build:cli` copies what is in `relay/bin/` to `cli/`, and each package holds all three, under 1 MB each.
+- It has no texts or tools of its own. `pnpm build:cli` writes them to `cli/mcp.json` from `relay.ts`. It finds the
+  engine with `catkit start`, and the guide, the doctor and `find_tools` are answered by
+  `catkit mcp --answer`, which runs for that call and ends.
+- What `answer` in `relay.ts` makes of a reply, `relay/reply.blood` makes too: change both. The relay's tests
+  run against either: `CATKIT_TEST_RELAY=relay/bin/catkit-mcp-linux-x64 node --test
+  --test-global-setup=tests/global-setup.ts src/cli/relay.test.ts`.
+- To build it, install the Blood that `.github/scripts/install-blood.sh` names. In `relay/`, run
+  `blood check`, `blood test` and `blood build --release -o bin/catkit-mcp-linux-x64`. That one needs glibc 2.34;
+  the released one has musl in it (`--target x86_64-unknown-linux-musl`) and runs on any Linux.
+- On Windows a program can't become another, so a Node waits beside it there.
 The patches in `patches/` are already applied to the code that is bundled. Blender, Godot and
 the Codex login are not included.
 
@@ -61,7 +81,9 @@ An AppImage in a folder CatKit can't write to doesn't look for updates. The code
   Godot, and the command with Blender on both systems. It is slow, so it runs only when something
   Blender or Godot could notice changes, or by hand.
 - [packages.yml](../.github/workflows/packages.yml) builds, installs and starts the packages on both
-  systems, when something they hold changes, or by hand. It runs no tests.
+  systems, when something they hold changes, or by hand. It runs no tests but those of relay.yml.
+- [relay.yml](../.github/workflows/relay.yml) builds the small MCP relay on three systems and runs the
+  relay's tests against it.
 
 ## Releasing
 

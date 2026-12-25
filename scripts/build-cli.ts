@@ -69,6 +69,12 @@ const operations = describeOperations();
 fs.writeFileSync(path.join(outDir, "operations.json"), JSON.stringify(operations));
 const { relayFacts } = await import("../src/cli/relay.ts");
 fs.writeFileSync(path.join(outDir, "mcp.json"), JSON.stringify(relayFacts(operations)));
+// The small MCP relays, for the systems whose relay was built. Artifacts don't keep what may be run.
+const relays = path.join(root, "relay", "bin");
+for (const file of fs.existsSync(relays) ? fs.readdirSync(relays) : []) {
+  fs.copyFileSync(path.join(relays, file), path.join(outDir, file));
+  fs.chmodSync(path.join(outDir, file), 0o755);
+}
 const size = (file: string): number =>
   fs.statSync(file).isDirectory()
     ? fs.readdirSync(file).reduce((sum, name) => sum + size(path.join(file, name)), 0)

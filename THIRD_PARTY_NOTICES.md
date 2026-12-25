@@ -22,6 +22,10 @@ others: files in this repository, then the npm packages built into the app.
   2025 Vercel, Inc. Other sources the skills were written from, without copying, are in
   [agent/SKILL_SOURCES.md](agent/SKILL_SOURCES.md).
 
+- **The small MCP relays in `cli/`** hold parts of [Blood](https://github.com/anomalyco/blood)'s standard
+  library (MIT, Copyright (c) 2026 Anomaly), and the one for Linux holds [musl](https://musl.libc.org)
+  (MIT, Copyright © 2005-2020 Rich Felker, et al.).
+
 ### Icons, fonts and weights
 
 - **`src/renderer/assets/spectrum-icons/`**: Spectrum 2 workflow icons from

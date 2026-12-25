@@ -84,7 +84,7 @@ fn find_engine(r: Relay) -> Engine needs { Host } fails { Failed } {
 }
 
 /// What a `catkit` command prints. One that fails still says why there, as JSON.
-fn run_catkit(r: Relay, words: Vec<str>) -> str needs { std.sys.Process } fails { Failed } {
+fn run_catkit(r: Relay, words: Vec<str>) -> str needs { std.sys.Process, std.sys.Fs } fails { Failed } {
     let command = std.sys.command(r.setup.catkit[0])
     for word in r.setup.catkit[1..] { command.args.push(word.clone()) }
     for word in words { command.args.push(word.clone()) }
@@ -93,6 +93,7 @@ fn run_catkit(r: Relay, words: Vec<str>) -> str needs { std.sys.Process } fails 
         std.sys.IoError { kind, .. } => fail Failed { error: error_json("failed", "CatKit's command didn't start: ${std.sys.IoKind.message(kind)}.") }
     }
     if ran.stdout.starts_with("{") { return ran.stdout }
+    if moved(r) != "" { fail Failed { error: error_json("missing", "The CatKit that this client started is gone.") } }
     fail Failed { error: error_json("failed", "CatKit's command gave no answer: ${ran.stderr.trim()}") }
 }
 

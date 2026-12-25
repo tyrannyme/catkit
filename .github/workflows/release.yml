@@ -34,7 +34,8 @@ jobs:
   # `pnpx github:tyrannyme/catkit#cli` runs what this builds in cli/.
   command:
     name: Command
-    needs: version
+    # The packages built the relays it holds.
+    needs: [version, packages]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -45,6 +46,13 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+
+      - name: Get the small MCP relays
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: relay-*
+          path: relay/bin
+          merge-multiple: true
 
       - name: Set the version
         run: npm pkg set "version=${VERSION}"
@@ -126,6 +134,8 @@ jobs:
           npm pkg set "version=${GITHUB_REF_NAME#v}"
           # The bundle holds them, and pnpx would download them all.
           npm pkg delete dependencies devDependencies
+          # Artifacts don't keep what may be run.
+          chmod +x cli/catkit-mcp-*
           git add package.json
           git add -f cli
           # By whoever made the tagged commit.

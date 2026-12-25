@@ -16,7 +16,8 @@ export interface SmallRelay {
 
 export function smallRelay(): SmallRelay | undefined {
   const folder = path.dirname(commandProgram);
-  const name = process.platform === "win32" ? "catkit-mcp.exe" : "catkit-mcp";
+  const ending = process.platform === "win32" ? ".exe" : "";
+  const name = `catkit-mcp-${process.platform}-${process.arch}${ending}`;
   const relay = { program: path.join(folder, name), facts: path.join(folder, "mcp.json") };
   try {
     fs.accessSync(relay.program, fs.constants.X_OK);
@@ -49,7 +50,9 @@ export function becomeRelay(
   setup: string,
   { userData }: Place,
 ): Promise<number> {
-  const env = { ...process.env, CATKIT_USER_DATA: userData };
+  const env: NodeJS.ProcessEnv = { ...process.env, CATKIT_USER_DATA: userData };
+  // The app stands in for Node in the commands that the relay runs, too.
+  if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
   if (process.platform !== "win32") process.execve!(program, [program, setup], env);
   return new Promise((resolve, reject) => {
     const child = spawn(program, [setup], { stdio: "inherit", env, windowsHide: true });

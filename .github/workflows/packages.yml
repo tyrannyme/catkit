@@ -20,6 +20,7 @@ on:
       - "patches/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - "relay/**"
       - "scripts/*.gd"
       - "scripts/build-cli.ts"
       - "scripts/*.py"
@@ -55,8 +56,13 @@ env:
   CATKIT_CPU_PREVIEW: fast
 
 jobs:
+  relay:
+    name: Relay
+    uses: ./.github/workflows/relay.yml
+
   linux:
     name: Linux
+    needs: relay
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -65,6 +71,13 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+
+      - name: Get the small MCP relays
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: relay-*
+          path: relay/bin
+          merge-multiple: true
 
       - name: Set the version
         if: env.VERSION != ''
@@ -111,6 +124,7 @@ jobs:
 
   windows:
     name: Windows
+    needs: relay
     runs-on: windows-2025
     timeout-minutes: 20
     defaults:
@@ -122,6 +136,13 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+
+      - name: Get the small MCP relays
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: relay-*
+          path: relay/bin
+          merge-multiple: true
 
       - name: Set the version
         if: env.VERSION != ''

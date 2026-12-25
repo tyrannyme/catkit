@@ -2,7 +2,8 @@
 
 CatKit is an Electron app where a person and their agents make 3D asset packs. `src/` is
 the app (main, preload, renderer, shared), the shared engine (`src/engine`) and the `catkit`
-command (`src/cli`), `agent/` the Eve agent with its tools and skills, `guide/` what outside
+command (`src/cli`), `relay/` the small `catkit mcp` in Blood, `agent/` the Eve agent with its
+tools and skills, `guide/` what outside
 agents read, `scripts/` the Blender and Godot helpers and the developer
 commands. Read `README.md` first, then only the file in `docs/` for the area you are changing
 (the README lists them), and `DESIGN.md` before UI work.

@@ -45,6 +45,10 @@ function packageOf(version) {
     return changed !== built;
   });
   assert.equal(stamped.length, 1, "one part of the program has its version");
+  const facts = path.join(source, "cli", "mcp.json");
+  const said = JSON.parse(fs.readFileSync(facts, "utf8"));
+  said.version = said.server.serverInfo.version = version;
+  fs.writeFileSync(facts, JSON.stringify(said));
   shell("npm", ["pack", "--silent", "--pack-destination", folder], { cwd: source });
   return path.join(folder, `catkit-${version}.tgz`);
 }

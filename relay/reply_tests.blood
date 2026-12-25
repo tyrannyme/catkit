@@ -1,0 +1,33 @@
+namespace relay
+
+fn text_of(body: str) -> str needs { std.sys.Fs } fails { std.json.Bad, std.sys.IoError } {
+    std.json.Cursor.new(result_json("1", answer(body)?)).field("result")?.field("content")?.index(0)?.field("text")?.as_str()?
+}
+
+test "a field that is there keeps its place, and the others follow" {
+    let object = r#"{"a":1,"warning":"old","b":{"c":[1.50,"\u00e9"]}}"#
+    let made = with_fields(object, [Extra { name: "warning", value: "\"new\"" }, Extra { name: "repeat", value: "true" }])?.to_str()?
+    assert made == r#"{"a":1,"warning":"new","b":{"c":[1.50,"\u00e9"]},"repeat":true}"#
+    assert with_fields("{}", [Extra { name: "x", value: "1" }])?.to_str()? == "{\"x\":1}"
+}
+
+test "each kind of data is the text JavaScript makes of it" {
+    provide { std.sys.MemFs } {
+        assert text_of(r#"{"ok":true,"result":{"data":"a \"b\"\n"}}"#)? == "a \"b\"\n"
+        assert text_of(r#"{"ok":true,"result":{"data":{"a":"é\n"}}}"#)? == r#"{"a":"é\n"}"#
+        assert text_of(r#"{"ok":true,"result":{"data":[1,2]},"repeat":true}"#)? == r#"{"result":[1,2],"repeat":true}"#
+        assert text_of(r#"{"ok":true,"result":{}}"#)? == "null"
+        assert text_of(r#"{"ok":false,"error":{"code":"busy"},"jobId":"j"}"#)? == r#"{"error":{"code":"busy"},"jobId":"j"}"#
+        assert text_of(r#"{"ok":true,"running":{"jobId":"j","state":"queued","ahead":0,"elapsed":0}}"#)?
+            == r#"{"jobId":"j","state":"queued","elapsed":0,"next":"get_job { jobId: \"j\" }"}"#
+    }
+}
+
+test "a result is one line of JSON, whatever is in it" {
+    let line = result_json("\"a\"", Answer { text: as_text("\"\\\n\t\u{1}é"), pictures: [Picture { mime: "image/png", bytes: [1, 2, 3, 4] }] }, "note")
+    assert !line.to_str()?.contains("\n")
+    let c = std.json.Cursor.new(line)
+    assert c.field("result")?.field("content")?.index(0)?.field("text")?.as_str()? == "\"\\\n\t\u{1}é"
+    assert c.field("result")?.field("content")?.index(1)?.field("data")?.as_str()? == "AQIDBA=="
+    assert c.field("id")?.as_str()? == "a"
+}
