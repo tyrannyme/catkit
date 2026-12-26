@@ -8,6 +8,7 @@ import numpy
 from mathutils import Matrix, Vector
 from mathutils.interpolate import poly_3d_calc
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 
 def _construction_parts(scene):
@@ -436,13 +437,24 @@ def _seams(parts, radius):
     return found
 
 
-def _face_samples(corners, spacing, most=500):
-    """Points spread over a polygon about spacing apart, so a small overlap is not missed."""
+def _face_samples(corners, spacing, margin, most=500):
+    """Points spread over a polygon about spacing apart, so a small overlap is not missed, each
+    with how far inside the edges it stays: margin, or less in a triangle too thin for that."""
     points = []
-    for k in range(1, len(corners) - 1):
-        a, b, c = corners[0], corners[k], corners[k + 1]
+    triangles = [(0, 1, 2)] if len(corners) == 3 else tessellate_polygon([corners])
+    for triangle in triangles:
+        a, b, c = (corners[k] for k in triangle)
         steps = min(20, max(1, math.ceil(max((b - a).length, (c - a).length) / spacing)))
-        points += [a + (b - a) * (u / steps) + (c - a) * (v / steps)
+        sides = (b - c).length, (c - a).length, (a - b).length
+        around = sum(sides)
+        inner = (b - a).cross(c - a).length / around if around else 0  # the inscribed circle's radius
+        if not inner:
+            continue
+        # Shrinking a triangle about that circle's center moves its three edges in alike.
+        inset = min(margin, inner / 2)
+        center = (a * sides[0] + b * sides[1] + c * sides[2]) / around
+        a, b, c = (corner.lerp(center, inset / inner) for corner in (a, b, c))
+        points += [(a + (b - a) * (u / steps) + (c - a) * (v / steps), inset)
                    for u in range(steps + 1) for v in range(steps + 1 - u)]
     return points[::math.ceil(len(points) / most)]
 
@@ -480,13 +492,6 @@ def _bent(samples):
     return any(.76 < normal.dot(other) < .996 for k, normal in enumerate(normals) for other in normals[:k])
 
 
-def _within_face(part, face, point, margin):
-    """A shared edge puts samples on both faces but never inside either."""
-    polygon, verts = part["polys"][face], part["verts"]
-    return all(_segment_distance(point, verts[polygon[k - 1]], verts[v]) > margin
-               for k, v in enumerate(polygon))
-
-
 def _overlaps(parts, everything, radius, matching_paint=False):
     """Faces of two parts lying in one plane and facing the same way, on the
     outside of the model.
@@ -510,9 +515,13 @@ def _overlaps(parts, everything, radius, matching_paint=False):
             if any(max(c[k] for c in corners) < b["min"][k] - touch or min(c[k] for c in corners) > b["max"][k] + touch
                    for k in range(3)):
                 continue
-            for point in _face_samples(corners, spacing):
+            for point, inset in _face_samples(corners, spacing, radius * 1e-5):
                 location, _, face, distance = b["bvh"].find_nearest(point, touch)
-                if (location is None or outward[j][face].dot(normal) <= .999
+                if location is None or outward[j][face].dot(normal) <= .999:
+                    continue
+                # Beside b's face, not over it: the two only share an edge or a corner.
+                aside = location - point
+                if ((aside - outward[j][face] * aside.dot(outward[j][face])).length > inset / 2
                         or everything.bvh.ray_cast(point + normal * touch * 2, normal)[0] is not None):
                     continue
                 other = outward[j][face]
@@ -524,8 +533,7 @@ def _overlaps(parts, everything, radius, matching_paint=False):
                 if same:
                     # Identical paint hides depth flicker. Exactly coincident patches can
                     # still cast black wedges in Cycles, even on a single material.
-                    if (not matching_paint or distance > radius * 1e-6 or (normal - other).length > 1e-5
-                            or not _within_face(b, face, location, radius * 1e-5)):
+                    if (not matching_paint or distance > radius * 1e-6 or (normal - other).length > 1e-5):
                         continue
                     into = matching
                 else:

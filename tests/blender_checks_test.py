@@ -4,6 +4,7 @@ Uses an isolated headless Blender process, not the live MCP scene.
 """
 
 import importlib.util
+from itertools import product
 import json
 import math
 from pathlib import Path
@@ -11,7 +12,7 @@ import tempfile
 import unittest
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
 
 
 ROOT = Path(__file__).parents[1]
@@ -181,6 +182,56 @@ class CheckFactTests(unittest.TestCase):
         box("Left", (-.5, 0, 0), (1, 1, 1))
         box("Right", (.5, 0, 0), (1, 1, 1))
         self.assertEqual(facts()["overlaps"], [])
+
+    def test_faces_in_one_plane_that_only_touch_are_not_coincident(self):
+        # Two blocks side by side on one axis, level on another: beside each other along a whole
+        # edge, along part of one, and at a corner.
+        beside = {"whole edge": ((1, 0), (1, 1)), "part of an edge": ((.8, .15), (.6, .5)),
+                  "end of an edge": ((.8, .9), (.6, .8)), "corner": ((1, 1), (1, 1))}
+        for (touching, (place, reach)), axis, sign in product(beside.items(), range(3), (1, -1)):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            across, along = (axis + 1) % 3, (axis + 2) % 3
+            where, size = [0] * 3, [.5] * 3
+            where[across], where[along] = sign * place[0], place[1]
+            size[across], size[along] = reach
+            stone, brick = material("Stone"), material("Brick")
+            wall = box("Wall", (0, 0, 0), [.5 if k == axis else 1 for k in range(3)], stone)
+            block = box("Block", where, size, brick)
+            for turn, length, paint in product((Euler((0, 0, 0)), Euler((.4, .7, 1.1))), (.04, 1, 30), (stone, brick)):
+                with self.subTest(touching=touching, side=sign * (axis + 1), turn=turn[:], length=length, paint=paint.name):
+                    turned = Matrix.LocRotScale(None, turn, (length,) * 3)
+                    wall.matrix_world = turned
+                    block.matrix_world = turned @ Matrix.Translation(where)
+                    block.data.materials[0] = paint
+                    bpy.context.view_layer.update()
+                    parts = job._construction_parts(bpy.context.scene)
+                    self.assertEqual(job._overlaps(parts, job._Scene(parts), length, matching_paint=True), {})
+
+    def test_a_keystone_that_fills_a_notch_is_not_coincident(self):
+        def slab(name, outline):
+            mesh = bpy.data.meshes.new(name)
+            mesh.from_pydata([(x, 0, z) for x, z in outline], [], [range(len(outline))])
+            mesh.materials.append(material(name))
+            bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, mesh))
+
+        # One face with a notch in it: triangles fanned from a corner would cross the notch.
+        slab("Wall", [(0, 0), (3, 0), (3, 2), (2, 2), (1.7, 1), (1.3, 1), (1, 2), (0, 2)])
+        slab("Keystone", [(1.3, 1), (1.7, 1), (2, 2), (1, 2)])
+        self.assertEqual(facts()["overlaps"], [])
+
+    def test_a_millimetre_of_overlap_is_found(self):
+        # Blocks of 30 cm on a wall of 60, level in front: a corner or a strip 1 mm over its edge.
+        for name, where in (("corner", (.449, .449)), ("strip", (.449, 0))):
+            for turn in (Euler((0, 0, 0)), Euler((.4, .7, 1.1))):
+                with self.subTest(name=name, turn=turn[:]):
+                    bpy.ops.wm.read_factory_settings(use_empty=True)
+                    box("Wall", (0, 0, 0), (.6, .1, .6), material("Stone"))
+                    box("Block", (where[0], .1, where[1]), (.3, .3, .3), material("Brick"))
+                    for obj in bpy.data.objects:
+                        obj.matrix_world = turn.to_matrix().to_4x4() @ obj.matrix_world
+                    bpy.context.view_layer.update()
+                    (found,) = facts()["overlaps"]
+                    self.assertEqual(found["parts"], ["Block", "Wall"])
 
     def test_faces_that_cross_at_a_small_angle_are_not_coincident(self):
         def panel(angle, size=1):

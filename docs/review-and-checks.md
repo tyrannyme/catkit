@@ -168,7 +168,8 @@ fixed, and judges the images from scratch without seeing the earlier verdict: a
 reviewer told to keep its verdict drifts to approving models that blind reviews fail.
 
 Coincident faces are two of different colours that face the same way and lie closer than a game's
-depth buffer can tell, about a 2,000th of the model's radius. The finding names the two triangles in the
+depth buffer can tell, about a 2,000th of the model's radius, and that overlap: faces that only share
+an edge or a corner are safe. The finding names the two triangles in the
 exported GLB, the angle between them and the distance. Faces that cross at more than about half a
 degree aren't reported: they flicker in a strip a few pixels wide where they meet. In a
 simulated 24-bit depth buffer the strip was one to three pixels from 5 to 40 m away. Two
