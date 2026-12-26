@@ -456,7 +456,8 @@ def _face_samples(corners, spacing, margin, most=500):
         a, b, c = (corner.lerp(center, inset / inner) for corner in (a, b, c))
         points += [(a + (b - a) * (u / steps) + (c - a) * (v / steps), inset)
                    for u in range(steps + 1) for v in range(steps + 1 - u)]
-    return points[::math.ceil(len(points) / most)]
+    # A face without area has none.
+    return points[::math.ceil(len(points) / most)] if points else points
 
 
 # Two surfaces that cross flicker only where they are closer than a depth buffer can tell, a strip

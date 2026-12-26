@@ -219,6 +219,19 @@ class CheckFactTests(unittest.TestCase):
         slab("Keystone", [(1.3, 1), (1.7, 1), (2, 2), (1, 2)])
         self.assertEqual(facts()["overlaps"], [])
 
+    def test_a_face_of_no_width_beside_another_part_is_checked(self):
+        for name, corners in (("triangle", [(-.4, 0, .5), (0, 0, .5), (.4, 0, .5)]),
+                              ("quad", [(-.4, 0, .5), (-.1, 0, .5), (.1, 0, .5), (.4, 0, .5)]),
+                              ("point", [(0, 0, .5)] * 3)):
+            with self.subTest(name=name):
+                bpy.ops.wm.read_factory_settings(use_empty=True)
+                box("Block", (0, 0, 0), (1, 1, 1), material("Stone"))
+                mesh = bpy.data.meshes.new("Sliver")
+                mesh.from_pydata(corners, [], [range(len(corners))])
+                mesh.materials.append(material("Brick"))
+                bpy.context.scene.collection.objects.link(bpy.data.objects.new("Sliver", mesh))
+                self.assertEqual(facts()["overlaps"], [])
+
     def test_a_millimetre_of_overlap_is_found(self):
         # Blocks of 30 cm on a wall of 60, level in front: a corner or a strip 1 mm over its edge.
         for name, where in (("corner", (.449, .449)), ("strip", (.449, 0))):
